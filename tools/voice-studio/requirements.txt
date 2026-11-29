@@ -1,0 +1,5 @@
+gradio>=5.0
+pydub
+imageio-ffmpeg
+numpy
+audioop-lts; python_version >= "3.13"
