@@ -57,21 +57,22 @@ Limits: 30 requests/min per key (per instance), 20 MB per PDF, 400 pages, 500-ch
 - **Latency:** p50 / p95 per question.
 - **With an LLM key:** RAGAS `Faithfulness`, `ResponseGroundedness` and `ContextRelevance` (LLM-as-judge through the same Groq/Gemini key), plus total tokens and cost per question.
 
-Current results, offline mode (`EMBEDDINGS=hash`, no LLM), same 8-page sample course and questions as v1:
+Current results without an LLM (retrieval + extractive answers), same 8-page sample course and questions as v1. The production-model column comes from the CI run:
 
-| Metric | v1 (test) | v2 dev | v2 test |
-|---|---|---|---|
-| Correct page first (Hit@1) | 100% | 87.0% | 90.5% |
-| Correct page in top 3 (Hit@3) | 100% | 100% | 100% |
-| MRR | — | 0.935 | 0.952 |
-| Off-topic declined | 9/9 | 8/8 | 9/9 |
-| Valid questions wrongly declined | 1/21 | 0/23 | 1/21 |
-| Latency p50 (retrieval + extractive answer) | — | 3 ms | 4 ms |
+| Metric | v1 (test) | v2 hash, dev | v2 hash, test | v2 MiniLM, dev | v2 MiniLM, test |
+|---|---|---|---|---|---|
+| Correct page first (Hit@1) | 100% | 87.0% | 90.5% | 82.6% | 90.5% |
+| Correct page in top 3 (Hit@3) | 100% | 100% | 100% | 100% | 100% |
+| MRR | — | 0.935 | 0.952 | 0.913 | 0.952 |
+| Off-topic declined | 9/9 | 8/8 | 9/9 | 8/8 | 9/9 |
+| Valid questions wrongly declined | 1/21 | 0/23 | 1/21 | 0/23 | 1/21 |
+| Latency p50 (retrieval + extractive answer) | — | 3 ms | 4 ms | 9 ms | 9 ms |
 
 How to read this honestly:
 
 - The question set is small and self-written, and the course is 8 pages with one chunk per page, so page-level context precision is capped at 0.25 with `top_k=4`. It is a regression check, not proof of real-world accuracy.
-- These numbers use the download-free hash embeddings. The production embedding model (multilingual MiniLM) and the RAGAS answer scores have **not** been measured yet: the build environment blocks model and LLM downloads. Run the eval with `EMBEDDINGS=fastembed LLM_PROVIDER=groq` to fill them in.
+- "hash" is the download-free embedding used for offline tests; "MiniLM" is the production model (`paraphrase-multilingual-MiniLM-L12-v2`), measured in GitHub Actions. On this tiny course the sparse Arabic-aware BM25 side does most of the work, so the two are close.
+- RAGAS answer scores (faithfulness, groundedness, context relevance) and per-question cost have **not** been measured yet: they need an LLM key. Run `EMBEDDINGS=fastembed LLM_PROVIDER=groq GROQ_API_KEY=... python -m eval.ragas_eval` to fill them in.
 - v2's Hit@1 is below v1's hand-tuned reranker. The known miss is "ازاي بيشتغل البحث الثنائي؟", which ranks the binary *search tree* page first.
 - The answerability threshold (0.6) was tuned on `dev` only.
 
@@ -101,12 +102,12 @@ PROJECT_ID=your-project ./v2/deploy/cloudrun.sh         # Artifact Registry + Cl
 ```
 
 Cloud Run containers are stateless, so production uses **Qdrant Cloud** (`QDRANT_URL`, free 1 GB tier) instead of the embedded store.
-The image was not built in the development environment (container registries were blocked there); the GitHub Actions
-workflow `.github/workflows/v2.yml` builds it and smoke-tests `/health`, `/upload` and `/ask` on every push.
+GitHub Actions (`.github/workflows/v2.yml`) builds the image on every push and smoke-tests `/health`, `/upload` and `/ask`
+against it with the real embedding model. Deploying to Cloud Run itself has not been run yet (it needs a GCP project).
 
 ## Still to do
 
-- Measure RAGAS answer quality and real-model retrieval (needs keys / model download).
+- Measure RAGAS answer quality and cost with a Groq key.
 - Shared rate limiting (Redis) when running more than one instance.
 - OCR for scanned PDFs; Arabic-language PDFs are untested.
 - Connect the Mo3ed web platform to this service instead of its Postgres full-text search.
