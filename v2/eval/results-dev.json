@@ -1,0 +1,27 @@
+{
+  "split": "dev",
+  "embeddings": "hash",
+  "llm": "none",
+  "retrieval": {
+    "hit@1": 0.8695652173913043,
+    "hit@3": 1.0,
+    "mrr": 0.9347826086956522,
+    "context_precision_id": 0.25,
+    "context_recall_id": 1.0,
+    "answerable": 23
+  },
+  "refusal": {
+    "off_topic_declined": "8/8",
+    "answerable_wrongly_declined": "0/23"
+  },
+  "latency_ms": {
+    "p50": 3,
+    "p95": 4
+  },
+  "usage": {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cost_usd": 0.0,
+    "cost_per_question_usd": 0.0
+  }
+}

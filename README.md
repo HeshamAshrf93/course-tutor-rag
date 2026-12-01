@@ -1,5 +1,7 @@
 # Course Tutor RAG
 
+> **v2 (production service):** LangChain + Qdrant hybrid search + FastAPI + RAGAS + Langfuse + Cloud Run lives in [`v2/`](v2/README.md).
+
 An AI tutor that answers students only from their course material. It cites the source page and declines when the course doesn't cover the question.
 
 ## The problem
