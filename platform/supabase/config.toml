@@ -1,0 +1,19 @@
+project_id = "mo3ed"
+# verify_jwt is off because new projects sign user JWTs with asymmetric keys; every function checks the user itself
+# with auth.getUser() (lesson/ask/pay) or the Telegram secret (telegram).
+
+[functions.lesson]
+verify_jwt = false
+
+[functions.ask]
+verify_jwt = false
+
+[functions.pay]
+verify_jwt = false
+
+# Telegram calls this directly (no Supabase JWT); it is protected by TELEGRAM_WEBHOOK_SECRET + admin chat id.
+[functions.telegram]
+verify_jwt = false
+
+[functions.practice]
+verify_jwt = false

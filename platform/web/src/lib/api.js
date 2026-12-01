@@ -1,0 +1,414 @@
+import { createClient } from "@supabase/supabase-js";
+import { deviceId, DEVICE_CODES } from "./device.js";
+import { t } from "./i18n.js";
+
+const URL = import.meta.env.VITE_SUPABASE_URL;
+const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+export const DEMO = !URL || !KEY;
+
+const sb = DEMO ? null : createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+
+export function errorText(e) {
+  const code = typeof e === "string" ? e : e?.message;
+  if (DEVICE_CODES.includes(code)) return t(`device.${code}`);
+  const msg = t(`err.${code}`);
+  return msg.startsWith("err.") ? t("err.upstream") : msg;
+}
+
+/* ---------------- Demo mode: everything stays in memory ---------------- */
+const demo = { user: null, profile: null, subjects: [], docs: [], sections: [], lessons: {}, payments: [], courses: [], reviews: {}, exams: [] };
+const uid = () => crypto.randomUUID();
+
+function demoLesson(section) {
+  const sentences = section.body.replace(/\s+/g, " ").split(/(?<=[.!?؟])\s+/).filter((s) => s.length > 20).slice(0, 9);
+  const steps = [];
+  for (let i = 0; i < sentences.length && steps.length < 4; i += 2) {
+    steps.push({
+      say: "ده وضع تجريبي من غير ذكاء اصطناعي، فهنا بعرض أجزاء من الكلام اللي في الملف بس، عشان تشوف شكل الشرح على السبورة.",
+      board: { heading: `من صفحة ${section.page_from}`, points: sentences.slice(i, i + 2).map((s) => s.slice(0, 180)), code: null },
+      page: section.page_from,
+    });
+  }
+  if (!steps.length) steps.push({ say: "الجزء ده قصير.", board: { heading: "الجزء", points: [section.body.slice(0, 180)], code: null }, page: section.page_from });
+  return {
+    title: `الجزء ${section.idx + 1} (وضع تجريبي)`,
+    steps,
+    check: { question: "ده سؤال تجريبي. أنهي اختيار صح؟", options: ["الأول", "التاني", "التالت", "الرابع"], answer_index: 0, explain: "في النسخة الحقيقية السؤال هيبقى على كلام الجزء نفسه." },
+    summary: ["في النسخة الحقيقية هيظهر هنا ملخص الجزء."],
+  };
+}
+
+export const TRIAL_DAYS = 7;
+/** Days left in the free week (the server enforces the same rule from auth.users.created_at). */
+export function trialDaysLeft(user) {
+  if (!user?.created_at) return 0;
+  const end = new Date(user.created_at).getTime() + TRIAL_DAYS * 86400e3;
+  return Math.max(0, Math.ceil((end - Date.now()) / 86400e3));
+}
+
+/* ---------------- Public API used by the UI ---------------- */
+export const api = {
+  async session() {
+    if (DEMO) return demo.user;
+    const { data } = await sb.auth.getSession();
+    return data.session?.user ?? null;
+  },
+  onAuth(cb) {
+    if (DEMO) return () => {};
+    const { data } = sb.auth.onAuthStateChange((event, s) => cb(s?.user ?? null, event));
+    return () => data.subscription.unsubscribe();
+  },
+  /** Google / Facebook sign-in. The device takes over the account after the redirect (see finishOAuth). */
+  async oauth(provider) {
+    if (DEMO) throw new Error("oauth_demo");
+    try { sessionStorage.setItem("mo3ed.oauth", "1"); } catch { /* ignore */ }
+    const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname } });
+    if (error) throw error;
+  },
+  /** Called once on load: if we just came back from Google/Facebook, claim this device like a password login. */
+  async finishOAuth() {
+    let pending = false;
+    try { pending = sessionStorage.getItem("mo3ed.oauth") === "1"; sessionStorage.removeItem("mo3ed.oauth"); } catch { /* ignore */ }
+    if (DEMO || !pending) return null;
+    const { data } = await sb.auth.getSession();
+    if (!data.session) return null;
+    const status = await claim(true);
+    if (status !== "ok") { await sb.auth.signOut({ scope: "local" }); return status; }
+    return "ok";
+  },
+  async resetPassword(email) {
+    if (DEMO) return;
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + "#/reset" });
+    if (error) throw error;
+  },
+  async updatePassword(password) {
+    if (DEMO) return;
+    const { error } = await sb.auth.updateUser({ password });
+    if (error) throw error;
+  },
+  async signUp(email, password) {
+    if (DEMO) { demo.user = { id: uid(), email, created_at: new Date().toISOString() }; return { needsConfirm: false }; }
+    const { data, error } = await sb.auth.signUp({ email, password });
+    if (error) throw error;
+    if (data.session) {
+      const status = await claim(true);
+      if (status !== "ok") { await sb.auth.signOut({ scope: "local" }); throw new Error(status); }
+    }
+    return { needsConfirm: !data.session };
+  },
+  async signIn(email, password) {
+    if (DEMO) { demo.user = { id: uid(), email, created_at: new Date().toISOString() }; return; }
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    const status = await claim(true); // this device takes over the account (one device at a time)
+    if (status !== "ok") { await sb.auth.signOut({ scope: "local" }); throw new Error(status); }
+  },
+  /** "ok", or why this device may not use the account right now (see DEVICE_MESSAGES). */
+  async deviceStatus() {
+    if (DEMO) return "ok";
+    return claim(false);
+  },
+  async signOut() {
+    if (DEMO) { demo.user = null; return; }
+    await sb.auth.signOut({ scope: "local" }); // local: never log out the device that took over
+  },
+  async profile() {
+    if (DEMO) return demo.profile;
+    const { data } = await sb.from("profiles").select("*").maybeSingle();
+    return data;
+  },
+  async saveProfile(p) {
+    if (DEMO) { demo.profile = p; return; }
+    const user = await api.session();
+    const { error } = await sb.from("profiles").upsert({ id: user.id, ...p });
+    if (error) throw error;
+  },
+  async subjects() {
+    if (DEMO) return [...demo.subjects].reverse();
+    const { data, error } = await sb.from("subjects").select("id,name,paid_until,created_at,course_id").order("created_at", { ascending: false });
+    if (error) throw error;
+    return data;
+  },
+  async subject(id) {
+    if (DEMO) return demo.subjects.find((x) => x.id === id) ?? null;
+    const { data } = await sb.from("subjects").select("id,name,paid_until,course_id").eq("id", id).maybeSingle();
+    return data;
+  },
+  async createSubject(name) {
+    if (DEMO) { const x = { id: uid(), name, paid_until: null, created_at: new Date().toISOString() }; demo.subjects.push(x); return x.id; }
+    const { data, error } = await sb.from("subjects").insert({ name: name.slice(0, 120) }).select("id").single();
+    if (error) throw new Error(error.message.includes("subject_limit") ? "subject_limit" : "upstream");
+    return data.id;
+  },
+  /** Lectures of a subject: the student's own uploads, or the doctor's lectures when the subject came from a course. */
+  async documents(subjectId, courseId = null) {
+    if (DEMO) return demo.docs.filter((d) => (courseId ? d.course_id === courseId : d.subject_id === subjectId)).reverse();
+    let q = sb.from("documents").select("id,title,page_count,weak_pages,created_at,subject_id,course_id");
+    q = courseId ? q.eq("course_id", courseId) : q.eq("subject_id", subjectId);
+    const { data, error } = await q.order("created_at", { ascending: false });
+    if (error) throw error;
+    return data;
+  },
+  async document(id) {
+    if (DEMO) return demo.docs.find((d) => d.id === id) ?? null;
+    const { data } = await sb.from("documents").select("id,title,subject_id").eq("id", id).maybeSingle();
+    return data;
+  },
+  /** owner: { subjectId } for a student's subject, or { courseId } for a doctor's course. */
+  async createDocument(owner, title, parsed) {
+    if (typeof owner === "string") owner = { subjectId: owner };
+    const subjectId = owner.subjectId ?? null, courseId = owner.courseId ?? null;
+    if (DEMO) {
+      const id = uid();
+      demo.docs.push({ id, subject_id: subjectId, course_id: courseId, title, page_count: parsed.pageCount, weak_pages: parsed.weakPages, created_at: new Date().toISOString() });
+      parsed.sections.forEach((s) => demo.sections.push({ ...s, id: uid(), document_id: id }));
+      return id;
+    }
+    const { data: doc, error } = await sb.from("documents")
+      .insert({ subject_id: subjectId, course_id: courseId, title: title.slice(0, 200), page_count: parsed.pageCount, weak_pages: parsed.weakPages }).select("id").single();
+    if (error) throw new Error(error.message.includes("daily_upload_limit") ? "daily_upload_limit" : "upstream");
+    const rows = parsed.sections.map((s) => ({ ...s, document_id: doc.id }));
+    for (let i = 0; i < rows.length; i += 50) {
+      const { error: e2 } = await sb.from("sections").insert(rows.slice(i, i + 50));
+      if (e2) throw new Error("upstream");
+    }
+    return doc.id;
+  },
+  async deleteDocument(id) {
+    if (DEMO) { demo.docs = demo.docs.filter((d) => d.id !== id); return; }
+    await sb.from("documents").delete().eq("id", id);
+  },
+  async sections(documentId) {
+    if (DEMO) return demo.sections.filter((s) => s.document_id === documentId).map(({ body, ...s }) => s);
+    const { data, error } = await sb.from("sections").select("id,idx,page_from,page_to").eq("document_id", documentId).order("idx");
+    if (error) throw error;
+    return data;
+  },
+  async lesson(sectionId) {
+    if (DEMO) {
+      await new Promise((r) => setTimeout(r, 600));
+      if (demo.lessons[sectionId]) return demo.lessons[sectionId];
+      const sec = demo.sections.find((s) => s.id === sectionId);
+      const subj = demo.subjects.find((x) => x.id === demo.docs.find((d) => d.id === sec.document_id)?.subject_id);
+      const paid = subj?.paid_until && new Date(subj.paid_until) > new Date();
+      if (!paid && trialDaysLeft(demo.user) <= 0) throw new Error("payment_required");
+      return (demo.lessons[sectionId] = demoLesson(sec));
+    }
+    return call("lesson", { section_id: sectionId }).then((r) => r.lesson);
+  },
+  async ask(documentId, sectionId, question) {
+    if (DEMO) {
+      await new Promise((r) => setTimeout(r, 500));
+      return { found: false, answer: "", pages: [] };
+    }
+    return call("ask", { document_id: documentId, section_id: sectionId, question }).then((r) => r.answer);
+  },
+  /* -------- payments (Vodafone Cash / InstaPay, confirmed by admin) -------- */
+  async payInfo() {
+    if (DEMO) return { price: 500, access_days: 180, pay_to: { vodafone_cash: "01000000000", instapay: "01000000000" }, pay_links: { instapay: "https://ipn.eg/S/demo/instapay/0000" } };
+    return call("pay", { action: "info" });
+  },
+  async payRequests(subjectId) {
+    if (DEMO) return demo.payments.filter((p) => p.subject_id === subjectId).reverse();
+    const { data } = await sb.from("payment_requests").select("id,ref,amount,method,status,reject_reason,created_at")
+      .eq("subject_id", subjectId).order("created_at", { ascending: false }).limit(5);
+    return data ?? [];
+  },
+  async payCreate(subjectId, method) {
+    if (DEMO) {
+      let r = demo.payments.find((p) => p.subject_id === subjectId && ["pending", "submitted"].includes(p.status));
+      if (!r) { r = { id: uid(), subject_id: subjectId, ref: `M3-${Math.floor(100000 + Math.random() * 900000)}`, amount: 500, method, status: "pending", created_at: new Date().toISOString() }; demo.payments.push(r); }
+      return { request: r, pay_to: (await api.payInfo()).pay_to[r.method] };
+    }
+    return call("pay", { action: "create", subject_id: subjectId, method });
+  },
+  async paySubmit(requestId, sender, txnRef, receiptFile) {
+    if (DEMO) {
+      const r = demo.payments.find((p) => p.id === requestId);
+      Object.assign(r, { sender, txn_ref: txnRef, status: "submitted", submitted_at: new Date().toISOString(), receipt_url: receiptFile ? URL.createObjectURL(receiptFile) : null });
+      return { request: r };
+    }
+    let receipt_path = "";
+    if (receiptFile) {
+      const blob = await shrinkImage(receiptFile);
+      const user = await api.session();
+      receipt_path = `${user.id}/${requestId}-${Date.now()}.jpg`;
+      const { error } = await sb.storage.from("receipts").upload(receipt_path, blob, { contentType: "image/jpeg", upsert: false });
+      if (error) throw new Error("upstream");
+    }
+    return call("pay", { action: "submit", request_id: requestId, sender, txn_ref: txnRef, receipt_path });
+  },
+  async amAdmin() {
+    if (DEMO) return true;
+    try { return (await call("pay", { action: "am_admin" })).admin; } catch { return false; }
+  },
+  async adminList(status) {
+    if (DEMO) {
+      return demo.payments.filter((p) => p.status === status).map((p) => ({
+        ...p, subject: { name: demo.subjects.find((x) => x.id === p.subject_id)?.name }, student: demo.profile,
+      }));
+    }
+    return (await call("pay", { action: "admin_list", status })).requests;
+  },
+  async adminReview(requestId, approve, reason) {
+    if (DEMO) {
+      const r = demo.payments.find((p) => p.id === requestId);
+      if (r.status !== "submitted") throw new Error("bad_state");
+      r.status = approve ? "approved" : "rejected"; r.reject_reason = approve ? null : reason;
+      if (approve) demo.subjects.find((x) => x.id === r.subject_id).paid_until = new Date(Date.now() + 180 * 86400e3).toISOString();
+      return { request: r };
+    }
+    return call("pay", { action: "admin_review", request_id: requestId, approve, reason });
+  },
+  // ---------- learning (active practice + spaced review) ----------
+  async recordLearning(sectionId, kind) {
+    if (DEMO) {
+      const r = demo.reviews[sectionId] ?? { days: 0 };
+      if (kind === "check_wrong" || kind === "review_wrong") demo.reviews[sectionId] = { days: 1, due: Date.now() + 864e5 };
+      else if (kind === "check_right" || kind === "review_right") demo.reviews[sectionId] = { days: Math.max(3, Math.round(r.days * 2.2) + 1), due: Date.now() + 3 * 864e5 };
+      return;
+    }
+    try { await sb.rpc("record_learning", { p_section: sectionId, p_kind: kind }); } catch { /* best effort */ }
+  },
+  /** Sections due for review today, with their check question. */
+  async dueReviews() {
+    if (DEMO) {
+      return Object.entries(demo.reviews).filter(([, r]) => r.due <= Date.now() + 864e5 * 1.01)
+        .map(([id]) => ({ section_id: id, check: demo.lessons[id]?.check })).filter((r) => r.check);
+    }
+    const { data } = await sb.from("review_items").select("section_id,due_at").lte("due_at", new Date().toISOString()).order("due_at").limit(20);
+    if (!data?.length) return [];
+    const { data: ls } = await sb.from("lessons").select("section_id,content").in("section_id", data.map((r) => r.section_id));
+    const by = Object.fromEntries((ls ?? []).map((l) => [l.section_id, l.content]));
+    return data.map((r) => ({ section_id: r.section_id, check: by[r.section_id]?.check, title: by[r.section_id]?.title })).filter((r) => r.check);
+  },
+  async explainBack(sectionId, text) {
+    if (DEMO) return { feedback: { score: 70, good: ["فاهم الفكرة الأساسية"], missing: ["ناقص تذكر المثال اللي في المحاضرة"], tip: "كويس جداً، راجع المثال وهتبقى تمام.", page: 1 } };
+    return call("practice", { action: "explain_back", section_id: sectionId, text });
+  },
+  async exams(subjectId) {
+    if (DEMO) return demo.exams.filter((e) => e.subject_id === subjectId);
+    const { data } = await sb.from("exams").select("id,title,created_at").eq("subject_id", subjectId).order("created_at", { ascending: false });
+    return data ?? [];
+  },
+  async addExam(subjectId, title, body) {
+    if (DEMO) { const e = { id: uid(), subject_id: subjectId, title, body }; demo.exams.push(e); return e.id; }
+    const { data, error } = await sb.from("exams").insert({ subject_id: subjectId, title: title.slice(0, 200), body: body.slice(0, 20000) }).select("id").single();
+    if (error) throw new Error("upstream");
+    return data.id;
+  },
+  async deleteExam(id) {
+    if (DEMO) { demo.exams = demo.exams.filter((e) => e.id !== id); return; }
+    await sb.from("exams").delete().eq("id", id);
+  },
+  async examPractice(subjectId, examId) {
+    if (DEMO) {
+      return { questions: [1, 2, 3].map((n) => ({ question: `سؤال ${n} بنفس أسلوب الامتحان`, options: ["اختيار أ", "اختيار ب", "اختيار ج", "اختيار د"], answer_index: n % 4, explain: "الإجابة دي من المحاضرة.", page: n })) };
+    }
+    return call("practice", { action: "exam", subject_id: subjectId, exam_id: examId });
+  },
+
+  // ---------- courses (doctor) ----------
+  async isTeacher() {
+    if (DEMO) return true;
+    const { data } = await sb.rpc("is_teacher");
+    return !!data;
+  },
+  async myCourses() {
+    if (DEMO) return [...demo.courses].reverse();
+    const me = (await sb.auth.getUser()).data.user?.id;
+    const { data } = await sb.from("courses").select("id,name,university,faculty,join_code,university_share,active,created_at").eq("owner_id", me).order("created_at", { ascending: false });
+    return data ?? [];
+  },
+  async createCourse(c) {
+    if (DEMO) {
+      const x = { id: uid(), ...c, join_code: Math.random().toString(36).slice(2, 10).toUpperCase(), university_share: 100, active: true };
+      demo.courses.push(x); return x.id;
+    }
+    const { data, error } = await sb.from("courses").insert(c).select("id").single();
+    if (error) throw new Error(error.code === "42501" ? "forbidden" : "upstream");
+    return data.id;
+  },
+  async setCourseActive(id, active) {
+    if (DEMO) { const c = demo.courses.find((x) => x.id === id); if (c) c.active = active; return; }
+    await sb.from("courses").update({ active }).eq("id", id);
+  },
+  async courseReport(id) {
+    if (DEMO) {
+      const docs = demo.docs.filter((d) => d.course_id === id);
+      return { members: 0, paid: 0, university_share: 100, university_due: 0, active_7d: 0, lessons_done: 0, checks: 0, check_accuracy: null, lectures: docs.map((d) => ({ title: d.title, done: 0, accuracy: null })) };
+    }
+    const { data, error } = await sb.rpc("course_report", { p_course: id });
+    if (error) throw new Error("forbidden");
+    return data;
+  },
+  async joinCourse(code) {
+    if (DEMO) {
+      const c = demo.courses.find((x) => x.join_code === code.trim().toUpperCase() && x.active);
+      if (!c) throw new Error("bad_code");
+      const have = demo.subjects.find((s) => s.course_id === c.id);
+      if (have) return have.id;
+      const s = { id: uid(), name: c.name, paid_until: null, course_id: c.id, created_at: new Date().toISOString() };
+      demo.subjects.push(s); return s.id;
+    }
+    const { data, error } = await sb.rpc("join_course", { p_code: code.trim() });
+    if (error) throw new Error(error.message.includes("bad_code") ? "bad_code" : error.message.includes("subject_limit") ? "subject_limit" : "upstream");
+    return data;
+  },
+
+  // ---------- admin: students & devices ----------
+  async adminStudent(email) {
+    if (DEMO) return { id: uid(), email, name: "طالب تجريبي", teacher: false, blocked: null, session_at: new Date().toISOString(), devices: [{ id: "demo-device-1234567890", agent: navigator.userAgent, last: new Date().toISOString() }] };
+    const { data, error } = await sb.rpc("admin_student", { p_email: email.trim() });
+    if (error) throw new Error("forbidden");
+    return data;
+  },
+  async adminRemoveDevice(deviceId) {
+    if (DEMO) return;
+    const { error } = await sb.rpc("admin_remove_device", { p_device: deviceId });
+    if (error) throw new Error("forbidden");
+  },
+  async adminResetSession(userId) {
+    if (DEMO) return;
+    const { error } = await sb.rpc("admin_reset_session", { p_user: userId });
+    if (error) throw new Error("forbidden");
+  },
+  async adminSetTeacher(userId, on) {
+    if (DEMO) return;
+    const { error } = await sb.rpc("admin_set_teacher", { p_user: userId, p_on: on });
+    if (error) throw new Error("forbidden");
+  },
+  async reportProblem(sectionId, step, note) {
+    if (DEMO) return;
+    await sb.from("feedback").insert({ section_id: sectionId, step, note: note?.slice(0, 500) || null });
+  },
+};
+
+async function claim(force) {
+  const { data, error } = await sb.rpc("claim_device_session", {
+    p_device_id: deviceId(), p_user_agent: navigator.userAgent.slice(0, 200), p_force: force,
+  });
+  if (error) return "ok"; // never lock a student out on a network hiccup; RLS on the server still enforces the rules
+  return typeof data === "string" ? data : "ok";
+}
+
+async function call(fn, body) {
+  const { data, error } = await sb.functions.invoke(fn, { body });
+  if (error) {
+    let code = "upstream";
+    try { code = (await error.context.json()).error || code; } catch { /* ignore */ }
+    throw new Error(code);
+  }
+  return data;
+}
+
+/** Re-encode the receipt as a small JPEG (max 1400px). Also strips any metadata from the original file. */
+async function shrinkImage(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error("receipt_type");
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((r) => c.toBlob(r, "image/jpeg", 0.8));
+}

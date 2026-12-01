@@ -1,0 +1,290 @@
+import { useEffect, useRef, useState } from "react";
+import { api, errorText } from "../lib/api.js";
+import { getLang, t, useLang } from "../lib/i18n.js";
+import { voice } from "../lib/voice.js";
+import Avatar from "./Avatar.jsx";
+
+export default function Lesson({ documentId, onBack }) {
+  useLang();
+  const [sections, setSections] = useState(null);
+  const [sIdx, setSIdx] = useState(0);
+  const [lesson, setLesson] = useState(null);
+  const [error, setError] = useState("");
+  const [locked, setLocked] = useState(false);
+  const [step, setStep] = useState(0);
+  const [phase, setPhase] = useState("steps");   // predict | steps | check | explain | done
+  const [predicted, setPredicted] = useState(null);
+  const [hints, setHints] = useState(0);
+  const [explainText, setExplainText] = useState("");
+  const [explainRes, setExplainRes] = useState(null);   // null | "busy" | feedback | {error}
+  const [picked, setPicked] = useState(null);
+  const [muted, setMuted] = useState(voice.muted);
+  const [reported, setReported] = useState(false);
+  const stage = useRef(null);
+
+  useEffect(() => {
+    api.sections(documentId).then(setSections).catch(() => setError(errorText("upstream")));
+    return () => voice.stop();
+  }, [documentId]);
+
+  const section = sections?.[sIdx];
+
+  async function loadLesson() {
+    if (!section) return;
+    setLesson(null); setError(""); setLocked(false); setStep(0); setPhase("steps"); setPicked(null); setReported(false);
+    setPredicted(null); setHints(0); setExplainText(""); setExplainRes(null);
+    try {
+      const l = await api.lesson(section.id);
+      setLesson(l);
+      if (l.check) setPhase("predict");
+      voice.play("lessonStart");
+      stage.current?.focus();
+    } catch (e) { setError(errorText(e)); setLocked(e?.message === "payment_required"); }
+  }
+  useEffect(() => { loadLesson(); }, [section?.id]);
+
+  const steps = lesson?.steps ?? [];
+  const cur = steps[step];
+
+  function next() {
+    if (phase === "steps" && step < steps.length - 1) {
+      setStep(step + 1);
+      if (steps[step + 1]?.board?.code) voice.play("board");
+    } else if (phase === "steps") {
+      if (lesson.check) { setPhase("check"); voice.play("beforeCheck"); } else finish();
+    } else if (phase === "check" && picked !== null) setPhase("explain");
+  }
+  function predict(i) {
+    setPredicted(i);
+    api.recordLearning(section.id, i === lesson.check.answer_index ? "predict_right" : "predict_wrong");
+    setTimeout(() => setPhase("steps"), 900);
+  }
+  async function sendExplain(e) {
+    e.preventDefault();
+    if (explainText.trim().length < 15) return;
+    setExplainRes("busy");
+    try { setExplainRes((await api.explainBack(section.id, explainText.trim())).feedback); }
+    catch (err) { setExplainRes({ error: errorText(err) }); }
+  }
+  function prev() {
+    if (phase === "explain") { setPhase("check"); return; }
+    if (phase === "check") { setPhase("steps"); return; }
+    if (step > 0) setStep(step - 1);
+  }
+  function finish() { setPhase("done"); voice.play("lessonEnd"); api.recordLearning(section.id, "lesson_done"); }
+  function choose(i) {
+    if (picked !== null) return;
+    setPicked(i);
+    voice.play(i === lesson.check.answer_index ? "correct" : "wrong");
+    api.recordLearning(section.id, i === lesson.check.answer_index ? "check_right" : "check_wrong");
+  }
+  function onKey(e) {
+    if (e.target.closest("textarea,input,select") || phase === "predict" || phase === "explain") return;
+    const forward = getLang() === "ar" ? "ArrowLeft" : "ArrowRight";
+    const back = getLang() === "ar" ? "ArrowRight" : "ArrowLeft";
+    if (e.key === forward) { e.preventDefault(); next(); }
+    if (e.key === back) { e.preventDefault(); prev(); }
+  }
+
+  if (!sections) return <main className="wide" id="main"><p className="muted">{error || t("loading")}</p></main>;
+  const progress = steps.length ? Math.round(((phase === "steps" ? step + 1 : steps.length) / steps.length) * 100) : 0;
+
+  return (
+    <main className="wide lesson" onKeyDown={onKey} id="main" tabIndex={-1}>
+      <div className="lesson-bar">
+        <button className="ghost" onClick={onBack}>‹ {t("lesson.back")}</button>
+        <label className="inline select-wrap">
+          <span className="sr">{t("lesson.part")}</span>
+          <select value={sIdx} onChange={(e) => setSIdx(Number(e.target.value))}>
+            {sections.map((s, i) => (
+              <option key={s.id} value={i}>
+                {t("lesson.part_opt", { n: i + 1, pages: s.page_to !== s.page_from ? `${s.page_from}–${s.page_to}` : s.page_from })}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="toggle" role="switch" aria-checked={!muted} onClick={() => { voice.setMuted(!muted); setMuted(!muted); }}>
+          <span className="toggle-track"><span className="toggle-dot" /></span>
+          {muted ? t("lesson.sound_off") : t("lesson.sound_on")}
+        </button>
+      </div>
+
+      <section className="stage" ref={stage} tabIndex={-1} aria-label={t("lesson.nav")}>
+        <div className="board-frame">
+          <div className="board" aria-live="polite">
+            {!lesson && !error && <p className="board-loading">{t("lesson.preparing")}</p>}
+            {error && (
+              <div role="alert">
+                <p>{error}</p>
+                {locked
+                  ? <button className="primary" onClick={onBack}>{t("lesson.unlock")}</button>
+                  : <button className="primary" onClick={loadLesson}>{t("lesson.retry")}</button>}
+              </div>
+            )}
+            {lesson && phase === "predict" && (
+              <fieldset className="check">
+                <legend className="board-h">🤔 {t("lesson.predict_title")}</legend>
+                <p className="muted">{t("lesson.predict_lead")}</p>
+                <p className="board-h" dir="auto">{lesson.check.question}</p>
+                {lesson.check.options.map((o, i) => (
+                  <button key={i} className={`opt ${predicted === i ? "chosen" : ""}`} aria-pressed={predicted === i} disabled={predicted !== null} onClick={() => predict(i)} dir="auto">
+                    <span className="radio" aria-hidden="true" />{o}
+                  </button>
+                ))}
+                {predicted !== null ? <p className="ok" role="status">{t("lesson.predict_after")}</p>
+                  : <button className="link" onClick={() => setPhase("steps")}>{t("lesson.predict_skip")}</button>}
+              </fieldset>
+            )}
+            {lesson && phase === "steps" && cur && (
+              <>
+                <h2 className="board-h" dir="auto">{cur.board.heading}</h2>
+                <ul className="board-points">{cur.board.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
+                {cur.board.code && <pre className="board-code" dir="ltr"><code>{cur.board.code}</code></pre>}
+                <span className="source-tag">📖 {t("lesson.source", { page: cur.page })}</span>
+              </>
+            )}
+            {lesson && phase === "check" && (
+              <fieldset className="check">
+                <legend className="board-h" dir="auto">{lesson.check.question}</legend>
+                {lesson.check.options.map((o, i) => {
+                  const state = picked === null ? "" : i === lesson.check.answer_index ? "right" : i === picked ? "wrong" : "";
+                  return (
+                    <button key={i} className={`opt ${state}`} onClick={() => choose(i)} aria-pressed={picked === i}
+                      disabled={picked !== null && picked !== i && state !== "right"}>
+                      <span className="radio" aria-hidden="true" />{o}
+                      {state === "right" && <span className="opt-tag ok">✓</span>}
+                      {state === "wrong" && <span className="opt-tag bad">✕</span>}
+                    </button>
+                  );
+                })}
+                {picked === null && (
+                  <div className="hints" aria-live="polite">
+                    {hints >= 1 && <p>💡 {t("lesson.hint1", { page: steps[0]?.page })}</p>}
+                    {hints >= 2 && <p>💡 {t("lesson.hint2", { opt: lesson.check.options[(lesson.check.answer_index + 1) % lesson.check.options.length] })}</p>}
+                    {hints >= 3 && <p dir="auto">💡 {t("lesson.hint3", { say: lesson.summary?.[0] || steps[0]?.say || "" })}</p>}
+                    {hints < 3 && <button className="link" onClick={() => setHints(hints + 1)}>{t("lesson.hint")} ({hints + 1}/3)</button>}
+                  </div>
+                )}
+                {picked !== null && (
+                  <p className={`explain ${picked === lesson.check.answer_index ? "ok" : "err"}`} role="status">
+                    💡 {picked === lesson.check.answer_index ? t("lesson.right") : t("lesson.wrong")}{lesson.check.explain}
+                  </p>
+                )}
+              </fieldset>
+            )}
+            {lesson && phase === "explain" && (
+              <form className="explain-back" onSubmit={sendExplain}>
+                <h2 className="board-h">✍️ {t("lesson.explain_title")}</h2>
+                <p className="muted">{t("lesson.explain_lead")}</p>
+                <label className="sr" htmlFor="eb">{t("lesson.explain_title")}</label>
+                <textarea id="eb" rows={4} maxLength={1500} value={explainText} onChange={(e) => setExplainText(e.target.value)} placeholder={t("lesson.explain_ph")} dir="auto" disabled={explainRes === "busy"} />
+                {explainRes === "busy" && <p className="muted" role="status">{t("lesson.explain_wait")}</p>}
+                {explainRes?.error && <p className="err" role="alert">{explainRes.error}</p>}
+                {explainRes && explainRes !== "busy" && !explainRes.error && (
+                  <div className="feedback" role="status">
+                    <p className="board-h">{t("lesson.explain_score", { score: explainRes.score })}</p>
+                    {explainRes.good.length > 0 && <><strong>✓ {t("lesson.explain_good")}</strong><ul>{explainRes.good.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+                    {explainRes.missing.length > 0 && <><strong>↻ {t("lesson.explain_missing")}</strong><ul>{explainRes.missing.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+                    {explainRes.tip && <p dir="auto">💬 {explainRes.tip} <span className="source-tag small">📖 {t("lesson.source", { page: explainRes.page })}</span></p>}
+                  </div>
+                )}
+                <div className="admin-actions">
+                  {!(explainRes && explainRes !== "busy" && !explainRes.error) &&
+                    <button className="primary" disabled={explainText.trim().length < 15 || explainRes === "busy"}>{t("lesson.explain_send")}</button>}
+                  <button type="button" className={explainRes && explainRes !== "busy" && !explainRes.error ? "primary" : "ghost"} onClick={finish}>
+                    {explainRes && explainRes !== "busy" && !explainRes.error ? t("lesson.continue") : t("lesson.explain_skip")}</button>
+                </div>
+              </form>
+            )}
+            {lesson && phase === "done" && (
+              <>
+                <h2 className="board-h">{t("lesson.summary")}</h2>
+                <ul className="board-points">{lesson.summary.map((p, i) => <li key={i}>{p}</li>)}</ul>
+                {sIdx < sections.length - 1
+                  ? <button className="primary" onClick={() => setSIdx(sIdx + 1)}>{t("lesson.next_part")}</button>
+                  : <p className="ok">{t("lesson.all_done")}</p>}
+              </>
+            )}
+
+            {lesson && (phase === "steps" || phase === "check") && (
+              <nav className="steps-nav" aria-label={t("lesson.nav")}>
+                <button className="ghost" onClick={prev} disabled={phase === "steps" && step === 0}>{t("lesson.prev")}</button>
+                {phase === "steps" && (
+                  <div className="step-progress">
+                    <span>{t("lesson.meta", { title: "", step: step + 1, total: steps.length }).replace(/^ · /, "")}</span>
+                    <div className="progress"><span style={{ width: `${progress}%` }} /></div>
+                  </div>
+                )}
+                <button className="primary" onClick={next} disabled={phase === "check" && picked === null}>
+                  {phase === "check" ? t("lesson.continue") : step < steps.length - 1 ? t("lesson.next") : t("lesson.to_check")}
+                </button>
+                <button className="report-btn" disabled={reported} onClick={async () => {
+                  await api.reportProblem(section.id, phase === "steps" ? step : null, "");
+                  setReported(true);
+                }}>⚑ {reported ? t("lesson.reported") : t("lesson.report")}</button>
+              </nav>
+            )}
+          </div>
+        </div>
+
+        <div className="tutor">
+          <Avatar />
+          {cur && phase === "steps" && <p className="bubble" aria-live="polite" dir="auto">{cur.say}</p>}
+          {phase === "check" && <p className="bubble" aria-live="polite">{t("lesson.check_intro")}</p>}
+          {phase === "predict" && <p className="bubble" aria-live="polite">{t("lesson.predict_lead")}</p>}
+          {phase === "explain" && <p className="bubble" aria-live="polite">{t("lesson.explain_lead")}</p>}
+          {phase === "done" && <p className="bubble" aria-live="polite">{t("lesson.done_intro")}</p>}
+          <p className="ai-pill">🎙 {t("lesson.ai_voice")}</p>
+        </div>
+      </section>
+
+      <Ask documentId={documentId} sectionId={section?.id} />
+    </main>
+  );
+}
+
+function Ask({ documentId, sectionId }) {
+  useLang();
+  const [q, setQ] = useState("");
+  const [items, setItems] = useState([]);
+  const [busy, setBusy] = useState(false);
+
+  async function send(e) {
+    e.preventDefault();
+    const question = q.trim();
+    if (question.length < 3 || busy) return;
+    setBusy(true); setQ("");
+    try {
+      const a = await api.ask(documentId, sectionId, question);
+      if (!a.found) voice.play("notFound");
+      setItems((x) => [...x, { question, a }]);
+    } catch (err) {
+      setItems((x) => [...x, { question, a: { found: false, answer: errorText(err), pages: [] }, error: true }]);
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <section className="card ask" aria-labelledby="ask-h">
+      <h2 id="ask-h">💬 {t("ask.title")}</h2>
+      <ol className="qa" aria-live="polite">
+        {items.map((it, i) => (
+          <li key={i}>
+            <p className="q" dir="auto"><span className="who">H</span>{it.question}</p>
+            <div className="a" dir="auto">
+              <img src="/img/tutor.webp" alt="" className="who-img" width="32" height="32" />
+              <div>
+                {it.a.found || it.error ? it.a.answer : t("ask.not_found")}
+                {it.a.found && it.a.pages.length > 0 && <span className="source-tag small">📖 {t("ask.pages", { pages: it.a.pages.join("، ") })}</span>}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <form onSubmit={send} className="ask-form">
+        <label className="sr" htmlFor="ask-q">{t("ask.label")}</label>
+        <input id="ask-q" maxLength={500} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("ask.ph")} dir="auto" />
+        <button className="primary" disabled={busy || q.trim().length < 3} aria-label={t("ask.send")}>{busy ? t("ask.thinking") : "➤"}</button>
+      </form>
+    </section>
+  );
+}
