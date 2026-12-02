@@ -1,0 +1,133 @@
+import { useEffect, useState } from "react";
+import { api, DEMO } from "./lib/api.js";
+import { t, useLang } from "./lib/i18n.js";
+import Auth from "./components/Auth.jsx";
+import { LangSwitch, Logo } from "./components/Brand.jsx";
+import Onboarding from "./components/Onboarding.jsx";
+import Library from "./components/Library.jsx";
+import Subject from "./components/Subject.jsx";
+import Lesson from "./components/Lesson.jsx";
+import Admin from "./components/Admin.jsx";
+import Legal from "./components/Legal.jsx";
+import Teach from "./components/Teach.jsx";
+import Review from "./components/Review.jsx";
+
+const parseHash = () => {
+  const h = location.hash;
+  let m;
+  if ((m = h.match(/^#\/doc\/([0-9a-f-]{36})$/))) return { page: "doc", id: m[1] };
+  if ((m = h.match(/^#\/subject\/([0-9a-f-]{36})$/))) return { page: "subject", id: m[1] };
+  if (h === "#/admin") return { page: "admin" };
+  if (h === "#/review") return { page: "review" };
+  if (h === "#/teach") return { page: "teach" };
+  if ((m = h.match(/^#\/teach\/([0-9a-f-]{36})$/))) return { page: "teach", id: m[1] };
+  if (h === "#/privacy" || h === "#/terms") return { page: h.slice(2) };
+  return { page: "home" };
+};
+const go = (hash) => { location.hash = hash; };
+
+export default function App() {
+  useLang();
+  const [user, setUser] = useState(undefined);
+  const [profile, setProfile] = useState(undefined);
+  const [route, setRoute] = useState(parseHash());
+  const [admin, setAdmin] = useState(false);
+  const [teacher, setTeacher] = useState(false);
+  const [notice, setNotice] = useState(null);       // device rule that signed this device out
+  const [recovery, setRecovery] = useState(false);  // came from a "reset password" email
+
+  useEffect(() => {
+    (async () => {
+      // Coming back from Google/Facebook: this device takes over the account (same rules as a password login).
+      const status = await api.finishOAuth();
+      if (status && status !== "ok") setNotice(status);
+      setUser(await api.session());
+    })();
+    const off = api.onAuth((u, event) => {
+      if (event === "PASSWORD_RECOVERY") setRecovery(true);
+      setUser(u);
+    });
+    const onHash = () => { setRoute(parseHash()); window.scrollTo(0, 0); };
+    addEventListener("hashchange", onHash);
+    return () => { off(); removeEventListener("hashchange", onHash); };
+  }, []);
+
+  // Device rules first (one device at a time, max 2 devices, one account per device), then load the profile.
+  useEffect(() => {
+    if (!user || recovery) { setProfile(undefined); setAdmin(false); return; }
+    let stop = false;
+    const kick = async (status) => {
+      stop = true;
+      await api.signOut();
+      setNotice(status); setUser(null); go("");
+    };
+    (async () => {
+      const status = await api.deviceStatus();
+      if (stop) return;
+      if (status !== "ok") return kick(status);
+      setNotice(null);
+      api.profile().then((p) => !stop && setProfile(p ?? null));
+      api.amAdmin().then((a) => !stop && setAdmin(a));
+      api.isTeacher().then((x) => !stop && setTeacher(x)).catch(() => {});
+    })();
+    const check = async () => {
+      if (stop || document.hidden) return;
+      const status = await api.deviceStatus();
+      if (status !== "ok" && !stop) kick(status);
+    };
+    const timer = setInterval(check, 60_000);
+    addEventListener("focus", check);
+    return () => { stop = true; clearInterval(timer); removeEventListener("focus", check); };
+  }, [user?.id, recovery]);
+
+  const refreshUser = () => api.session().then(setUser);
+  const backFromDoc = (docId) => api.document(docId).then((d) => go(d ? `#/subject/${d.subject_id}` : ""));
+  const skip = <a href="#main" className="skip" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>{t("nav.skip")}</a>;
+
+  if (route.page === "privacy" || route.page === "terms") return <>{skip}<Legal page={route.page} onBack={() => go("")} /></>;
+  if (user === undefined) return null;
+  if (!user || recovery) {
+    return (
+      <>
+        {skip}
+        <AuthGate notice={notice} recovery={recovery} onRecovered={() => { setRecovery(false); go(""); }} onDone={refreshUser} />
+      </>
+    );
+  }
+
+  let page = null;
+  if (profile === undefined) page = null;
+  else if (!profile) page = <Onboarding onDone={setProfile} />;
+  else if (route.page === "admin") page = <Admin onBack={() => go("")} />;
+  else if (route.page === "review") page = <Review onBack={() => go("")} />;
+  else if (route.page === "teach") page = <Teach key={route.id || "list"} courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} onBack={() => go("#/teach")} />;
+  else if (route.page === "doc") page = <Lesson key={route.id} documentId={route.id} onBack={() => backFromDoc(route.id)} />;
+  else if (route.page === "subject") page = <Subject key={route.id} subjectId={route.id} onOpenDoc={(id) => go(`#/doc/${id}`)} onBack={() => go("")} />;
+  else page = <Library profile={profile} onOpenSubject={(id) => go(`#/subject/${id}`)} onReview={() => go("#/review")} />;
+
+  return (
+    <>
+      {skip}
+      <header className="top">
+        <a href="#" className="logo-link" aria-label="Mo3ed"><Logo small /></a>
+        {DEMO && <span className="badge">{t("nav.demo")}</span>}
+        <span className="spacer" />
+        <LangSwitch />
+        {teacher && <a href="#/teach" className="ghost small btn-link">{t("nav.teach")}</a>}
+        {admin && <a href="#/admin" className="ghost small btn-link">{t("nav.admin")}</a>}
+        <button className="ghost small" onClick={async () => { await api.signOut(); setUser(null); go(""); }}>{t("nav.signout")}</button>
+      </header>
+      {page}
+    </>
+  );
+}
+
+// In demo mode there is no auth event, so poll the in-memory session after submit.
+function AuthGate({ onDone, ...props }) {
+  useEffect(() => {
+    if (!DEMO) return;
+    const timer = setInterval(onDone, 300);
+    return () => clearInterval(timer);
+  }, []);
+  return <Auth {...props} />;
+}
