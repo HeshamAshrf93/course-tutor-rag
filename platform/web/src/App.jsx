@@ -98,9 +98,9 @@ export default function App() {
   let page = null;
   if (profile === undefined) page = null;
   else if (!profile) page = <Onboarding onDone={setProfile} />;
-  else if (route.page === "admin") page = <Admin onBack={() => go("")} />;
+  else if (route.page === "admin") page = <Admin />;
   else if (route.page === "review") page = <Review onBack={() => go("")} />;
-  else if (route.page === "teach") page = <Teach key={route.id || "list"} courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} onBack={() => go("#/teach")} />;
+  else if (route.page === "teach") page = <Teach courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} />;
   else if (route.page === "doc") page = <Lesson key={route.id} documentId={route.id} onBack={() => backFromDoc(route.id)} />;
   else if (route.page === "subject") page = <Subject key={route.id} subjectId={route.id} onOpenDoc={(id) => go(`#/doc/${id}`)} onBack={() => go("")} />;
   else page = <Library profile={profile} onOpenSubject={(id) => go(`#/subject/${id}`)} onReview={() => go("#/review")} />;

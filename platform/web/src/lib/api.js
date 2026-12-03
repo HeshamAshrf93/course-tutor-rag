@@ -242,6 +242,27 @@ export const api = {
     if (DEMO) return true;
     try { return (await call("pay", { action: "am_admin" })).admin; } catch { return false; }
   },
+  async adminOverview(days = 30) {
+    if (DEMO) {
+      const series = Array.from({ length: days + 1 }, (_, i) => {
+        const d = new Date(Date.now() - (days - i) * 864e5);
+        return { day: d.toISOString().slice(0, 10), revenue: Math.round((800 + i * 40 + (i % 5) * 150) / 50) * 50, ai_cost: 30 + (i % 4) * 5 };
+      });
+      return {
+        days, revenue: 48000, revenue_prev: 42800, new_subs: 96, new_subs_prev: 89, university_share: 5700,
+        trial_now: 210, trial_now_prev: 183, conversion: 31, conversion_prev: 28, ai_cost: 1250, ai_cost_prev: 1190, series,
+        funnel: { signed: 680, started: 520, trial_done: 300, subscribed: 96 }, pending_payments: demo.payments.filter((x) => x.status === "submitted").length,
+        universities: [{ university: "بدر أسيوط", faculty: "حاسبات", students: 142, paid: 96, due: 9600, active: true },
+          { university: "سوهاج الأهلية", faculty: "تجارة", students: 87, paid: 38, due: 3800, active: false }],
+        top_subjects: [{ name: "Data Structures", students: 142, lessons: 384, accuracy: 74 }, { name: "Database Systems", students: 118, lessons: 296, accuracy: 81 }],
+        health: { ai_today: 3842, lessons_today: 1210, db_bytes: 96 * 1048576, receipts_bytes: 380 * 1048576 },
+        alerts: { ip_blocked_today: 3, old_pending: 1, weak_lectures: [{ title: "Hash Tables", course: "Data Structures", accuracy: 41 }] },
+      };
+    }
+    const { data, error } = await sb.rpc("admin_overview", { p_days: days });
+    if (error) throw new Error("forbidden");
+    return data;
+  },
   async adminList(status) {
     if (DEMO) {
       return demo.payments.filter((p) => p.status === status).map((p) => ({
@@ -336,7 +357,10 @@ export const api = {
   async courseReport(id) {
     if (DEMO) {
       const docs = demo.docs.filter((d) => d.course_id === id);
-      return { members: 0, paid: 0, university_share: 100, university_due: 0, active_7d: 0, lessons_done: 0, checks: 0, check_accuracy: null, lectures: docs.map((d) => ({ title: d.title, done: 0, accuracy: null })) };
+      const acc = [82, 78, 76, 52, 82];
+      return { members: 142, paid: 96, university_share: 100, university_due: 9600, active_7d: 81, lessons_done: 1240, checks: 900, check_accuracy: 74,
+        daily_active: Array.from({ length: 30 }, (_, i) => ({ day: new Date(Date.now() - (29 - i) * 864e5).toISOString().slice(0, 10), n: 28 + Math.round(i * 1.7 + (i % 3) * 3) })),
+        lectures: docs.map((d, i) => ({ id: d.id, title: d.title, pages: d.page_count, created_at: new Date().toISOString(), done: 200 + i * 20, checks: 60, accuracy: acc[i % 5] })) };
     }
     const { data, error } = await sb.rpc("course_report", { p_course: id });
     if (error) throw new Error("forbidden");

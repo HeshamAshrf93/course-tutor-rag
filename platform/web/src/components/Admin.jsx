@@ -1,19 +1,167 @@
 import { useEffect, useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { getLang, t, useLang } from "../lib/i18n.js";
+import { Funnel, LineChart, Meter } from "./Charts.jsx";
+import Icon from "./Icons.jsx";
 
 const TABS = ["submitted", "approved", "rejected"];
+const RANGES = [7, 30, 90];
+const MB = 1024 * 1024;
+const n = (v) => (v == null ? "—" : Number(v).toLocaleString(undefined));
+const egp = (v) => t("teach.egp", { n: n(v) });
 
-export default function Admin({ onBack }) {
+function trend(cur, prev) {
+  if (prev == null || cur == null) return null;
+  if (!prev) return cur ? 100 : 0;
+  return Math.round(((cur - prev) / prev) * 100);
+}
+
+function Kpi({ icon, label, value, delta, note }) {
+  return (
+    <div className="kpi">
+      <div className="kpi-head"><span>{label}</span><Icon name={icon} /></div>
+      <div className="kpi-value">{value}</div>
+      {delta != null && <span className={`delta ${delta >= 0 ? "up" : "down"}`}>{delta >= 0 ? "↑" : "↓"} {Math.abs(delta)}%</span>}
+      <span className="muted small-text">{note ?? t("owner.vs_prev")}</span>
+    </div>
+  );
+}
+
+/** Owner dashboard: business KPIs, revenue vs AI cost, funnel, payment approvals, universities, subjects, health, alerts, students. */
+export default function Admin() {
   useLang();
   const [allowed, setAllowed] = useState(null);
+  const [days, setDays] = useState(30);
+  const [ov, setOv] = useState(null);
+  const [name, setName] = useState("");
+
+  useEffect(() => { api.amAdmin().then(setAllowed); api.profile().then((p) => setName(p?.full_name?.split(" ")[0] ?? "")).catch(() => {}); }, []);
+  const loadOv = () => api.adminOverview(days).then(setOv).catch(() => setOv(false));
+  useEffect(() => { if (allowed) loadOv(); }, [allowed, days]);
+
+  if (allowed === null) return <main className="wide" id="main"><p className="muted">{t("loading")}</p></main>;
+  if (!allowed) return <main className="wide" id="main"><p>{errorText("forbidden")}</p></main>;
+  const hour = new Date().getHours();
+  const net = ov ? ov.revenue - ov.ai_cost - ov.university_share : null;
+
+  return (
+    <main className="wide dash" id="main" tabIndex={-1}>
+      <div className="dash-head">
+        <div>
+          <h1 className="h-underline">{t(hour < 12 ? "owner.morning" : "owner.evening", { name })} 👋</h1>
+          {ov && ov.pending_payments > 0 && <p className="banner warn inline-banner">{t("owner.pending_banner", { n: ov.pending_payments })}</p>}
+        </div>
+        <div className="dash-tools">
+          <nav className="anchor-nav" aria-label={t("owner.sections")}>
+            <a href="#payments" onClick={(e) => { e.preventDefault(); document.getElementById("payments")?.scrollIntoView({ behavior: "smooth" }); }}><Icon name="card" size={18} /> {t("owner.payments")}</a>
+            <a href="#students" onClick={(e) => { e.preventDefault(); document.getElementById("students")?.scrollIntoView({ behavior: "smooth" }); }}><Icon name="users" size={18} /> {t("owner.students")}</a>
+            <a href="#universities" onClick={(e) => { e.preventDefault(); document.getElementById("universities")?.scrollIntoView({ behavior: "smooth" }); }}><Icon name="bank" size={18} /> {t("owner.universities")}</a>
+          </nav>
+          <label className="inline select-wrap"><span className="sr">{t("owner.range")}</span>
+            <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+              {RANGES.map((d) => <option key={d} value={d}>{t("owner.last_days", { n: d })}</option>)}
+            </select>
+          </label>
+        </div>
+      </div>
+
+      {ov === null ? <p className="muted">{t("loading")}</p> : ov === false ? <p className="err">{errorText("upstream")}</p> : (
+        <>
+          <div className="kpi-grid">
+            <Kpi icon="wallet" label={t("owner.revenue")} value={egp(ov.revenue)} delta={trend(ov.revenue, ov.revenue_prev)} />
+            <Kpi icon="userPlus" label={t("owner.new_subs")} value={n(ov.new_subs)} delta={trend(ov.new_subs, ov.new_subs_prev)} />
+            <Kpi icon="book" label={t("owner.trial_now")} value={n(ov.trial_now)} delta={trend(ov.trial_now, ov.trial_now_prev)} />
+            <Kpi icon="funnel" label={t("owner.conversion")} value={ov.conversion == null ? "—" : `${ov.conversion}%`}
+              delta={ov.conversion != null && ov.conversion_prev != null ? ov.conversion - ov.conversion_prev : null} />
+            <Kpi icon="chip" label={t("owner.ai_cost")} value={egp(ov.ai_cost)} delta={trend(ov.ai_cost, ov.ai_cost_prev)} note={t("owner.estimate")} />
+            <Kpi icon="bars" label={t("owner.net")} value={egp(net)} note={t("owner.net_note")} />
+          </div>
+
+          <div className="chart-row">
+            <section className="card" aria-labelledby="rev-h">
+              <h2 id="rev-h" className="card-title"><Icon name="trend" /> {t("owner.revenue_vs_ai")}</h2>
+              <p className="muted small-text">{t("owner.last_days", { n: ov.days })} · {t("owner.egp_day")}</p>
+              <LineChart labels={ov.series.map((x) => x.day)} label={t("owner.revenue_vs_ai")}
+                series={[
+                  { values: ov.series.map((x) => x.revenue), color: "#1F6F5C", label: t("owner.revenue_line"), area: true },
+                  { values: ov.series.map((x) => x.ai_cost), color: "#F59E0B", label: t("owner.ai_line"), dashed: true },
+                ]} />
+            </section>
+            <section className="card" aria-labelledby="fun-h">
+              <h2 id="fun-h" className="card-title"><Icon name="funnel" /> {t("owner.funnel")}</h2>
+              <Funnel label={t("owner.funnel")} steps={[
+                { label: t("owner.f_signed"), value: ov.funnel.signed }, { label: t("owner.f_started"), value: ov.funnel.started },
+                { label: t("owner.f_trial"), value: ov.funnel.trial_done }, { label: t("owner.f_subscribed"), value: ov.funnel.subscribed }]} />
+              <p className="info-strip small">{t("owner.f_note", { pct: ov.funnel.trial_done ? Math.round((100 * ov.funnel.subscribed) / ov.funnel.trial_done) : 0, a: ov.funnel.subscribed, b: ov.funnel.trial_done })}</p>
+            </section>
+          </div>
+        </>
+      )}
+
+      <Payments onReviewed={loadOv} />
+
+      {ov && (
+        <>
+          <div className="chart-row">
+            <section className="card" id="universities" aria-labelledby="uni-h">
+              <h2 id="uni-h" className="card-title"><Icon name="bank" /> {t("owner.universities")}</h2>
+              {ov.universities.length === 0 ? <p className="muted">{t("owner.none")}</p> : (
+                <div className="table-wrap"><table className="data-table">
+                  <thead><tr><th scope="col">{t("teach.university")}</th><th scope="col">{t("teach.faculty")}</th><th scope="col">{t("teach.members")}</th><th scope="col">{t("teach.paid")}</th><th scope="col">{t("owner.due")}</th><th scope="col">{t("owner.status")}</th></tr></thead>
+                  <tbody>{ov.universities.map((u, i) => (
+                    <tr key={i}><td dir="auto">{u.university}</td><td dir="auto">{u.faculty}</td><td>{n(u.students)}</td><td>{n(u.paid)}</td><td>{egp(u.due)}</td>
+                      <td><span className={`chip ${u.active ? "ok" : "warn"}`}>{u.active ? t("owner.active") : t("owner.paused")}</span></td></tr>))}
+                  </tbody></table></div>
+              )}
+            </section>
+            <section className="card" aria-labelledby="top-h">
+              <h2 id="top-h" className="card-title"><Icon name="bars" /> {t("owner.top_subjects")}</h2>
+              {ov.top_subjects.length === 0 ? <p className="muted">{t("owner.none")}</p> : (
+                <div className="table-wrap"><table className="data-table">
+                  <thead><tr><th scope="col">#</th><th scope="col">{t("owner.subject")}</th><th scope="col">{t("teach.members")}</th><th scope="col">{t("owner.lessons_week")}</th><th scope="col">{t("teach.col_acc")}</th></tr></thead>
+                  <tbody>{ov.top_subjects.map((s, i) => (
+                    <tr key={i}><td>{i + 1}</td><td dir="auto">{s.name}</td><td>{n(s.students)}</td><td>{n(s.lessons)}</td>
+                      <td>{s.accuracy == null ? "—" : <span className="chip ok">{s.accuracy}%</span>}</td></tr>))}
+                  </tbody></table></div>
+              )}
+            </section>
+          </div>
+
+          <div className="chart-row">
+            <section className="card" aria-labelledby="hl-h">
+              <h2 id="hl-h" className="card-title"><Icon name="pulse" /> {t("owner.health")}</h2>
+              <div className="kpi-grid mini">
+                <Kpi icon="db" label={t("owner.ai_today")} value={n(ov.health.ai_today)} note={t("owner.ai_today_note")} />
+                <Kpi icon="play" label={t("owner.lessons_today")} value={n(ov.health.lessons_today)} note={" "} />
+              </div>
+              <Meter label={t("owner.db")} value={ov.health.db_bytes} max={500 * MB} text={`${Math.round(ov.health.db_bytes / MB)} / 500 MB`} />
+              <Meter label={t("owner.storage")} value={ov.health.receipts_bytes} max={1024 * MB} text={`${Math.round(ov.health.receipts_bytes / MB)} MB / 1 GB`} />
+            </section>
+            <section className="card" aria-labelledby="al-h">
+              <h2 id="al-h" className="card-title"><Icon name="bell" /> {t("owner.alerts")}</h2>
+              <ul className="alerts">
+                {ov.alerts.ip_blocked_today > 0 && <li className="alert bad"><Icon name="alert" size={18} /> {t("owner.a_ip", { n: ov.alerts.ip_blocked_today })}</li>}
+                {ov.alerts.old_pending > 0 && <li className="alert warn"><Icon name="clock" size={18} /> {t("owner.a_pending", { n: ov.alerts.old_pending })}</li>}
+                {ov.alerts.weak_lectures.map((w, i) => <li key={i} className="alert warn" dir="auto"><Icon name="alert" size={18} /> {t("owner.a_weak", { title: w.title, course: w.course, acc: w.accuracy })}</li>)}
+                {ov.alerts.ip_blocked_today === 0 && ov.alerts.old_pending === 0 && ov.alerts.weak_lectures.length === 0 && <li className="alert ok">✓ {t("owner.a_none")}</li>}
+              </ul>
+            </section>
+          </div>
+        </>
+      )}
+
+      <StudentTools />
+    </main>
+  );
+}
+
+/** Payment approvals (pending first; history tabs). */
+function Payments({ onReviewed }) {
   const [tab, setTab] = useState("submitted");
   const [rows, setRows] = useState(null);
   const [msg, setMsg] = useState("");
-
-  useEffect(() => { api.amAdmin().then(setAllowed); }, []);
   const load = () => { setRows(null); api.adminList(tab).then(setRows).catch((e) => { setRows([]); setMsg(errorText(e)); }); };
-  useEffect(() => { if (allowed) load(); }, [allowed, tab]);
+  useEffect(load, [tab]);
 
   async function review(r, approve) {
     let reason = "";
@@ -22,56 +170,42 @@ export default function Admin({ onBack }) {
       if (!reason.trim()) return;
     }
     setMsg("");
-    try { await api.adminReview(r.id, approve, reason.trim()); setMsg(t(approve ? "admin.approved_msg" : "admin.rejected_msg", { ref: r.ref })); load(); }
+    try { await api.adminReview(r.id, approve, reason.trim()); setMsg(t(approve ? "admin.approved_msg" : "admin.rejected_msg", { ref: r.ref })); load(); onReviewed(); }
     catch (e) { setMsg(errorText(e)); load(); }
   }
-
-  const back = <button className="ghost" onClick={onBack}>‹ {t("admin.back")}</button>;
-  if (allowed === null) return <main className="wide" id="main"><p className="muted">{t("loading")}</p></main>;
-  if (!allowed) return <main className="wide" id="main"><p>{errorText("forbidden")}</p>{back}</main>;
   const locale = getLang() === "ar" ? "ar-EG" : "en-GB";
 
   return (
-    <main className="wide" id="main" tabIndex={-1}>
-      {back}
-      <StudentTools />
-      <h1 className="h-underline">{t("admin.title")}</h1>
-      <p className="info-strip">ⓘ {t("admin.lead")}</p>
-      <div className="tabs-2 admin-tabs" role="tablist">
-        {TABS.map((k) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{t(`admin.tab.${k}`)}</button>
-        ))}
+    <section className="card pending-card" id="payments" aria-labelledby="pay-h">
+      <div className="card-top">
+        <h2 id="pay-h" className="card-title"><Icon name="card" /> {t("owner.pending")}</h2>
+        <div className="tabs-2 admin-tabs" role="tablist">
+          {TABS.map((k) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{t(`admin.tab.${k}`)}</button>)}
+        </div>
       </div>
       <p role="status" className="ok">{msg}</p>
       {rows === null ? <p className="muted">{t("loading")}</p> : rows.length === 0 ? <p className="muted">{t("admin.empty")}</p> : (
-        <ul className="admin-list">
-          {rows.map((r) => (
-            <li key={r.id} className="card admin-row">
-              <div className="admin-info">
-                <p><strong dir="ltr">{r.ref}</strong> · <span dir="auto">{r.subject?.name}</span></p>
-                <dl>
-                  <dt>{t("admin.student")}</dt><dd dir="auto">{r.student?.full_name} · {r.student?.faculty} · {r.student?.university}</dd>
-                  <dt>{t("admin.amount")}</dt><dd><strong>{t("pay.price", { price: r.amount })}</strong> · {t(`pay.${r.method}`)}</dd>
-                  <dt>{t("admin.from")}</dt><dd dir="ltr">{r.sender}</dd>
-                  <dt>{t("admin.txn")}</dt><dd dir="ltr">{r.txn_ref}</dd>
-                  <dt>{t("admin.sent")}</dt><dd>{r.submitted_at ? new Date(r.submitted_at).toLocaleString(locale) : "—"}</dd>
-                  {r.reject_reason && <><dt>{t("admin.reason")}</dt><dd dir="auto">{r.reject_reason}</dd></>}
-                </dl>
-              </div>
-              {r.receipt_url
-                ? <a href={r.receipt_url} target="_blank" rel="noopener noreferrer" className="receipt"><img src={r.receipt_url} alt={r.ref} /></a>
-                : <p className="muted receipt">{t("admin.no_receipt")}</p>}
-              {tab === "submitted" && (
+        <div className="table-wrap"><table className="data-table pay-table">
+          <thead><tr><th scope="col">{t("admin.student")}</th><th scope="col">{t("owner.subject")}</th><th scope="col">{t("admin.amount")}</th><th scope="col">{t("owner.method")}</th>
+            <th scope="col">{t("admin.txn")}</th><th scope="col">{t("owner.receipt")}</th><th scope="col">{tab === "submitted" ? t("owner.action") : t("admin.sent")}</th></tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={r.id}>
+              <td dir="auto"><strong>{r.student?.full_name || "—"}</strong><br /><span className="muted small-text">{r.student?.university}</span></td>
+              <td dir="auto">{r.subject?.name}</td>
+              <td>{egp(r.amount)}</td>
+              <td>{t(`pay.${r.method}`)}<br /><span className="muted small-text" dir="ltr">{r.sender}</span></td>
+              <td dir="ltr">{r.txn_ref}<br /><span className="muted small-text">{r.ref}</span></td>
+              <td>{r.receipt_url ? <a href={r.receipt_url} target="_blank" rel="noopener noreferrer" className="receipt-thumb"><img src={r.receipt_url} alt={`${t("owner.receipt")} ${r.ref}`} /></a> : <span className="muted">—</span>}</td>
+              <td>{tab === "submitted" ? (
                 <div className="admin-actions">
-                  <button className="primary" onClick={() => review(r, true)}>{t("admin.approve")}</button>
-                  <button className="ghost" onClick={() => review(r, false)}>{t("admin.reject")}</button>
+                  <button className="primary small" onClick={() => review(r, true)}>{t("admin.approve")}</button>
+                  <button className="ghost small danger-outline" onClick={() => review(r, false)}>{t("admin.reject")}</button>
                 </div>
-              )}
-            </li>
-          ))}
-        </ul>
+              ) : <span className="small-text">{r.submitted_at ? new Date(r.submitted_at).toLocaleString(locale) : "—"}{r.reject_reason ? ` · ${r.reject_reason}` : ""}</span>}</td>
+            </tr>))}
+          </tbody></table></div>
       )}
-    </main>
+    </section>
   );
 }
 
@@ -96,8 +230,8 @@ function StudentTools() {
   const when = (d) => (d ? new Date(d).toLocaleString(getLang() === "ar" ? "ar-EG" : "en-GB") : "—");
 
   return (
-    <section className="card" aria-labelledby="stu-h">
-      <h2 id="stu-h">👤 {t("admin.students")}</h2>
+    <section className="card" id="students" aria-labelledby="stu-h">
+      <h2 id="stu-h" className="card-title"><Icon name="search" /> {t("admin.students")}</h2>
       <form className="row-form" onSubmit={find}>
         <label className="sr" htmlFor="stu-email">{t("admin.email_ph")}</label>
         <input id="stu-email" type="email" dir="ltr" placeholder={t("admin.email_ph")} value={email} onChange={(e) => setEmail(e.target.value)} />
