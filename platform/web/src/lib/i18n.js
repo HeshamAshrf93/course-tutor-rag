@@ -608,6 +608,9 @@ Object.assign(DICT.en, {"subj.upload.title": "Drop a lecture here (PDF or photos
 Object.assign(DICT.ar, {"subj.upload.note": "الـ PDF بيتقري على جهازك. الصفحات المتصوّرة اللي مش واضحة بس بتتبعت لمُعيد يقراها ومبتتحفظش، وبنحفظ النص بس.", "admin.table": "جدول، اسحبه بالأسهم لو مش ظاهر كله"});
 Object.assign(DICT.en, {"subj.upload.note": "PDFs are read on your device. Only unclear photographed pages are sent to Mo3ed to read and aren't stored; we keep the text only.", "admin.table": "Table — scroll with arrow keys if it doesn't fit"});
 
+Object.assign(DICT.ar, {"device.oauth_failed.title": "ماقدرناش ندخّلك بجوجل", "device.oauth_failed": "حصلت مشكلة وإحنا بنكمّل الدخول بحساب جوجل. جرّب تاني بعد شوية، أو ادخل بالإيميل وكلمة المرور."});
+Object.assign(DICT.en, {"device.oauth_failed.title": "We couldn't sign you in with Google", "device.oauth_failed": "Something went wrong finishing the Google sign-in. Try again shortly, or use your email and password."});
+
 const KEY = "mo3ed.lang";
 let lang = "ar";
 try { const s = localStorage.getItem(KEY); if (s === "en" || s === "ar") lang = s; } catch { /* storage blocked */ }

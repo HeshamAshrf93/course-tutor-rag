@@ -503,3 +503,7 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 [dir="rtl"] input[dir="ltr"]:placeholder-shown { direction: rtl; }
 .field-btn { top: 50%; transform: translateY(-50%); }
 @media (max-width: 1000px) and (min-width: 861px) { .social { grid-template-columns: 1fr; } }
+
+/* social sign-in: one button sits centred, two share the row */
+.social { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.social-btn { flex: 1 1 200px; max-width: 340px; }

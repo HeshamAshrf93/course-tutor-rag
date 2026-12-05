@@ -77,9 +77,17 @@ export const api = {
   async finishOAuth() {
     let pending = false;
     try { pending = sessionStorage.getItem("mo3ed.oauth") === "1"; sessionStorage.removeItem("mo3ed.oauth"); } catch { /* ignore */ }
+    // Supabase reports a failed provider sign-in as ?error=…&error_description=… (query or hash).
+    const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const failed = q.get("error") || h.get("error");
+    if (failed) {
+      console.warn("oauth_error", failed, q.get("error_description") || h.get("error_description"));
+      history.replaceState(null, "", location.pathname);
+      return "oauth_failed";
+    }
     if (DEMO || !pending) return null;
     const { data } = await sb.auth.getSession();
-    if (!data.session) return null;
+    if (!data.session) return "oauth_failed";
     const status = await claim(true);
     if (status !== "ok") { await sb.auth.signOut({ scope: "local" }); return status; }
     return "ok";
