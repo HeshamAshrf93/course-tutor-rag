@@ -478,3 +478,17 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 .task-kind.k-mock { background: var(--warn-bg); color: var(--warn); }
 .task-kind.k-review { background: #e8eefc; color: #2b4a9b; }
 @media (max-width: 700px) { .assess-form { grid-template-columns: 1fr; } }
+
+/* photos, snap, sharing */
+.import-code { display: flex; gap: 8px; align-items: end; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
+.import-code label { display: grid; gap: 4px; }
+.import-code input { width: 12ch; letter-spacing: .15em; text-align: center; }
+.share-code { display: inline-flex; gap: 8px; align-items: center; font-size: .9rem; flex-wrap: wrap; }
+.snap-form { display: grid; gap: 10px; justify-items: start; }
+.snap-form label:not(.file-btn) { width: 100%; display: grid; gap: 4px; }
+.snap-preview { max-width: 100%; max-height: 260px; border-radius: 12px; border: 1px solid var(--line); object-fit: contain; }
+.snap-steps { display: grid; gap: 10px; padding-inline-start: 22px; }
+.snap-steps p { margin: 4px 0 0; }
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.snap-check { border: 1px dashed var(--line); border-radius: 12px; padding: 8px 12px; }
+.card.missing { border-inline-start: 4px solid var(--warn); }

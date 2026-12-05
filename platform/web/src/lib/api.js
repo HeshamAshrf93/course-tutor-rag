@@ -413,7 +413,7 @@ export const api = {
         demo.tasks.push({ id: uid(), assessment_id: assessmentId, day: day(i), kind: "practice", title: `حل أسئلة على ${d.title}`, detail: "", document_id: d.id, section_idx: 0, minutes: 15, status: "todo", sort: i * 2 + 1 });
       });
       demo.tasks.push({ id: uid(), assessment_id: assessmentId, day: day(span - 1), kind: "mock", title: "امتحان تجريبي شامل", detail: "", document_id: null, section_idx: null, minutes: 45, status: "todo", sort: 99 });
-      demo.summaries[assessmentId] = { strategy: "هنبدأ بالجزء الأضعف، وبعد كل جزء أسئلة، وقبل الامتحان امتحان تجريبي.", focus: [a.scope_note || docs[0]?.title].filter(Boolean), weak: docs.slice(0, 1).map((d) => `${d.title} — 40%`), mode: "agent", steps: ["get_assessment", "get_weak_spots", "save_plan"], minutes_per_day: minutesPerDay };
+      demo.summaries[assessmentId] = { strategy: "هنبدأ بالجزء الأضعف، وبعد كل جزء أسئلة، وقبل الامتحان امتحان تجريبي.", focus: [a.scope_note || docs[0]?.title].filter(Boolean), weak: docs.slice(0, 1).map((d) => `${d.title} — 40%`), mode: "agent", steps: ["get_assessment", "get_weak_spots", "save_plan"], minutes_per_day: minutesPerDay, missing: a.scope_note ? ["Hash Tables: مفيش محاضرة مرفوعة عنها، ارفعها"] : [] };
       return { mode: "agent" };
     }
     return call("coach", { action: "plan", assessment_id: assessmentId, minutes_per_day: minutesPerDay });
@@ -430,6 +430,41 @@ export const api = {
     return data ?? [];
   },
 
+  /** Reads one photographed page with the vision model (used only when on-device OCR is weak). */
+  async ocrImage(dataUrl) {
+    if (DEMO) return "";
+    return (await call("vision", { action: "ocr", image: dataUrl })).text ?? "";
+  },
+  /** "Explain this problem": a photo from the board or sheet + an optional question. */
+  async explainImage(subjectId, dataUrl, question) {
+    if (DEMO) {
+      await new Promise((r) => setTimeout(r, 600));
+      return { problem: "Find the time complexity of: for i in 1..n: for j in 1..i: x++", readable: true,
+        steps: [{ title: "نعدّ اللفّات", body: "اللوب الداخلي بيلف i مرة، وi بتزيد من 1 لـ n." }, { title: "نجمع", body: "1 + 2 + … + n = n(n+1)/2" }, { title: "نبسّط", body: "أكبر حد n²/2، فالـ complexity هي O(n²)." }],
+        answer: "O(n²)", check: { question: "لو اللوب الداخلي من 1 لـ 10 بس؟", answer: "O(n)" } };
+    }
+    return call("vision", { action: "explain", image: dataUrl, question, subject_id: subjectId });
+  },
+  async shareDocument(id) {
+    if (DEMO) return "DEMO2345";
+    const { data, error } = await sb.rpc("share_document", { p_document: id });
+    if (error) throw new Error("upstream");
+    return data;
+  },
+  async unshareDocument(id) {
+    if (DEMO) return;
+    const { error } = await sb.rpc("unshare_document", { p_document: id });
+    if (error) throw new Error("upstream");
+  },
+  async importShared(code, subjectId) {
+    if (DEMO) throw new Error("bad_share_code");
+    const { data, error } = await sb.rpc("import_shared", { p_code: code.trim().toUpperCase(), p_subject: subjectId });
+    if (error) {
+      const m = error.message || "";
+      throw new Error(m.includes("bad_code") ? "bad_share_code" : ["already_added", "daily_upload_limit"].find((k) => m.includes(k)) || "upstream");
+    }
+    return data;
+  },
   async joinCourse(code) {
     if (DEMO) {
       const c = demo.courses.find((x) => x.join_code === code.trim().toUpperCase() && x.active);

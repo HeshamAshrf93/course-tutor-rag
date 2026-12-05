@@ -40,7 +40,7 @@ export function validate(ctx: Ctx, raw: any): { tasks: any[]; summary: any; erro
   if (tasks.length === 0) errors.push("no tasks");
   for (const [day, m] of perDay) if (m > ctx.minutes * 1.15) errors.push(`day ${day}: ${m} minutes > limit ${ctx.minutes}`);
   const list = (v: unknown) => (Array.isArray(v) ? v : []).slice(0, 6).map((x) => str(x, 200)).filter(Boolean);
-  const summary = { strategy: str(raw?.summary?.strategy, 600), focus: list(raw?.summary?.focus), weak: list(raw?.summary?.weak) };
+  const summary = { strategy: str(raw?.summary?.strategy, 600), focus: list(raw?.summary?.focus), weak: list(raw?.summary?.weak), missing: list(raw?.summary?.missing) };
   if (!summary.strategy) errors.push("summary.strategy missing");
   return { tasks, summary, errors };
 }

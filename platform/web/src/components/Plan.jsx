@@ -63,6 +63,14 @@ export default function Plan({ assessmentId, onOpenLesson, onBack }) {
 
       {a.scope_note && <p className="info-strip" dir="auto">📌 {t("coach.doctor_said")}: {a.scope_note}</p>}
 
+      {s?.missing?.length > 0 && (
+        <section className="card missing" aria-labelledby="miss-h">
+          <h2 id="miss-h" className="card-title"><Icon name="alert" /> {t("coach.missing")}</h2>
+          <ul className="weak-list">{s.missing.map((x, i) => <li key={i} dir="auto">📄 {x}</li>)}</ul>
+          <p className="muted small-text">{t("coach.missing_hint")}</p>
+        </section>
+      )}
+
       {s && (
         <section className="card insight" aria-labelledby="sum-h">
           <h2 id="sum-h" className="card-title"><Icon name="spark" /> {t("coach.strategy")}</h2>
