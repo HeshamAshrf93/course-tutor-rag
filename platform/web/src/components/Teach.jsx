@@ -157,7 +157,7 @@ function Course({ course, onChanged }) {
           <section className="card" aria-labelledby="lec-h">
             <h2 id="lec-h" className="card-title"><Icon name="play" /> {t("teach.lectures")}</h2>
             {lectures.length === 0 ? <p className="muted">{t("subj.no_lectures")}</p> : (
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0} role="region" aria-label={t("admin.table")}>
                 <table className="data-table">
                   <thead><tr>
                     <th scope="col">{t("teach.col_title")}</th><th scope="col">{t("teach.col_pages")}</th><th scope="col">{t("teach.lessons")}</th>

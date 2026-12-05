@@ -30,6 +30,8 @@ export default function Auth({ notice = null, recovery = false, onRecovered }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
+  const [providers, setProviders] = useState([]);
+  useEffect(() => { api.authProviders().then(setProviders).catch(() => {}); }, []);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
 
@@ -91,9 +93,6 @@ export default function Auth({ notice = null, recovery = false, onRecovered }) {
         <LangSwitch />
       </header>
       <div className="auth-grid">
-        <figure className="auth-hero">
-          <img src="/img/hero.webp" alt="" width="586" height="880" />
-        </figure>
 
         <main className="auth-main" id="main" tabIndex={-1}>
           {notice ? (
@@ -109,11 +108,13 @@ export default function Auth({ notice = null, recovery = false, onRecovered }) {
               <h1 className="auth-title">{t("auth.title")}</h1>
               <p className="auth-lead">{t("auth.lead")}</p>
 
-              <div className="social">
-                <button type="button" className="social-btn" onClick={() => social("google")}><GoogleIcon /> {t("auth.google")}</button>
-                <button type="button" className="social-btn" onClick={() => social("facebook")}><FacebookIcon /> {t("auth.facebook")}</button>
-              </div>
-              <div className="divider"><span>{t("auth.or")}</span></div>
+              {providers.length > 0 && <>
+                <div className="social">
+                  {providers.includes("google") && <button type="button" className="social-btn" onClick={() => social("google")}><GoogleIcon /> {t("auth.google")}</button>}
+                  {providers.includes("facebook") && <button type="button" className="social-btn" onClick={() => social("facebook")}><FacebookIcon /> {t("auth.facebook")}</button>}
+                </div>
+                <div className="divider"><span>{t("auth.or")}</span></div>
+              </>}
 
               <div className="tabs-2" role="tablist">
                 <button type="button" role="tab" aria-selected={view === "signin"} onClick={() => { setView("signin"); setMsg(null); }}>{t("auth.tab.signin")}</button>
@@ -161,6 +162,9 @@ export default function Auth({ notice = null, recovery = false, onRecovered }) {
 
           <p className="ai-note">ⓘ {t("auth.ai_note")}</p>
         </main>
+        <figure className="auth-hero">
+          <img src="/img/hero.webp" alt="" width="586" height="880" />
+        </figure>
       </div>
       <footer className="auth-footer">
         <a href="#/terms">{t("footer.terms")}</a><a href="#/privacy">{t("footer.privacy")}</a><a href="#/privacy">{t("footer.ai")}</a><a href="mailto:heshamashrf28@gmail.com">{t("footer.contact")}</a>

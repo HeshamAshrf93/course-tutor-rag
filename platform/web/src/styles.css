@@ -188,7 +188,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); outlin
 .auth-title.small { font-size: 1.4rem; }
 .auth-lead { margin: 0; color: var(--muted); }
 .social { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.social-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: #fff; border: 1px solid var(--line); font-weight: 600; }
+.social-btn { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: #fff; border: 1px solid var(--line); font-weight: 600; }
 .social-btn:hover { border-color: var(--primary); }
 .divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .85rem; }
 .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
@@ -198,8 +198,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); outlin
 .admin-tabs { grid-template-columns: repeat(3, 1fr); max-width: 520px; margin: 12px 0; }
 .auth-form { display: grid; gap: 12px; }
 .field { position: relative; display: block; }
-.field input { padding-inline-end: 72px; }
-.field-btn { position: absolute; inset-inline-end: 4px; top: 4px; min-height: 36px; padding: 2px 10px; background: none; color: var(--primary); font-size: .85rem; }
+.field input { padding-right: 76px; }
+.field-btn { position: absolute; right: 4px; top: 4px; min-height: 36px; padding: 2px 10px; background: none; color: var(--primary); font-size: .85rem; }
 .ai-note { margin: 0; font-size: .8rem; color: var(--muted); }
 .notice-card { background: var(--warn-bg); border: 1px solid #f3d19c; border-radius: 14px; padding: 14px 16px; }
 .notice-card h1 { margin: 0 0 4px; font-size: 1.1rem; color: var(--warn); }
@@ -397,7 +397,7 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 .funnel-step { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 12px; color: #fff; font-weight: 600; }
 .funnel-step b { font-size: 1.2rem; }
 .funnel-step.s0 { background: var(--primary-dark); }
-.funnel-step.s1 { background: #5fae98; }
+.funnel-step.s1 { background: #2e7a66; }
 .funnel-step.s2 { background: var(--mint); color: var(--primary-dark); }
 .funnel-step.s3 { background: var(--marker); color: #3d2600; }
 
@@ -480,9 +480,9 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 @media (max-width: 700px) { .assess-form { grid-template-columns: 1fr; } }
 
 /* photos, snap, sharing */
-.import-code { display: flex; gap: 8px; align-items: end; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
-.import-code label { display: grid; gap: 4px; }
-.import-code input { width: 12ch; letter-spacing: .15em; text-align: center; }
+.import-code { display: flex; gap: 8px; align-items: center; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); flex-wrap: wrap; justify-content: center; }
+.import-code label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; font-weight: 600; }
+.import-code input { width: 15ch; letter-spacing: .1em; text-align: center; }
 .share-code { display: inline-flex; gap: 8px; align-items: center; font-size: .9rem; flex-wrap: wrap; }
 .snap-form { display: grid; gap: 10px; justify-items: start; }
 .snap-form label:not(.file-btn) { width: 100%; display: grid; gap: 4px; }
@@ -492,3 +492,14 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 .pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .snap-check { border: 1px dashed var(--line); border-radius: 12px; padding: 8px 12px; }
 .card.missing { border-inline-start: 4px solid var(--warn); }
+
+/* password field: the input is LTR, so place the show/hide button by the page direction explicitly */
+[dir="rtl"] .field input { padding-right: 12px; padding-left: 76px; }
+[dir="rtl"] .field input:placeholder-shown { direction: rtl; }
+[dir="rtl"] .field-btn { right: auto; left: 4px; }
+/* mobile: picture above the form */
+@media (max-width: 860px) { .auth-hero { order: -1; } }
+
+[dir="rtl"] input[dir="ltr"]:placeholder-shown { direction: rtl; }
+.field-btn { top: 50%; transform: translateY(-50%); }
+@media (max-width: 1000px) and (min-width: 861px) { .social { grid-template-columns: 1fr; } }

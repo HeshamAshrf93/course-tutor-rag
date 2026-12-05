@@ -59,6 +59,14 @@ export const api = {
     return () => data.subscription.unsubscribe();
   },
   /** Google / Facebook sign-in. The device takes over the account after the redirect (see finishOAuth). */
+  /** Social sign-in providers actually enabled in Supabase (hides buttons that would fail). */
+  async authProviders() {
+    if (DEMO) return ["google", "facebook"];
+    const r = await fetch(`${URL}/auth/v1/settings`, { headers: { apikey: KEY } });
+    if (!r.ok) return [];
+    const ext = (await r.json())?.external ?? {};
+    return ["google", "facebook"].filter((p) => ext[p] === true);
+  },
   async oauth(provider) {
     if (DEMO) throw new Error("oauth_demo");
     try { sessionStorage.setItem("mo3ed.oauth", "1"); } catch { /* ignore */ }

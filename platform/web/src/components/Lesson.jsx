@@ -91,6 +91,7 @@ export default function Lesson({ documentId, startSection = 0, onBack }) {
 
   return (
     <main className="wide lesson" onKeyDown={onKey} id="main" tabIndex={-1}>
+      <h1 className="sr">{t("lesson.part")} {sIdx + 1} / {sections.length}</h1>
       <div className="lesson-bar">
         <button className="ghost" onClick={onBack}>‹ {t("lesson.back")}</button>
         <label className="inline select-wrap">

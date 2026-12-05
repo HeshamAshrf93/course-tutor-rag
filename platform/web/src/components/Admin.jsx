@@ -106,7 +106,7 @@ export default function Admin() {
             <section className="card" id="universities" aria-labelledby="uni-h">
               <h2 id="uni-h" className="card-title"><Icon name="bank" /> {t("owner.universities")}</h2>
               {ov.universities.length === 0 ? <p className="muted">{t("owner.none")}</p> : (
-                <div className="table-wrap"><table className="data-table">
+                <div className="table-wrap" tabIndex={0} role="region" aria-label={`${t("admin.table")} 1`}><table className="data-table">
                   <thead><tr><th scope="col">{t("teach.university")}</th><th scope="col">{t("teach.faculty")}</th><th scope="col">{t("teach.members")}</th><th scope="col">{t("teach.paid")}</th><th scope="col">{t("owner.due")}</th><th scope="col">{t("owner.status")}</th></tr></thead>
                   <tbody>{ov.universities.map((u, i) => (
                     <tr key={i}><td dir="auto">{u.university}</td><td dir="auto">{u.faculty}</td><td>{n(u.students)}</td><td>{n(u.paid)}</td><td>{egp(u.due)}</td>
@@ -117,7 +117,7 @@ export default function Admin() {
             <section className="card" aria-labelledby="top-h">
               <h2 id="top-h" className="card-title"><Icon name="bars" /> {t("owner.top_subjects")}</h2>
               {ov.top_subjects.length === 0 ? <p className="muted">{t("owner.none")}</p> : (
-                <div className="table-wrap"><table className="data-table">
+                <div className="table-wrap" tabIndex={0} role="region" aria-label={`${t("admin.table")} 2`}><table className="data-table">
                   <thead><tr><th scope="col">#</th><th scope="col">{t("owner.subject")}</th><th scope="col">{t("teach.members")}</th><th scope="col">{t("owner.lessons_week")}</th><th scope="col">{t("teach.col_acc")}</th></tr></thead>
                   <tbody>{ov.top_subjects.map((s, i) => (
                     <tr key={i}><td>{i + 1}</td><td dir="auto">{s.name}</td><td>{n(s.students)}</td><td>{n(s.lessons)}</td>
@@ -185,7 +185,7 @@ function Payments({ onReviewed }) {
       </div>
       <p role="status" className="ok">{msg}</p>
       {rows === null ? <p className="muted">{t("loading")}</p> : rows.length === 0 ? <p className="muted">{t("admin.empty")}</p> : (
-        <div className="table-wrap"><table className="data-table pay-table">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label={`${t("admin.table")} 3`}><table className="data-table pay-table">
           <thead><tr><th scope="col">{t("admin.student")}</th><th scope="col">{t("owner.subject")}</th><th scope="col">{t("admin.amount")}</th><th scope="col">{t("owner.method")}</th>
             <th scope="col">{t("admin.txn")}</th><th scope="col">{t("owner.receipt")}</th><th scope="col">{tab === "submitted" ? t("owner.action") : t("admin.sent")}</th></tr></thead>
           <tbody>{rows.map((r) => (
