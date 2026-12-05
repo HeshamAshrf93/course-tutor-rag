@@ -11,7 +11,7 @@ export function StatusChip({ subject, daysLeft }) {
 }
 
 /** Home: the student's subjects. Each subject is bought once and holds its lectures. */
-export default function Library({ profile, onOpenSubject, onReview }) {
+export default function Library({ profile, onOpenSubject, onReview, onPlan }) {
   useLang();
   const [subjects, setSubjects] = useState(null);
   const [daysLeft, setDaysLeft] = useState(0);
@@ -21,9 +21,10 @@ export default function Library({ profile, onOpenSubject, onReview }) {
   const [code, setCode] = useState("");
   const [joinErr, setJoinErr] = useState("");
   const [due, setDue] = useState(0);
+  const [todayTasks, setTodayTasks] = useState([]);
 
   const load = () => api.subjects().then(setSubjects).catch(() => setSubjects([]));
-  useEffect(() => { load(); api.session().then((u) => setDaysLeft(trialDaysLeft(u))); api.dueReviews().then((r) => setDue(r.length)).catch(() => {}); }, []);
+  useEffect(() => { load(); api.session().then((u) => setDaysLeft(trialDaysLeft(u))); api.dueReviews().then((r) => setDue(r.length)).catch(() => {}); api.todayTasks().then(setTodayTasks).catch(() => {}); }, []);
 
   async function add(e) {
     e.preventDefault();
@@ -53,6 +54,10 @@ export default function Library({ profile, onOpenSubject, onReview }) {
         </div>
       </section>
 
+      {todayTasks.some((x) => x.status === "todo") && (
+        <p className="banner ok review-banner">📅 {t("coach.today_banner", { n: todayTasks.filter((x) => x.status === "todo").length, m: todayTasks.filter((x) => x.status === "todo").reduce((n, x) => n + x.minutes, 0) })}
+          <button className="primary small" onClick={() => onPlan(todayTasks.find((x) => x.status === "todo").assessment_id)}>{t("coach.open_plan")}</button></p>
+      )}
       {due > 0 && (
         <p className="banner warn review-banner">🔁 {t("home.review", { n: due })} <button className="primary small" onClick={onReview}>{t("home.review_btn")}</button></p>
       )}

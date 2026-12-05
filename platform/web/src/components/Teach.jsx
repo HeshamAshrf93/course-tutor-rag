@@ -3,6 +3,7 @@ import { api, errorText } from "../lib/api.js";
 import { formatDate, t, useLang } from "../lib/i18n.js";
 import { BarChart, LineChart } from "./Charts.jsx";
 import Icon from "./Icons.jsx";
+import Assessments from "./Assessments.jsx";
 
 /** Professor dashboard: course cards, join code, KPIs, activity + accuracy charts, lectures table, upload, AI insight. */
 export default function Teach({ courseId, onOpen }) {
@@ -198,6 +199,8 @@ function Course({ course, onChanged }) {
         )}
         <p role="status" className={msg ? (msg.ok ? "ok" : "err") : "sr"}>{msg?.text}</p>
       </section>
+
+      <Assessments courseId={course.id} docs={lectures.map((l) => ({ id: l.id, title: l.title }))} professor />
 
       {weakest && (
         <section className="card insight" aria-labelledby="ins-h">

@@ -4,8 +4,9 @@ import { daysText, formatDate, t, useLang } from "../lib/i18n.js";
 import { isPaid } from "./Library.jsx";
 import Payment from "./Payment.jsx";
 import Exams from "./Exams.jsx";
+import Assessments from "./Assessments.jsx";
 
-export default function Subject({ subjectId, onOpenDoc, onBack }) {
+export default function Subject({ subjectId, onOpenDoc, onBack, onPlan }) {
   useLang();
   const [subject, setSubject] = useState(undefined);
   const [docs, setDocs] = useState(null);
@@ -100,6 +101,7 @@ export default function Subject({ subjectId, onOpenDoc, onBack }) {
               </ul>
             )}
           </section>
+          <Assessments subjectId={subjectId} courseId={subject.course_id} docs={docs ?? []} onPlan={onPlan} />
           <Exams subjectId={subjectId} />
         </div>
         {!paid && <aside><Payment subjectId={subjectId} onPaid={load} /></aside>}

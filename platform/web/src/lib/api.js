@@ -16,7 +16,7 @@ export function errorText(e) {
 }
 
 /* ---------------- Demo mode: everything stays in memory ---------------- */
-const demo = { user: null, profile: null, subjects: [], docs: [], sections: [], lessons: {}, payments: [], courses: [], reviews: {}, exams: [] };
+const demo = { user: null, profile: null, subjects: [], docs: [], sections: [], lessons: {}, payments: [], courses: [], reviews: {}, exams: [], assessments: [], tasks: [], summaries: {} };
 const uid = () => crypto.randomUUID();
 
 function demoLesson(section) {
@@ -366,6 +366,70 @@ export const api = {
     if (error) throw new Error("forbidden");
     return data;
   },
+  // ---------- study coach (assessments + day-by-day plan) ----------
+  async assessments({ subjectId = null, courseId = null }) {
+    if (DEMO) return demo.assessments.filter((a) => (subjectId && a.subject_id === subjectId) || (courseId && a.course_id === courseId)).sort((a, b) => a.due_date.localeCompare(b.due_date));
+    let q = sb.from("assessments").select("id,subject_id,course_id,kind,title,due_date,document_ids,scope_note,user_id");
+    q = subjectId && courseId ? q.or(`subject_id.eq.${subjectId},course_id.eq.${courseId}`) : subjectId ? q.eq("subject_id", subjectId) : q.eq("course_id", courseId);
+    const { data, error } = await q.order("due_date");
+    if (error) throw new Error("upstream");
+    return data;
+  },
+  async assessment(id) {
+    if (DEMO) return demo.assessments.find((a) => a.id === id) ?? null;
+    const { data } = await sb.from("assessments").select("*").eq("id", id).maybeSingle();
+    return data;
+  },
+  async addAssessment(a) {
+    const row = { kind: a.kind, title: a.title.trim().slice(0, 120), due_date: a.due_date, document_ids: a.document_ids ?? [], scope_note: (a.scope_note ?? "").slice(0, 2000),
+      subject_id: a.subjectId ?? null, course_id: a.courseId ?? null };
+    if (DEMO) { const x = { id: uid(), ...row }; demo.assessments.push(x); return x.id; }
+    const { data, error } = await sb.from("assessments").insert(row).select("id").single();
+    if (error) throw new Error("upstream");
+    return data.id;
+  },
+  async deleteAssessment(id) {
+    if (DEMO) { demo.assessments = demo.assessments.filter((a) => a.id !== id); demo.tasks = demo.tasks.filter((t) => t.assessment_id !== id); return; }
+    await sb.from("assessments").delete().eq("id", id);
+  },
+  async plan(assessmentId) {
+    if (DEMO) return { tasks: demo.tasks.filter((t) => t.assessment_id === assessmentId), summary: demo.summaries[assessmentId] ?? null };
+    const [{ data: tasks }, { data: sum }] = await Promise.all([
+      sb.from("plan_tasks").select("id,day,kind,title,detail,document_id,section_idx,minutes,status,sort").eq("assessment_id", assessmentId).order("day").order("sort"),
+      sb.from("plan_summaries").select("summary,minutes_per_day,created_at").eq("assessment_id", assessmentId).maybeSingle(),
+    ]);
+    return { tasks: tasks ?? [], summary: sum ? { ...sum.summary, minutes_per_day: sum.minutes_per_day, created_at: sum.created_at } : null };
+  },
+  async makePlan(assessmentId, minutesPerDay) {
+    if (DEMO) {
+      const a = demo.assessments.find((x) => x.id === assessmentId);
+      const docs = demo.docs.filter((d) => (a.document_ids?.length ? a.document_ids.includes(d.id) : true));
+      const today = new Date().toISOString().slice(0, 10);
+      const span = Math.max(1, Math.round((Date.parse(a.due_date) - Date.parse(today)) / 864e5));
+      const day = (i) => new Date(Date.parse(today) + (i % span) * 864e5).toISOString().slice(0, 10);
+      demo.tasks = demo.tasks.filter((t) => t.assessment_id !== assessmentId);
+      docs.forEach((d, i) => {
+        demo.tasks.push({ id: uid(), assessment_id: assessmentId, day: day(i), kind: i === 0 ? "weakness" : "study", title: `${i === 0 ? "ركّز على" : "ذاكر"} ${d.title}`, detail: "", document_id: d.id, section_idx: 0, minutes: 30, status: "todo", sort: i * 2 });
+        demo.tasks.push({ id: uid(), assessment_id: assessmentId, day: day(i), kind: "practice", title: `حل أسئلة على ${d.title}`, detail: "", document_id: d.id, section_idx: 0, minutes: 15, status: "todo", sort: i * 2 + 1 });
+      });
+      demo.tasks.push({ id: uid(), assessment_id: assessmentId, day: day(span - 1), kind: "mock", title: "امتحان تجريبي شامل", detail: "", document_id: null, section_idx: null, minutes: 45, status: "todo", sort: 99 });
+      demo.summaries[assessmentId] = { strategy: "هنبدأ بالجزء الأضعف، وبعد كل جزء أسئلة، وقبل الامتحان امتحان تجريبي.", focus: [a.scope_note || docs[0]?.title].filter(Boolean), weak: docs.slice(0, 1).map((d) => `${d.title} — 40%`), mode: "agent", steps: ["get_assessment", "get_weak_spots", "save_plan"], minutes_per_day: minutesPerDay };
+      return { mode: "agent" };
+    }
+    return call("coach", { action: "plan", assessment_id: assessmentId, minutes_per_day: minutesPerDay });
+  },
+  async setTaskStatus(id, status) {
+    if (DEMO) { const t = demo.tasks.find((x) => x.id === id); if (t) t.status = status; return; }
+    const { error } = await sb.from("plan_tasks").update({ status }).eq("id", id);
+    if (error) throw new Error("upstream");
+  },
+  async todayTasks() {
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+    if (DEMO) return demo.tasks.filter((t) => t.day === today);
+    const { data } = await sb.from("plan_tasks").select("id,assessment_id,status,minutes").eq("day", today);
+    return data ?? [];
+  },
+
   async joinCourse(code) {
     if (DEMO) {
       const c = demo.courses.find((x) => x.join_code === code.trim().toUpperCase() && x.active);

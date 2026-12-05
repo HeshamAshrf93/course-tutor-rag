@@ -4,10 +4,10 @@ import { getLang, t, useLang } from "../lib/i18n.js";
 import { voice } from "../lib/voice.js";
 import Avatar from "./Avatar.jsx";
 
-export default function Lesson({ documentId, onBack }) {
+export default function Lesson({ documentId, startSection = 0, onBack }) {
   useLang();
   const [sections, setSections] = useState(null);
-  const [sIdx, setSIdx] = useState(0);
+  const [sIdx, setSIdx] = useState(startSection);
   const [lesson, setLesson] = useState(null);
   const [error, setError] = useState("");
   const [locked, setLocked] = useState(false);
