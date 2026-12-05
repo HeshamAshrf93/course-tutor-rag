@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, errorText, trialDaysLeft } from "../lib/api.js";
 import { daysText, formatDate, t, useLang } from "../lib/i18n.js";
+import { StudentPhoto } from "./ProfileForm.jsx";
 
 export const isPaid = (s) => !!s?.paid_until && new Date(s.paid_until) > new Date();
 
@@ -46,12 +47,18 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan }) {
 
   return (
     <main className="wide" id="main" tabIndex={-1}>
-      <section className="hello">
-        <img src="/img/tutor.webp" alt="" className="hello-face" width="96" height="96" />
-        <div>
+      <section className="hello card">
+        <a href="#/profile" className="hello-photo" aria-label={t("prof.title")}><StudentPhoto profile={profile} size={88} /></a>
+        <div className="hello-text">
           <h1 className="h-underline">{t("home.hello", { name: profile.full_name.split(" ")[0] })}</h1>
           <p className="muted">{profile.university} · {profile.faculty} · {t("home.year", { year: profile.study_year })}</p>
+          <a href="#/profile" className="link small-text">✎ {t("prof.edit")}</a>
         </div>
+        <ul className="hello-stats">
+          <li><b>{subjects?.length ?? "–"}</b><span>{t("home.stat_subjects")}</span></li>
+          <li><b>{todayTasks.filter((x) => x.status === "todo").length}</b><span>{t("home.stat_today")}</span></li>
+          <li><b>{due}</b><span>{t("home.stat_review")}</span></li>
+        </ul>
       </section>
 
       {todayTasks.some((x) => x.status === "todo") && (
@@ -64,8 +71,8 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan }) {
 
       <div className="section-head">
         <h2>📖 {t("home.mine")}</h2>
-        <p className="info-strip small">ⓘ {t("home.note")}</p>
       </div>
+      <p className="muted small-text">ⓘ {t("home.note")}</p>
 
       {subjects === null ? <p className="muted">{t("loading")}</p> : (
         <ul className="subject-grid">
@@ -103,7 +110,16 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan }) {
           </li>
         </ul>
       )}
-      {subjects?.length === 0 && <p className="muted">{t("home.empty")}</p>}
+      {subjects?.length === 0 && (
+        <section className="card how" aria-labelledby="how-h">
+          <h2 id="how-h" className="card-title">{t("how.title")}</h2>
+          <ol className="how-steps">
+            <li><b>1</b><div><strong>{t("how.s1")}</strong><p className="muted">{t("how.s1d")}</p></div></li>
+            <li><b>2</b><div><strong>{t("how.s2")}</strong><p className="muted">{t("how.s2d")}</p></div></li>
+            <li><b>3</b><div><strong>{t("how.s3")}</strong><p className="muted">{t("how.s3d")}</p></div></li>
+          </ol>
+        </section>
+      )}
     </main>
   );
 }

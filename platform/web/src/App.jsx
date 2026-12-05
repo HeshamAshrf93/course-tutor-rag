@@ -12,6 +12,8 @@ import Legal from "./components/Legal.jsx";
 import Teach from "./components/Teach.jsx";
 import Review from "./components/Review.jsx";
 import Plan from "./components/Plan.jsx";
+import Profile from "./components/Profile.jsx";
+import { StudentPhoto } from "./components/ProfileForm.jsx";
 
 const parseHash = () => {
   const h = location.hash;
@@ -21,6 +23,7 @@ const parseHash = () => {
   if ((m = h.match(/^#\/subject\/([0-9a-f-]{36})$/))) return { page: "subject", id: m[1] };
   if (h === "#/admin") return { page: "admin" };
   if (h === "#/review") return { page: "review" };
+  if (h === "#/profile") return { page: "profile" };
   if (h === "#/teach") return { page: "teach" };
   if ((m = h.match(/^#\/teach\/([0-9a-f-]{36})$/))) return { page: "teach", id: m[1] };
   if (h === "#/privacy" || h === "#/terms") return { page: h.slice(2) };
@@ -99,7 +102,8 @@ export default function App() {
 
   let page = null;
   if (profile === undefined) page = null;
-  else if (!profile) page = <Onboarding onDone={setProfile} />;
+  else if (!profile) page = <Onboarding onDone={setProfile} suggested={{ full_name: user?.user_metadata?.full_name || user?.user_metadata?.name || "" }} />;
+  else if (route.page === "profile") page = <Profile profile={profile} onSaved={setProfile} onBack={() => go("")} />;
   else if (route.page === "admin") page = <Admin />;
   else if (route.page === "review") page = <Review onBack={() => go("")} />;
   else if (route.page === "teach") page = <Teach courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} />;
@@ -118,6 +122,7 @@ export default function App() {
         <LangSwitch />
         {teacher && <a href="#/teach" className="ghost small btn-link">{t("nav.teach")}</a>}
         {admin && <a href="#/admin" className="ghost small btn-link">{t("nav.admin")}</a>}
+        {profile && <a href="#/profile" className="me-link" aria-label={t("prof.title")}><StudentPhoto profile={profile} size={36} /></a>}
         <button className="ghost small" onClick={async () => { await api.signOut(); setUser(null); go(""); }}>{t("nav.signout")}</button>
       </header>
       {page}

@@ -7,6 +7,8 @@ import Exams from "./Exams.jsx";
 import Assessments from "./Assessments.jsx";
 import Snap from "./Snap.jsx";
 
+const TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+
 export default function Subject({ subjectId, onOpenDoc, onBack, onPlan }) {
   useLang();
   const [subject, setSubject] = useState(undefined);
@@ -72,12 +74,18 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan }) {
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}>
             <span className="drop-icon" aria-hidden="true">⇪</span>
-            <h2>{t("subj.upload.title")}</h2>
-            <p className="muted">{t("subj.upload.or")}</p>
-            <label className="file-btn">
-              {t("subj.upload.btn")}
-              <input ref={input} type="file" multiple accept="application/pdf,.pdf,image/*" onChange={(e) => upload(e.target.files)} disabled={progress !== null} />
-            </label>
+            <h2>{TOUCH ? t("subj.upload.title_phone") : t("subj.upload.title")}</h2>
+            {!TOUCH && <p className="muted">{t("subj.upload.or")}</p>}
+            <div className="upload-btns">
+              <label className="file-btn">
+                {t("subj.upload.btn")}
+                <input ref={input} type="file" multiple accept="application/pdf,.pdf,image/*" onChange={(e) => upload(e.target.files)} disabled={progress !== null} />
+              </label>
+              <label className="file-btn ghost">
+                📷 {t("subj.upload.camera")}
+                <input type="file" accept="image/*" capture="environment" onChange={(e) => upload(e.target.files)} disabled={progress !== null} />
+              </label>
+            </div>
             <p className="hint">🛡 {t("subj.upload.note")}</p>
             {progress !== null && (
               <div className="upload-row">

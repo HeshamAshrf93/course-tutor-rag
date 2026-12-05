@@ -134,10 +134,39 @@ export const api = {
     return data;
   },
   async saveProfile(p) {
-    if (DEMO) { demo.profile = p; return; }
+    if (DEMO) { demo.profile = { ...demo.profile, ...p }; return; }
     const user = await api.session();
     const { error } = await sb.from("profiles").upsert({ id: user.id, ...p });
     if (error) throw error;
+  },
+  /** The student's photo: their upload (signed, private bucket), else the photo from Google sign-in. */
+  async avatarUrl(profile) {
+    if (!profile) return null;
+    if (DEMO) return demo.avatarUrl ?? null;
+    if (profile.avatar_path) {
+      const { data } = await sb.storage.from("avatars").createSignedUrl(profile.avatar_path, 3600);
+      if (data?.signedUrl) return data.signedUrl;
+    }
+    const u = await api.session();
+    const g = u?.user_metadata?.avatar_url || u?.user_metadata?.picture;
+    return typeof g === "string" && g.startsWith("https://") ? g : null;
+  },
+  async uploadAvatar(blob, oldPath) {
+    if (DEMO) { demo.avatarUrl = globalThis.URL.createObjectURL(blob); demo.profile = { ...demo.profile, avatar_path: "demo.jpg" }; return "demo.jpg"; }
+    const user = await api.session();
+    const path = `${user.id}/avatar-${Date.now()}.jpg`;
+    const { error } = await sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+    if (error) throw new Error("upstream");
+    const { error: e2 } = await sb.from("profiles").update({ avatar_path: path }).eq("id", user.id);
+    if (e2) throw new Error("upstream");
+    if (oldPath) await sb.storage.from("avatars").remove([oldPath]);
+    return path;
+  },
+  async removeAvatar(path) {
+    if (DEMO) { demo.avatarUrl = null; demo.profile = { ...demo.profile, avatar_path: null }; return; }
+    const user = await api.session();
+    await sb.from("profiles").update({ avatar_path: null }).eq("id", user.id);
+    if (path) await sb.storage.from("avatars").remove([path]);
   },
   async subjects() {
     if (DEMO) return [...demo.subjects].reverse();
@@ -241,7 +270,7 @@ export const api = {
   async paySubmit(requestId, sender, txnRef, receiptFile) {
     if (DEMO) {
       const r = demo.payments.find((p) => p.id === requestId);
-      Object.assign(r, { sender, txn_ref: txnRef, status: "submitted", submitted_at: new Date().toISOString(), receipt_url: receiptFile ? URL.createObjectURL(receiptFile) : null });
+      Object.assign(r, { sender, txn_ref: txnRef, status: "submitted", submitted_at: new Date().toISOString(), receipt_url: receiptFile ? globalThis.URL.createObjectURL(receiptFile) : null });
       return { request: r };
     }
     let receipt_path = "";
