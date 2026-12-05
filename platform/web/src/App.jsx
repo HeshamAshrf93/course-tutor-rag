@@ -11,11 +11,13 @@ import Admin from "./components/Admin.jsx";
 import Legal from "./components/Legal.jsx";
 import Teach from "./components/Teach.jsx";
 import Review from "./components/Review.jsx";
+import Plan from "./components/Plan.jsx";
 
 const parseHash = () => {
   const h = location.hash;
   let m;
-  if ((m = h.match(/^#\/doc\/([0-9a-f-]{36})$/))) return { page: "doc", id: m[1] };
+  if ((m = h.match(/^#\/doc\/([0-9a-f-]{36})(?:\/(\d{1,3}))?$/))) return { page: "doc", id: m[1], section: Number(m[2] || 0) };
+  if ((m = h.match(/^#\/plan\/([0-9a-f-]{36})$/))) return { page: "plan", id: m[1] };
   if ((m = h.match(/^#\/subject\/([0-9a-f-]{36})$/))) return { page: "subject", id: m[1] };
   if (h === "#/admin") return { page: "admin" };
   if (h === "#/review") return { page: "review" };
@@ -98,12 +100,13 @@ export default function App() {
   let page = null;
   if (profile === undefined) page = null;
   else if (!profile) page = <Onboarding onDone={setProfile} />;
-  else if (route.page === "admin") page = <Admin onBack={() => go("")} />;
+  else if (route.page === "admin") page = <Admin />;
   else if (route.page === "review") page = <Review onBack={() => go("")} />;
-  else if (route.page === "teach") page = <Teach key={route.id || "list"} courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} onBack={() => go("#/teach")} />;
-  else if (route.page === "doc") page = <Lesson key={route.id} documentId={route.id} onBack={() => backFromDoc(route.id)} />;
-  else if (route.page === "subject") page = <Subject key={route.id} subjectId={route.id} onOpenDoc={(id) => go(`#/doc/${id}`)} onBack={() => go("")} />;
-  else page = <Library profile={profile} onOpenSubject={(id) => go(`#/subject/${id}`)} onReview={() => go("#/review")} />;
+  else if (route.page === "teach") page = <Teach courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} />;
+  else if (route.page === "doc") page = <Lesson key={route.id + ":" + route.section} documentId={route.id} startSection={route.section} onBack={() => backFromDoc(route.id)} />;
+  else if (route.page === "plan") page = <Plan key={route.id} assessmentId={route.id} onOpenLesson={(id, idx) => go(`#/doc/${id}/${idx}`)} onBack={() => history.back()} />;
+  else if (route.page === "subject") page = <Subject key={route.id} subjectId={route.id} onOpenDoc={(id) => go(`#/doc/${id}`)} onBack={() => go("")} onPlan={(id) => go(`#/plan/${id}`)} />;
+  else page = <Library profile={profile} onOpenSubject={(id) => go(`#/subject/${id}`)} onReview={() => go("#/review")} onPlan={(id) => go(`#/plan/${id}`)} />;
 
   return (
     <>

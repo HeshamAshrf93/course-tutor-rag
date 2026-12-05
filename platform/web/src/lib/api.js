@@ -16,7 +16,7 @@ export function errorText(e) {
 }
 
 /* ---------------- Demo mode: everything stays in memory ---------------- */
-const demo = { user: null, profile: null, subjects: [], docs: [], sections: [], lessons: {}, payments: [], courses: [], reviews: {}, exams: [] };
+const demo = { user: null, profile: null, subjects: [], docs: [], sections: [], lessons: {}, payments: [], courses: [], reviews: {}, exams: [], assessments: [], tasks: [], summaries: {} };
 const uid = () => crypto.randomUUID();
 
 function demoLesson(section) {
@@ -242,6 +242,27 @@ export const api = {
     if (DEMO) return true;
     try { return (await call("pay", { action: "am_admin" })).admin; } catch { return false; }
   },
+  async adminOverview(days = 30) {
+    if (DEMO) {
+      const series = Array.from({ length: days + 1 }, (_, i) => {
+        const d = new Date(Date.now() - (days - i) * 864e5);
+        return { day: d.toISOString().slice(0, 10), revenue: Math.round((800 + i * 40 + (i % 5) * 150) / 50) * 50, ai_cost: 30 + (i % 4) * 5 };
+      });
+      return {
+        days, revenue: 48000, revenue_prev: 42800, new_subs: 96, new_subs_prev: 89, university_share: 5700,
+        trial_now: 210, trial_now_prev: 183, conversion: 31, conversion_prev: 28, ai_cost: 1250, ai_cost_prev: 1190, series,
+        funnel: { signed: 680, started: 520, trial_done: 300, subscribed: 96 }, pending_payments: demo.payments.filter((x) => x.status === "submitted").length,
+        universities: [{ university: "بدر أسيوط", faculty: "حاسبات", students: 142, paid: 96, due: 9600, active: true },
+          { university: "سوهاج الأهلية", faculty: "تجارة", students: 87, paid: 38, due: 3800, active: false }],
+        top_subjects: [{ name: "Data Structures", students: 142, lessons: 384, accuracy: 74 }, { name: "Database Systems", students: 118, lessons: 296, accuracy: 81 }],
+        health: { ai_today: 3842, lessons_today: 1210, db_bytes: 96 * 1048576, receipts_bytes: 380 * 1048576 },
+        alerts: { ip_blocked_today: 3, old_pending: 1, weak_lectures: [{ title: "Hash Tables", course: "Data Structures", accuracy: 41 }] },
+      };
+    }
+    const { data, error } = await sb.rpc("admin_overview", { p_days: days });
+    if (error) throw new Error("forbidden");
+    return data;
+  },
   async adminList(status) {
     if (DEMO) {
       return demo.payments.filter((p) => p.status === status).map((p) => ({
@@ -336,10 +357,112 @@ export const api = {
   async courseReport(id) {
     if (DEMO) {
       const docs = demo.docs.filter((d) => d.course_id === id);
-      return { members: 0, paid: 0, university_share: 100, university_due: 0, active_7d: 0, lessons_done: 0, checks: 0, check_accuracy: null, lectures: docs.map((d) => ({ title: d.title, done: 0, accuracy: null })) };
+      const acc = [82, 78, 76, 52, 82];
+      return { members: 142, paid: 96, university_share: 100, university_due: 9600, active_7d: 81, lessons_done: 1240, checks: 900, check_accuracy: 74,
+        daily_active: Array.from({ length: 30 }, (_, i) => ({ day: new Date(Date.now() - (29 - i) * 864e5).toISOString().slice(0, 10), n: 28 + Math.round(i * 1.7 + (i % 3) * 3) })),
+        lectures: docs.map((d, i) => ({ id: d.id, title: d.title, pages: d.page_count, created_at: new Date().toISOString(), done: 200 + i * 20, checks: 60, accuracy: acc[i % 5] })) };
     }
     const { data, error } = await sb.rpc("course_report", { p_course: id });
     if (error) throw new Error("forbidden");
+    return data;
+  },
+  // ---------- study coach (assessments + day-by-day plan) ----------
+  async assessments({ subjectId = null, courseId = null }) {
+    if (DEMO) return demo.assessments.filter((a) => (subjectId && a.subject_id === subjectId) || (courseId && a.course_id === courseId)).sort((a, b) => a.due_date.localeCompare(b.due_date));
+    let q = sb.from("assessments").select("id,subject_id,course_id,kind,title,due_date,document_ids,scope_note,user_id");
+    q = subjectId && courseId ? q.or(`subject_id.eq.${subjectId},course_id.eq.${courseId}`) : subjectId ? q.eq("subject_id", subjectId) : q.eq("course_id", courseId);
+    const { data, error } = await q.order("due_date");
+    if (error) throw new Error("upstream");
+    return data;
+  },
+  async assessment(id) {
+    if (DEMO) return demo.assessments.find((a) => a.id === id) ?? null;
+    const { data } = await sb.from("assessments").select("*").eq("id", id).maybeSingle();
+    return data;
+  },
+  async addAssessment(a) {
+    const row = { kind: a.kind, title: a.title.trim().slice(0, 120), due_date: a.due_date, document_ids: a.document_ids ?? [], scope_note: (a.scope_note ?? "").slice(0, 2000),
+      subject_id: a.subjectId ?? null, course_id: a.courseId ?? null };
+    if (DEMO) { const x = { id: uid(), ...row }; demo.assessments.push(x); return x.id; }
+    const { data, error } = await sb.from("assessments").insert(row).select("id").single();
+    if (error) throw new Error("upstream");
+    return data.id;
+  },
+  async deleteAssessment(id) {
+    if (DEMO) { demo.assessments = demo.assessments.filter((a) => a.id !== id); demo.tasks = demo.tasks.filter((t) => t.assessment_id !== id); return; }
+    await sb.from("assessments").delete().eq("id", id);
+  },
+  async plan(assessmentId) {
+    if (DEMO) return { tasks: demo.tasks.filter((t) => t.assessment_id === assessmentId), summary: demo.summaries[assessmentId] ?? null };
+    const [{ data: tasks }, { data: sum }] = await Promise.all([
+      sb.from("plan_tasks").select("id,day,kind,title,detail,document_id,section_idx,minutes,status,sort").eq("assessment_id", assessmentId).order("day").order("sort"),
+      sb.from("plan_summaries").select("summary,minutes_per_day,created_at").eq("assessment_id", assessmentId).maybeSingle(),
+    ]);
+    return { tasks: tasks ?? [], summary: sum ? { ...sum.summary, minutes_per_day: sum.minutes_per_day, created_at: sum.created_at } : null };
+  },
+  async makePlan(assessmentId, minutesPerDay) {
+    if (DEMO) {
+      const a = demo.assessments.find((x) => x.id === assessmentId);
+      const docs = demo.docs.filter((d) => (a.document_ids?.length ? a.document_ids.includes(d.id) : true));
+      const today = new Date().toISOString().slice(0, 10);
+      const span = Math.max(1, Math.round((Date.parse(a.due_date) - Date.parse(today)) / 864e5));
+      const day = (i) => new Date(Date.parse(today) + (i % span) * 864e5).toISOString().slice(0, 10);
+      demo.tasks = demo.tasks.filter((t) => t.assessment_id !== assessmentId);
+      docs.forEach((d, i) => {
+        demo.tasks.push({ id: uid(), assessment_id: assessmentId, day: day(i), kind: i === 0 ? "weakness" : "study", title: `${i === 0 ? "ركّز على" : "ذاكر"} ${d.title}`, detail: "", document_id: d.id, section_idx: 0, minutes: 30, status: "todo", sort: i * 2 });
+        demo.tasks.push({ id: uid(), assessment_id: assessmentId, day: day(i), kind: "practice", title: `حل أسئلة على ${d.title}`, detail: "", document_id: d.id, section_idx: 0, minutes: 15, status: "todo", sort: i * 2 + 1 });
+      });
+      demo.tasks.push({ id: uid(), assessment_id: assessmentId, day: day(span - 1), kind: "mock", title: "امتحان تجريبي شامل", detail: "", document_id: null, section_idx: null, minutes: 45, status: "todo", sort: 99 });
+      demo.summaries[assessmentId] = { strategy: "هنبدأ بالجزء الأضعف، وبعد كل جزء أسئلة، وقبل الامتحان امتحان تجريبي.", focus: [a.scope_note || docs[0]?.title].filter(Boolean), weak: docs.slice(0, 1).map((d) => `${d.title} — 40%`), mode: "agent", steps: ["get_assessment", "get_weak_spots", "save_plan"], minutes_per_day: minutesPerDay, missing: a.scope_note ? ["Hash Tables: مفيش محاضرة مرفوعة عنها، ارفعها"] : [] };
+      return { mode: "agent" };
+    }
+    return call("coach", { action: "plan", assessment_id: assessmentId, minutes_per_day: minutesPerDay });
+  },
+  async setTaskStatus(id, status) {
+    if (DEMO) { const t = demo.tasks.find((x) => x.id === id); if (t) t.status = status; return; }
+    const { error } = await sb.from("plan_tasks").update({ status }).eq("id", id);
+    if (error) throw new Error("upstream");
+  },
+  async todayTasks() {
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+    if (DEMO) return demo.tasks.filter((t) => t.day === today);
+    const { data } = await sb.from("plan_tasks").select("id,assessment_id,status,minutes").eq("day", today);
+    return data ?? [];
+  },
+
+  /** Reads one photographed page with the vision model (used only when on-device OCR is weak). */
+  async ocrImage(dataUrl) {
+    if (DEMO) return "";
+    return (await call("vision", { action: "ocr", image: dataUrl })).text ?? "";
+  },
+  /** "Explain this problem": a photo from the board or sheet + an optional question. */
+  async explainImage(subjectId, dataUrl, question) {
+    if (DEMO) {
+      await new Promise((r) => setTimeout(r, 600));
+      return { problem: "Find the time complexity of: for i in 1..n: for j in 1..i: x++", readable: true,
+        steps: [{ title: "نعدّ اللفّات", body: "اللوب الداخلي بيلف i مرة، وi بتزيد من 1 لـ n." }, { title: "نجمع", body: "1 + 2 + … + n = n(n+1)/2" }, { title: "نبسّط", body: "أكبر حد n²/2، فالـ complexity هي O(n²)." }],
+        answer: "O(n²)", check: { question: "لو اللوب الداخلي من 1 لـ 10 بس؟", answer: "O(n)" } };
+    }
+    return call("vision", { action: "explain", image: dataUrl, question, subject_id: subjectId });
+  },
+  async shareDocument(id) {
+    if (DEMO) return "DEMO2345";
+    const { data, error } = await sb.rpc("share_document", { p_document: id });
+    if (error) throw new Error("upstream");
+    return data;
+  },
+  async unshareDocument(id) {
+    if (DEMO) return;
+    const { error } = await sb.rpc("unshare_document", { p_document: id });
+    if (error) throw new Error("upstream");
+  },
+  async importShared(code, subjectId) {
+    if (DEMO) throw new Error("bad_share_code");
+    const { data, error } = await sb.rpc("import_shared", { p_code: code.trim().toUpperCase(), p_subject: subjectId });
+    if (error) {
+      const m = error.message || "";
+      throw new Error(m.includes("bad_code") ? "bad_share_code" : ["already_added", "daily_upload_limit"].find((k) => m.includes(k)) || "upstream");
+    }
     return data;
   },
   async joinCourse(code) {
