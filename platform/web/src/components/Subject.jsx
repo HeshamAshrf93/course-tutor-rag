@@ -72,7 +72,8 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan }) {
         <div>
           {subject.course_id ? <p className="info-strip">ⓘ {t("subj.from_doctor")}</p> : <section className="dropzone"
             onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}>
+            onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}
+            onClick={(e) => { if (progress === null && !e.target.closest("label, button, input, form, a")) input.current?.click(); }}>
             <span className="drop-icon" aria-hidden="true">⇪</span>
             <h2>{TOUCH ? t("subj.upload.title_phone") : t("subj.upload.title")}</h2>
             {!TOUCH && <p className="muted">{t("subj.upload.or")}</p>}
