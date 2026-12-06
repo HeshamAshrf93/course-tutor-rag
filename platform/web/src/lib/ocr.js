@@ -3,22 +3,30 @@
 import { api } from "./api.js";
 
 const MAX_SIDE = 1600;
+const OCR_SIDE = 1400;            // enough for lecture text, and noticeably faster than full size
 const VISION_PER_UPLOAD = 15;
-let workerP = null;
+let schedP = null;
+// Several OCR workers read pages in parallel (one per spare CPU core, up to 4).
+export const OCR_WORKERS = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
 
 async function worker() {
-  if (!workerP) {
+  if (!schedP) {
     // Engine and language data are served by Mo3ed itself (copied to /tesseract at build time).
-    workerP = import("tesseract.js").then(({ createWorker }) => createWorker(["eng", "ara"], 1, {
-      workerPath: "/tesseract/worker.min.js", corePath: "/tesseract", langPath: "/tesseract/lang", workerBlobURL: false,
-    }));
+    schedP = import("tesseract.js").then(async ({ createWorker, createScheduler }) => {
+      const sched = createScheduler();
+      const opts = { workerPath: "/tesseract/worker.min.js", corePath: "/tesseract", langPath: "/tesseract/lang", workerBlobURL: false };
+      const first = await createWorker(["eng", "ara"], 1, opts);        // load the language data once, then the rest from cache
+      sched.addWorker(first);
+      await Promise.all(Array.from({ length: OCR_WORKERS - 1 }, async () => sched.addWorker(await createWorker(["eng", "ara"], 1, opts))));
+      return sched;
+    });
   }
-  return workerP;
+  return schedP;
 }
 
 /** Draws any image source onto a canvas no larger than MAX_SIDE on its long side. */
-export function toCanvas(src, w, h) {
-  const k = Math.min(1, MAX_SIDE / Math.max(w, h));
+export function toCanvas(src, w, h, side = MAX_SIDE) {
+  const k = Math.min(1, side / Math.max(w, h));
   const c = document.createElement("canvas");
   c.width = Math.round(w * k); c.height = Math.round(h * k);
   const ctx = c.getContext("2d");
@@ -53,7 +61,8 @@ export function pageReader() {
     let text = "", conf = 0;
     try {
       const w = await worker();
-      const { data } = await w.recognize(canvas);
+      const small = canvas.width > OCR_SIDE || canvas.height > OCR_SIDE ? toCanvas(canvas, canvas.width, canvas.height, OCR_SIDE) : canvas;
+      const { data } = await w.addJob("recognize", small);
       text = (data.text || "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
       conf = data.confidence || 0;
     } catch { /* fall through to vision */ }
@@ -67,5 +76,5 @@ export function pageReader() {
 }
 
 export async function stopOcr() {
-  if (workerP) { const w = await workerP.catch(() => null); workerP = null; await w?.terminate(); }
+  if (schedP) { const s = await schedP.catch(() => null); schedP = null; await s?.terminate(); }
 }

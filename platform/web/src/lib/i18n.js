@@ -623,8 +623,11 @@ Object.assign(DICT.en, {"up.btn": "Upload a lecture", "up.files": "Upload PDF or
 Object.assign(DICT.ar, {"how.s1d": "اكتب اسمها في «ضيف مادة»، أو دوس «ارفع محاضرة» وهتختار المادة وانت بترفع."});
 Object.assign(DICT.en, {"how.s1d": "Type its name in “Add subject”, or press “Upload a lecture” and pick the subject as you upload."});
 
-Object.assign(DICT.ar, {"up.page_of": "صفحة {n} من {total}", "up.skipped_ocr": "الكتاب فيه صفحات متصوّرة كتير. قريت أول 80 صفحة متصوّرة، وفاضل {n} صفحة متصوّرة ماتقرتش. ارفعهم في ملف لوحدهم (PDF أو صور).", "err.too_many_pages": "الملف أكبر من 2000 صفحة. قسّمه لجزئين وارفع كل جزء لوحده.", "err.too_big": "الملف أكبر من 200 ميجا. قسّمه أو اضغطه وارفعه تاني."});
-Object.assign(DICT.en, {"up.page_of": "Page {n} of {total}", "up.skipped_ocr": "This book has many photographed pages. I read the first 80; {n} photographed pages weren't read. Upload them as a separate file (PDF or photos).", "err.too_many_pages": "The file has more than 2000 pages. Split it into two parts and upload each one.", "err.too_big": "The file is over 200 MB. Split or compress it and upload again."});
+Object.assign(DICT.ar, {"up.page_of": "صفحة {n} من {total}", "up.skipped_ocr": "الكتاب فيه صفحات متصوّرة كتير. قريت أول {max} صفحة متصوّرة، وفاضل {n} صفحة متصوّرة ماتقرتش. ارفعهم في ملف لوحدهم (PDF أو صور).", "err.too_many_pages": "الملف أكبر من 2000 صفحة. قسّمه لجزئين وارفع كل جزء لوحده.", "err.too_big": "الملف أكبر من 200 ميجا. قسّمه أو اضغطه وارفعه تاني."});
+Object.assign(DICT.en, {"up.page_of": "Page {n} of {total}", "up.skipped_ocr": "This book has many photographed pages. I read the first {max}; {n} photographed pages weren't read. Upload them as a separate file (PDF or photos).", "err.too_many_pages": "The file has more than 2000 pages. Split it into two parts and upload each one.", "err.too_big": "The file is over 200 MB. Split or compress it and upload again."});
+
+Object.assign(DICT.ar, {"up.bg_reading": "ابدأ ذاكر الصفحات الأولى، وأنا بكمّل قراية باقي الكتاب (صفحة {n} من {total}). سيب الصفحة دي مفتوحة لحد ما أخلص.", "up.bg_failed": "حصلت مشكلة وأنا بكمّل قراية باقي الكتاب. الأجزاء اللي قدامك محفوظة، وارفع الباقي تاني."});
+Object.assign(DICT.en, {"up.bg_reading": "Start on the first pages while I read the rest of the book (page {n} of {total}). Keep this page open until I finish.", "up.bg_failed": "Something went wrong reading the rest of the book. The parts you see are saved; upload the rest again."});
 
 const KEY = "mo3ed.lang";
 let lang = "ar";

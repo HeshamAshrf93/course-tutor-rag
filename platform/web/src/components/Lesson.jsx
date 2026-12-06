@@ -15,10 +15,13 @@ function groupByChapter(sections) {
   return groups;
 }
 
+import { bg } from "../lib/bgupload.js";
+
 export default function Lesson({ documentId, startSection = 0, onBack }) {
   useLang();
   const [sections, setSections] = useState(null);
   const [sIdx, setSIdx] = useState(startSection);
+  const [bgJob, setBgJob] = useState(null);
   const [lesson, setLesson] = useState(null);
   const [error, setError] = useState("");
   const [locked, setLocked] = useState(false);
@@ -35,7 +38,15 @@ export default function Lesson({ documentId, startSection = 0, onBack }) {
 
   useEffect(() => {
     api.sections(documentId).then(setSections).catch(() => setError(errorText("upstream")));
-    return () => voice.stop();
+    // A book still being read in the background: pick up the new parts when it finishes.
+    let wasRunning = false;
+    const off = bg.subscribe((jobs) => {
+      const j = jobs.get(documentId);
+      setBgJob(j ? { ...j } : null);
+      if (j && !j.done) wasRunning = true;
+      if (j?.done && wasRunning) { wasRunning = false; api.sections(documentId).then(setSections).catch(() => {}); }
+    });
+    return () => { off(); voice.stop(); };
   }, [documentId]);
 
   const section = sections?.[sIdx];
@@ -102,6 +113,8 @@ export default function Lesson({ documentId, startSection = 0, onBack }) {
 
   return (
     <main className="wide lesson" onKeyDown={onKey} id="main" tabIndex={-1}>
+      {bgJob && !bgJob.done && <p className="banner ok" role="status">📚 {t("up.bg_reading", { n: bgJob.n, total: bgJob.total })}</p>}
+      {bgJob?.error && <p className="banner warn" role="alert">{t("up.bg_failed")}</p>}
       <h1 className="sr">{t("lesson.part")} {sIdx + 1} / {sections.length}</h1>
       <div className="lesson-bar">
         <button className="ghost" onClick={onBack}>‹ {t("lesson.back")}</button>

@@ -48,10 +48,11 @@ export default function UploadMenu({ subjects, onOpenDoc, onSnap, onJoin, onSubj
         onSubjectsChanged?.();
       }
       setProgress(0);
-      const { id, parsed } = await uploadLecture(subjectId, files, (p, n, total) => { setProgress(p); if (total) setPageInfo(t("up.page_of", { n, total })); });
-      if (parsed.skippedOcr) alert(t("up.skipped_ocr", { n: parsed.skippedOcr }));
-      dlg.current?.close(); setFiles(null);
-      onOpenDoc(id);
+      let opened = false;
+      const openEarly = (id) => { opened = true; dlg.current?.close(); setFiles(null); onOpenDoc(id); };
+      const { id, parsed } = await uploadLecture(subjectId, files, (p, n, total) => { setProgress(p); if (total) setPageInfo(t("up.page_of", { n, total })); }, openEarly);
+      if (parsed.skippedOcr) alert(t("up.skipped_ocr", { n: parsed.skippedOcr, max: parsed.ocrPages }));
+      if (!opened) openEarly(id);
     } catch (e2) { setErr(errorText(e2)); }
     finally { setProgress(null); }
   }

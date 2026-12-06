@@ -36,8 +36,10 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan }) {
     if (!files.length) return;
     setMsg(null); setProgress(0);
     try {
-      const { id, parsed } = await uploadLecture(subjectId, files, (p, n, total) => { setProgress(p); if (total) setPageInfo(t("up.page_of", { n, total })); });
-      if (parsed.skippedOcr) setMsg({ ok: false, text: t("up.skipped_ocr", { n: parsed.skippedOcr }) });
+      let opened = false;
+      const { id, parsed } = await uploadLecture(subjectId, files, (p, n, total) => { setProgress(p); if (total) setPageInfo(t("up.page_of", { n, total })); }, (earlyId) => { opened = true; onOpenDoc(earlyId); });
+      if (opened) return;
+      if (parsed.skippedOcr) setMsg({ ok: false, text: t("up.skipped_ocr", { n: parsed.skippedOcr, max: parsed.ocrPages }) });
       if (parsed.ocrPages) setMsg({ ok: true, text: t("subj.ocr_done", { n: parsed.ocrPages }) });
       if (parsed.weakPages.length) {
         setMsg({ ok: true, text: t("subj.weak", { n: parsed.weakPages.length, pages: parsed.weakPages.slice(0, 10).join("، ") }) });

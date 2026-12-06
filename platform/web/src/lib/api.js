@@ -219,6 +219,16 @@ export const api = {
     }
     return doc.id;
   },
+  /** Adds the rest of a book's parts after the first pages were already opened. */
+  async addSections(documentId, sections) {
+    if (!sections?.length) return;
+    if (DEMO) { sections.forEach((s) => demo.sections.push({ ...s, id: uid(), document_id: documentId })); return; }
+    const rows = sections.map((s) => ({ ...s, document_id: documentId }));
+    for (let i = 0; i < rows.length; i += 50) {
+      const { error } = await sb.from("sections").insert(rows.slice(i, i + 50));
+      if (error) throw new Error("upstream");
+    }
+  },
   async deleteDocument(id) {
     if (DEMO) { demo.docs = demo.docs.filter((d) => d.id !== id); return; }
     await sb.from("documents").delete().eq("id", id);
