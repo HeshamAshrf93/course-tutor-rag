@@ -537,3 +537,4 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 .file-btn.ghost:hover { border-color: var(--primary); }
 .dropzone { cursor: pointer; }
 .dropzone .import-code, .dropzone .import-code * { cursor: auto; }
+.subject-card.add { cursor: text; }

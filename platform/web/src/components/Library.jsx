@@ -29,7 +29,7 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan }) {
 
   async function add(e) {
     e.preventDefault();
-    if (name.trim().length < 2) return;
+    if (name.trim().length < 2) { setErr(t("home.add.need_name")); document.getElementById("subj")?.focus(); return; }
     setBusy(true); setErr("");
     try { const id = await api.createSubject(name.trim()); setName(""); onOpenSubject(id); }
     catch (e2) { setErr(errorText(e2)); }
@@ -38,7 +38,7 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan }) {
 
   async function join(e) {
     e.preventDefault();
-    if (code.trim().length < 6) return;
+    if (code.trim().length < 6) { setJoinErr(t("join.need_code")); document.getElementById("join")?.focus(); return; }
     setBusy(true); setJoinErr("");
     try { onOpenSubject(await api.joinCourse(code)); }
     catch (e2) { setJoinErr(errorText(e2)); }
@@ -85,24 +85,24 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan }) {
             </li>
           ))}
           <li>
-            <form className="subject-card add" onSubmit={join}>
+            <form className="subject-card add" onSubmit={join} onClick={(e) => { if (!e.target.closest("input, button")) document.getElementById("join")?.focus(); }}>
               <span className="add-icon" aria-hidden="true">🔑</span>
               <label htmlFor="join" className="add-title">{t("join.title")}</label>
               <div className="row-form">
                 <input id="join" maxLength={12} dir="ltr" placeholder={t("join.ph")} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoComplete="off" />
-                <button className="primary" disabled={busy || code.trim().length < 6}>{t("join.btn")}</button>
+                <button className="primary" disabled={busy}>{t("join.btn")}</button>
               </div>
               <p className="hint">{t("join.lead")}</p>
               {joinErr && <p role="alert" className="err">{joinErr}</p>}
             </form>
           </li>
           <li>
-            <form className="subject-card add" onSubmit={add}>
+            <form className="subject-card add" onSubmit={add} onClick={(e) => { if (!e.target.closest("input, button")) document.getElementById("subj")?.focus(); }}>
               <span className="add-icon" aria-hidden="true">＋</span>
               <label htmlFor="subj" className="add-title">{t("home.add.title")}</label>
               <div className="row-form">
                 <input id="subj" maxLength={120} placeholder={t("home.add.ph")} value={name} onChange={(e) => setName(e.target.value)} dir="auto" />
-                <button className="primary" disabled={busy || name.trim().length < 2}>{t("home.add.btn")}</button>
+                <button className="primary" disabled={busy}>{t("home.add.btn")}</button>
               </div>
               <p className="hint">{t("home.add.lead")}</p>
               {err && <p role="alert" className="err">{err}</p>}
