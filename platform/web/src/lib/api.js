@@ -225,7 +225,7 @@ export const api = {
   },
   async sections(documentId) {
     if (DEMO) return demo.sections.filter((s) => s.document_id === documentId).map(({ body, ...s }) => s);
-    const { data, error } = await sb.from("sections").select("id,idx,page_from,page_to").eq("document_id", documentId).order("idx");
+    const { data, error } = await sb.from("sections").select("id,idx,page_from,page_to,chapter").eq("document_id", documentId).order("idx");
     if (error) throw error;
     return data;
   },

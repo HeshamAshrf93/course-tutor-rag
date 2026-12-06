@@ -29,13 +29,15 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan }) {
   useEffect(() => { api.session().then((u) => setDaysLeft(trialDaysLeft(u))); }, []);
 
   const [shares, setShares] = useState({});
+  const [pageInfo, setPageInfo] = useState("");
   const [code, setCode] = useState("");
   async function upload(fileList) {
     const files = [...(fileList ?? [])];
     if (!files.length) return;
     setMsg(null); setProgress(0);
     try {
-      const { id, parsed } = await uploadLecture(subjectId, files, setProgress);
+      const { id, parsed } = await uploadLecture(subjectId, files, (p, n, total) => { setProgress(p); if (total) setPageInfo(t("up.page_of", { n, total })); });
+      if (parsed.skippedOcr) setMsg({ ok: false, text: t("up.skipped_ocr", { n: parsed.skippedOcr }) });
       if (parsed.ocrPages) setMsg({ ok: true, text: t("subj.ocr_done", { n: parsed.ocrPages }) });
       if (parsed.weakPages.length) {
         setMsg({ ok: true, text: t("subj.weak", { n: parsed.weakPages.length, pages: parsed.weakPages.slice(0, 10).join("، ") }) });
@@ -87,7 +89,7 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan }) {
             <p className="hint">🛡 {t("subj.upload.note")}</p>
             {progress !== null && (
               <div className="upload-row">
-                <span className="muted">{t("subj.upload.progress")}</span>
+                <span className="muted">{t("subj.upload.progress")} {pageInfo}</span>
                 <div className="progress" role="progressbar" aria-label={t("subj.upload.progress")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
                   <span style={{ width: `${Math.round(progress * 100)}%` }} />
                 </div>

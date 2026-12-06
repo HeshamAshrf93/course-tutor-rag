@@ -4,6 +4,17 @@ import { getLang, t, useLang } from "../lib/i18n.js";
 import { voice } from "../lib/voice.js";
 import Avatar from "./Avatar.jsx";
 
+/** Consecutive parts of the same chapter (books with a table of contents) are grouped in the part picker. */
+function groupByChapter(sections) {
+  const groups = [];
+  sections.forEach((s, i) => {
+    const last = groups[groups.length - 1];
+    if (last && last.chapter === (s.chapter ?? null)) last.items.push({ s, i });
+    else groups.push({ key: `${i}`, chapter: s.chapter ?? null, items: [{ s, i }] });
+  });
+  return groups;
+}
+
 export default function Lesson({ documentId, startSection = 0, onBack }) {
   useLang();
   const [sections, setSections] = useState(null);
@@ -97,11 +108,14 @@ export default function Lesson({ documentId, startSection = 0, onBack }) {
         <label className="inline select-wrap">
           <span className="sr">{t("lesson.part")}</span>
           <select value={sIdx} onChange={(e) => setSIdx(Number(e.target.value))}>
-            {sections.map((s, i) => (
-              <option key={s.id} value={i}>
-                {t("lesson.part_opt", { n: i + 1, pages: s.page_to !== s.page_from ? `${s.page_from}–${s.page_to}` : s.page_from })}
-              </option>
-            ))}
+            {groupByChapter(sections).map((g) => {
+              const opts = g.items.map(({ s, i }) => (
+                <option key={s.id} value={i}>
+                  {t("lesson.part_opt", { n: i + 1, pages: s.page_to !== s.page_from ? `${s.page_from}–${s.page_to}` : s.page_from })}
+                </option>
+              ));
+              return g.chapter ? <optgroup key={g.key} label={g.chapter}>{opts}</optgroup> : opts;
+            })}
           </select>
         </label>
         <button className="toggle" role="switch" aria-checked={!muted} onClick={() => { voice.setMuted(!muted); setMuted(!muted); }}>
