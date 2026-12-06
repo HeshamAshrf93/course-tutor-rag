@@ -9,7 +9,11 @@ let schedP = null;
 // Several OCR workers read pages in parallel (one per spare CPU core, up to 4).
 export const OCR_WORKERS = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
 
+let ocrBroken = false;                     // on-device OCR couldn't start (old browser, blocked WebAssembly): don't wait again
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("ocr_timeout")), ms))]);
+
 async function worker() {
+  if (ocrBroken) throw new Error("ocr_unavailable");
   if (!schedP) {
     // Engine and language data are served by Mo3ed itself (copied to /tesseract at build time).
     schedP = import("tesseract.js").then(async ({ createWorker, createScheduler }) => {
@@ -20,6 +24,7 @@ async function worker() {
       await Promise.all(Array.from({ length: OCR_WORKERS - 1 }, async () => sched.addWorker(await createWorker(["eng", "ara"], 1, opts))));
       return sched;
     });
+    schedP = withTimeout(schedP, 90_000).catch((e) => { ocrBroken = true; schedP = null; console.error("ocr_start_failed", e); throw e; });
   }
   return schedP;
 }
@@ -62,7 +67,7 @@ export function pageReader() {
     try {
       const w = await worker();
       const small = canvas.width > OCR_SIDE || canvas.height > OCR_SIDE ? toCanvas(canvas, canvas.width, canvas.height, OCR_SIDE) : canvas;
-      const { data } = await w.addJob("recognize", small);
+      const { data } = await withTimeout(w.addJob("recognize", small), 120_000);
       text = (data.text || "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
       conf = data.confidence || 0;
     } catch { /* fall through to vision */ }

@@ -41,10 +41,10 @@ export default function Lesson({ documentId, startSection = 0, onBack }) {
     // A book still being read in the background: pick up the new parts when it finishes.
     let wasRunning = false;
     const off = bg.subscribe((jobs) => {
-      const j = jobs.get(documentId);
-      setBgJob(j ? { ...j } : null);
-      if (j && !j.done) wasRunning = true;
-      if (j?.done && wasRunning) { wasRunning = false; api.sections(documentId).then(setSections).catch(() => {}); }
+      const j = [...jobs.values()].find((x) => x.docId === documentId);
+      setBgJob(j ? { done: j.state !== "reading", n: j.n, total: j.total, error: j.state === "error" } : null);
+      if (j && j.state === "reading") wasRunning = true;
+      if (j && j.state !== "reading" && wasRunning) { wasRunning = false; api.sections(documentId).then(setSections).catch(() => {}); }
     });
     return () => { off(); voice.stop(); };
   }, [documentId]);

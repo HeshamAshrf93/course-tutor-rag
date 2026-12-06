@@ -629,6 +629,18 @@ Object.assign(DICT.en, {"up.page_of": "Page {n} of {total}", "up.skipped_ocr": "
 Object.assign(DICT.ar, {"up.bg_reading": "ابدأ ذاكر الصفحات الأولى، وأنا بكمّل قراية باقي الكتاب (صفحة {n} من {total}). سيب الصفحة دي مفتوحة لحد ما أخلص.", "up.bg_failed": "حصلت مشكلة وأنا بكمّل قراية باقي الكتاب. الأجزاء اللي قدامك محفوظة، وارفع الباقي تاني."});
 Object.assign(DICT.en, {"up.bg_reading": "Start on the first pages while I read the rest of the book (page {n} of {total}). Keep this page open until I finish.", "up.bg_failed": "Something went wrong reading the rest of the book. The parts you see are saved; upload the rest again."});
 
+Object.assign(DICT.ar, {"up.done": "خلص ✓", "up.dismiss": "إخفاء", "up.bg_title": "بقرا «{title}»", "up.open": "افتح", "up.bg_more": "تقدر تتصفح عادي، والرفع هيكمّل. ماتقفلش الصفحة."});
+Object.assign(DICT.en, {"up.done": "Done ✓", "up.dismiss": "Dismiss", "up.bg_title": "Reading “{title}”", "up.open": "Open", "up.bg_more": "You can keep browsing; the upload continues. Don't close this tab."});
+
+Object.assign(DICT.ar, {"nav.back": "رجوع"});
+Object.assign(DICT.en, {"nav.back": "Back"});
+
+Object.assign(DICT.ar, {"pay.receipt": "صورة الإيصال (سكرين شوت للتحويل) — مطلوبة", "pay.valid": "بعد ما تبعت التحويل، هنراجعه ونفتحلك المادة في أقل من 24 ساعة. لو مابعتّش بيانات التحويل خلال 48 ساعة من دلوقتي، الطلب بيتلغي وتقدر تعمل طلب جديد.", "pay.review_body": "استلمنا بيانات التحويل للطلب {ref}. هنراجعها ونفتحلك المادة في أقل من 24 ساعة، وهتلاقيها مفتوحة هنا لوحدها.", "err.receipt_required": "لازم ترفع صورة الإيصال (سكرين شوت للتحويل)."});
+Object.assign(DICT.en, {"pay.receipt": "Receipt (screenshot of the transfer) — required", "pay.valid": "After you send the transfer details, we review them and unlock the subject within 24 hours. If you don't send them within 48 hours, the request is cancelled and you can make a new one.", "pay.review_body": "We received the transfer details for {ref}. We'll review them and unlock the subject within 24 hours; it will open here automatically.", "err.receipt_required": "Please upload the receipt (a screenshot of the transfer)."});
+
+Object.assign(DICT.ar, {"up.done_title": "«{title}» اترفعت ✓", "up.fail_title": "ماقدرتش أرفع «{title}»"});
+Object.assign(DICT.en, {"up.done_title": "“{title}” uploaded ✓", "up.fail_title": "Couldn't upload “{title}”"});
+
 const KEY = "mo3ed.lang";
 let lang = "ar";
 try { const s = localStorage.getItem(KEY); if (s === "en" || s === "ar") lang = s; } catch { /* storage blocked */ }

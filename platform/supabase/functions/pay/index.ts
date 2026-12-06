@@ -73,7 +73,8 @@ Deno.serve(async (req) => {
     const txnRef = str(body?.txn_ref, 60);
     const receiptPath = str(body?.receipt_path, 200);
     if (!UUID.test(requestId) || sender.length < 4 || txnRef.length < 4) return json(req, { error: "bad_request" }, 400);
-    if (receiptPath && !receiptPath.startsWith(`${uid}/`)) return json(req, { error: "bad_request" }, 400);
+    if (!receiptPath) return json(req, { error: "receipt_required" }, 400);          // a screenshot of the transfer is required
+    if (!receiptPath.startsWith(`${uid}/`)) return json(req, { error: "bad_request" }, 400);
 
     const { data: r } = await svc.from("payment_requests").select("*").eq("id", requestId).eq("user_id", uid).maybeSingle();
     if (!r) return json(req, { error: "not_found" }, 404);

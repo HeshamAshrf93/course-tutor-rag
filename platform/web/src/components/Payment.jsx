@@ -75,9 +75,9 @@ export default function Payment({ subjectId, onPaid }) {
             <input dir="ltr" required minLength={4} maxLength={60} value={f.txn} onChange={(e) => setF({ ...f, txn: e.target.value })} />
           </label>
           <label>{t("pay.receipt")}
-            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setF({ ...f, file: e.target.files?.[0] ?? null })} />
+            <input type="file" required accept="image/jpeg,image/png,image/webp" onChange={(e) => setF({ ...f, file: e.target.files?.[0] ?? null })} />
           </label>
-          <button className="primary big" disabled={busy || f.sender.trim().length < 4 || f.txn.trim().length < 4}>{busy ? t("auth.wait") : t("pay.submit")}</button>
+          <button className="primary big" disabled={busy || f.sender.trim().length < 4 || f.txn.trim().length < 4 || !f.file}>{busy ? t("auth.wait") : t("pay.submit")}</button>
           {err && <p role="alert" className="err">{err}</p>}
         </form>
         <p className="hint">{t("pay.valid")}</p>

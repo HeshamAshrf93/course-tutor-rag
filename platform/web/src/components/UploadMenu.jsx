@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { t, useLang } from "../lib/i18n.js";
-import { uploadLecture } from "../lib/upload.js";
+import { bg } from "../lib/bgupload.js";
 
 /**
  * The "+" button: upload a lecture (PDF or photos), photograph one, snap a problem, or join a professor's course.
@@ -47,12 +47,9 @@ export default function UploadMenu({ subjects, onOpenDoc, onSnap, onJoin, onSubj
         subjectId = await api.createSubject(newName.trim());
         onSubjectsChanged?.();
       }
-      setProgress(0);
-      let opened = false;
-      const openEarly = (id) => { opened = true; dlg.current?.close(); setFiles(null); onOpenDoc(id); };
-      const { id, parsed } = await uploadLecture(subjectId, files, (p, n, total) => { setProgress(p); if (total) setPageInfo(t("up.page_of", { n, total })); }, openEarly);
-      if (parsed.skippedOcr) alert(t("up.skipped_ocr", { n: parsed.skippedOcr, max: parsed.ocrPages }));
-      if (!opened) openEarly(id);
+      const here = location.hash;
+      bg.start(subjectId, files, { onOpen: (docId) => { onSubjectsChanged?.(); if (location.hash === here) onOpenDoc(docId); } });
+      dlg.current?.close(); setFiles(null);
     } catch (e2) { setErr(errorText(e2)); }
     finally { setProgress(null); }
   }

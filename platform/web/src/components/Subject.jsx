@@ -6,7 +6,7 @@ import Payment from "./Payment.jsx";
 import Exams from "./Exams.jsx";
 import Assessments from "./Assessments.jsx";
 import Snap from "./Snap.jsx";
-import { uploadLecture } from "../lib/upload.js";
+import { bg } from "../lib/bgupload.js";
 
 const TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
@@ -14,7 +14,6 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan }) {
   useLang();
   const [subject, setSubject] = useState(undefined);
   const [docs, setDocs] = useState(null);
-  const [progress, setProgress] = useState(null);
   const [msg, setMsg] = useState(null);
   const [daysLeft, setDaysLeft] = useState(null);
   const input = useRef(null);
@@ -29,28 +28,19 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan }) {
   useEffect(() => { api.session().then((u) => setDaysLeft(trialDaysLeft(u))); }, []);
 
   const [shares, setShares] = useState({});
-  const [pageInfo, setPageInfo] = useState("");
   const [code, setCode] = useState("");
-  async function upload(fileList) {
+  // Uploads run in the background manager, so they keep going if the student leaves this page.
+  const [jobs, setJobs] = useState(new Map());
+  useEffect(() => bg.subscribe(setJobs), []);
+  const myJobs = [...jobs.values()].filter((j) => j.subjectId === subjectId);
+  const busy = myJobs.some((j) => j.state === "reading");
+  function upload(fileList) {
     const files = [...(fileList ?? [])];
     if (!files.length) return;
-    setMsg(null); setProgress(0);
-    try {
-      let opened = false;
-      const { id, parsed } = await uploadLecture(subjectId, files, (p, n, total) => { setProgress(p); if (total) setPageInfo(t("up.page_of", { n, total })); }, (earlyId) => { opened = true; onOpenDoc(earlyId); });
-      if (opened) return;
-      if (parsed.skippedOcr) setMsg({ ok: false, text: t("up.skipped_ocr", { n: parsed.skippedOcr, max: parsed.ocrPages }) });
-      if (parsed.ocrPages) setMsg({ ok: true, text: t("subj.ocr_done", { n: parsed.ocrPages }) });
-      if (parsed.weakPages.length) {
-        setMsg({ ok: true, text: t("subj.weak", { n: parsed.weakPages.length, pages: parsed.weakPages.slice(0, 10).join("، ") }) });
-        load();
-      } else onOpenDoc(id);
-    } catch (e) {
-      setMsg({ ok: false, text: errorText(e) });
-    } finally {
-      setProgress(null);
-      if (input.current) input.current.value = "";
-    }
+    setMsg(null);
+    const here = location.hash;
+    bg.start(subjectId, files, { onOpen: (docId) => { load(); if (location.hash === here) onOpenDoc(docId); } });
+    if (input.current) input.current.value = "";
   }
 
   if (subject === undefined) return <main className="wide" id="main"><p className="muted">{t("loading")}</p></main>;
@@ -74,30 +64,30 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan }) {
           {subject.course_id ? <p className="info-strip">ⓘ {t("subj.from_doctor")}</p> : <section className="dropzone"
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}
-            onClick={(e) => { if (progress === null && !e.target.closest("label, button, input, form, a")) input.current?.click(); }}>
+            onClick={(e) => { if (!busy && !e.target.closest("label, button, input, form, a")) input.current?.click(); }}>
             <span className="drop-icon" aria-hidden="true">⇪</span>
             <h2>{TOUCH ? t("subj.upload.title_phone") : t("subj.upload.title")}</h2>
             {!TOUCH && <p className="muted">{t("subj.upload.or")}</p>}
             <div className="upload-btns">
               <label className="file-btn">
                 {t("subj.upload.btn")}
-                <input ref={input} type="file" multiple accept="application/pdf,.pdf,image/*" onChange={(e) => upload(e.target.files)} disabled={progress !== null} />
+                <input ref={input} type="file" multiple accept="application/pdf,.pdf,image/*" onChange={(e) => upload(e.target.files)} disabled={busy} />
               </label>
               <label className="file-btn ghost">
                 📷 {t("subj.upload.camera")}
-                <input type="file" accept="image/*" capture="environment" onChange={(e) => upload(e.target.files)} disabled={progress !== null} />
+                <input type="file" accept="image/*" capture="environment" onChange={(e) => upload(e.target.files)} disabled={busy} />
               </label>
             </div>
             <p className="hint">🛡 {t("subj.upload.note")}</p>
-            {progress !== null && (
-              <div className="upload-row">
-                <span className="muted">{t("subj.upload.progress")} {pageInfo}</span>
-                <div className="progress" role="progressbar" aria-label={t("subj.upload.progress")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
-                  <span style={{ width: `${Math.round(progress * 100)}%` }} />
-                </div>
-                <span>{Math.round(progress * 100)}%</span>
+            {myJobs.map((j) => (
+              <div key={j.id} className="upload-row">
+                <span className="muted" dir="auto">{j.title} · {j.state === "reading" ? (j.total ? t("up.page_of", { n: j.n, total: j.total }) : t("subj.upload.progress")) : j.state === "done" ? t("up.done") : ""}</span>
+                {j.state === "reading" && <div className="progress" role="progressbar" aria-label={t("subj.upload.progress")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(j.p * 100)}><span style={{ width: `${Math.round(j.p * 100)}%` }} /></div>}
+                {j.state === "reading" && <span>{Math.round(j.p * 100)}%</span>}
+                {j.message && <p className={j.state === "error" ? "err" : "ok"} role="status">{j.message}</p>}
+                {j.state !== "reading" && <button className="link" onClick={() => bg.dismiss(j.id)}>{t("up.dismiss")}</button>}
               </div>
-            )}
+            ))}
             <p role="status" className={msg ? (msg.ok ? "ok" : "err") : "sr"}>{msg?.text}</p>
             <form className="import-code" onSubmit={async (e) => {
               e.preventDefault(); setMsg(null);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, DEMO } from "./lib/api.js";
-import { t, useLang } from "./lib/i18n.js";
+import { getLang, t, useLang } from "./lib/i18n.js";
 import Auth from "./components/Auth.jsx";
 import { LangSwitch, Logo } from "./components/Brand.jsx";
 import Onboarding from "./components/Onboarding.jsx";
@@ -14,6 +14,7 @@ import Review from "./components/Review.jsx";
 import Plan from "./components/Plan.jsx";
 import Profile from "./components/Profile.jsx";
 import SnapPage from "./components/SnapPage.jsx";
+import UploadStatus from "./components/UploadStatus.jsx";
 import { PROFESSORS } from "./lib/features.js";
 import { StudentPhoto } from "./components/ProfileForm.jsx";
 
@@ -120,6 +121,7 @@ export default function App() {
     <>
       {skip}
       <header className="top">
+        {route.page !== "home" && <button className="ghost small back-btn" onClick={() => (history.length > 1 ? history.back() : go(""))} aria-label={t("nav.back")}><span aria-hidden="true">{getLang() === "ar" ? "→" : "←"}</span> <span className="back-label">{t("nav.back")}</span></button>}
         <a href="#" className="logo-link" aria-label="Mo3ed"><Logo small /></a>
         {DEMO && <span className="badge">{t("nav.demo")}</span>}
         <span className="spacer" />
@@ -129,6 +131,7 @@ export default function App() {
         {profile && <a href="#/profile" className="me-link" aria-label={t("prof.title")}><StudentPhoto profile={profile} size={36} /></a>}
         <button className="ghost small" onClick={async () => { await api.signOut(); setUser(null); go(""); }}>{t("nav.signout")}</button>
       </header>
+      {profile && <UploadStatus onOpenDoc={(id) => go(`#/doc/${id}`)} />}
       {page}
     </>
   );
