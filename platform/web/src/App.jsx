@@ -13,6 +13,8 @@ import Teach from "./components/Teach.jsx";
 import Review from "./components/Review.jsx";
 import Plan from "./components/Plan.jsx";
 import Profile from "./components/Profile.jsx";
+import SnapPage from "./components/SnapPage.jsx";
+import { PROFESSORS } from "./lib/features.js";
 import { StudentPhoto } from "./components/ProfileForm.jsx";
 
 const parseHash = () => {
@@ -24,6 +26,7 @@ const parseHash = () => {
   if (h === "#/admin") return { page: "admin" };
   if (h === "#/review") return { page: "review" };
   if (h === "#/profile") return { page: "profile" };
+  if (h === "#/snap") return { page: "snap" };
   if (h === "#/teach") return { page: "teach" };
   if ((m = h.match(/^#\/teach\/([0-9a-f-]{36})$/))) return { page: "teach", id: m[1] };
   if (h === "#/privacy" || h === "#/terms") return { page: h.slice(2) };
@@ -103,14 +106,15 @@ export default function App() {
   let page = null;
   if (profile === undefined) page = null;
   else if (!profile) page = <Onboarding onDone={setProfile} suggested={{ full_name: user?.user_metadata?.full_name || user?.user_metadata?.name || "" }} />;
+  else if (route.page === "snap") page = <SnapPage onBack={() => go("")} />;
   else if (route.page === "profile") page = <Profile profile={profile} onSaved={setProfile} onBack={() => go("")} />;
   else if (route.page === "admin") page = <Admin />;
   else if (route.page === "review") page = <Review onBack={() => go("")} />;
-  else if (route.page === "teach") page = <Teach courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} />;
+  else if (route.page === "teach" && PROFESSORS) page = <Teach courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} />;
   else if (route.page === "doc") page = <Lesson key={route.id + ":" + route.section} documentId={route.id} startSection={route.section} onBack={() => backFromDoc(route.id)} />;
   else if (route.page === "plan") page = <Plan key={route.id} assessmentId={route.id} onOpenLesson={(id, idx) => go(`#/doc/${id}/${idx}`)} onBack={() => history.back()} />;
   else if (route.page === "subject") page = <Subject key={route.id} subjectId={route.id} onOpenDoc={(id) => go(`#/doc/${id}`)} onBack={() => go("")} onPlan={(id) => go(`#/plan/${id}`)} />;
-  else page = <Library profile={profile} onOpenSubject={(id) => go(`#/subject/${id}`)} onReview={() => go("#/review")} onPlan={(id) => go(`#/plan/${id}`)} />;
+  else page = <Library profile={profile} onOpenSubject={(id) => go(`#/subject/${id}`)} onReview={() => go("#/review")} onPlan={(id) => go(`#/plan/${id}`)} onOpenDoc={(id) => go(`#/doc/${id}`)} onSnap={() => go("#/snap")} />;
 
   return (
     <>
@@ -120,7 +124,7 @@ export default function App() {
         {DEMO && <span className="badge">{t("nav.demo")}</span>}
         <span className="spacer" />
         <LangSwitch />
-        {teacher && <a href="#/teach" className="ghost small btn-link">{t("nav.teach")}</a>}
+        {teacher && PROFESSORS && <a href="#/teach" className="ghost small btn-link">{t("nav.teach")}</a>}
         {admin && <a href="#/admin" className="ghost small btn-link">{t("nav.admin")}</a>}
         {profile && <a href="#/profile" className="me-link" aria-label={t("prof.title")}><StudentPhoto profile={profile} size={36} /></a>}
         <button className="ghost small" onClick={async () => { await api.signOut(); setUser(null); go(""); }}>{t("nav.signout")}</button>

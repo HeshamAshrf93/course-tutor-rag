@@ -617,6 +617,12 @@ Object.assign(DICT.en, {"prof.title": "My account", "prof.edit": "Edit your acco
 Object.assign(DICT.ar, {"home.add.need_name": "اكتب اسم المادة في الخانة الأول، وبعدين دوس «ضيف».", "join.need_code": "اكتب الكود اللي الدكتور إداهولك الأول."});
 Object.assign(DICT.en, {"home.add.need_name": "Type the subject's name in the box first, then press “Add”.", "join.need_code": "Type the code your professor gave you first."});
 
+Object.assign(DICT.ar, {"up.btn": "ارفع محاضرة", "up.files": "ارفع PDF أو صور", "up.camera": "صوّر المحاضرة", "up.snap": "صوّر مسألة واسأل مُعيد", "up.join": "انضم بكود الدكتور", "up.which": "المحاضرة دي لأنهي مادة؟", "up.new": "مادة جديدة", "up.new_name": "اسم المادة الجديدة", "up.n_photos": "{n} صور", "up.cancel": "إلغاء", "up.go": "ارفع"});
+Object.assign(DICT.en, {"up.btn": "Upload a lecture", "up.files": "Upload PDF or photos", "up.camera": "Photograph the lecture", "up.snap": "Snap a problem, ask Mo3ed", "up.join": "Join with a professor's code", "up.which": "Which subject is this lecture for?", "up.new": "New subject", "up.new_name": "New subject name", "up.n_photos": "{n} photos", "up.cancel": "Cancel", "up.go": "Upload"});
+
+Object.assign(DICT.ar, {"how.s1d": "اكتب اسمها في «ضيف مادة»، أو دوس «ارفع محاضرة» وهتختار المادة وانت بترفع."});
+Object.assign(DICT.en, {"how.s1d": "Type its name in “Add subject”, or press “Upload a lecture” and pick the subject as you upload."});
+
 const KEY = "mo3ed.lang";
 let lang = "ar";
 try { const s = localStorage.getItem(KEY); if (s === "en" || s === "ar") lang = s; } catch { /* storage blocked */ }

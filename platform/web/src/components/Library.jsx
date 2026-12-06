@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { api, errorText, trialDaysLeft } from "../lib/api.js";
 import { daysText, formatDate, t, useLang } from "../lib/i18n.js";
 import { StudentPhoto } from "./ProfileForm.jsx";
+import UploadMenu from "./UploadMenu.jsx";
+import { PROFESSORS } from "../lib/features.js";
 
 export const isPaid = (s) => !!s?.paid_until && new Date(s.paid_until) > new Date();
 
@@ -12,7 +14,7 @@ export function StatusChip({ subject, daysLeft }) {
 }
 
 /** Home: the student's subjects. Each subject is bought once and holds its lectures. */
-export default function Library({ profile, onOpenSubject, onReview, onPlan }) {
+export default function Library({ profile, onOpenSubject, onReview, onPlan, onOpenDoc, onSnap }) {
   useLang();
   const [subjects, setSubjects] = useState(null);
   const [daysLeft, setDaysLeft] = useState(0);
@@ -71,6 +73,8 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan }) {
 
       <div className="section-head">
         <h2>📖 {t("home.mine")}</h2>
+        <UploadMenu subjects={subjects} onOpenDoc={onOpenDoc} onSnap={onSnap} onSubjectsChanged={load}
+          onJoin={PROFESSORS ? () => { const el = document.getElementById("join"); el?.scrollIntoView({ block: "center" }); el?.focus(); } : null} />
       </div>
       <p className="muted small-text">ⓘ {t("home.note")}</p>
 
@@ -84,7 +88,7 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan }) {
               </button>
             </li>
           ))}
-          <li>
+          {PROFESSORS && <li>
             <form className="subject-card add" onSubmit={join} onClick={(e) => { if (!e.target.closest("input, button")) document.getElementById("join")?.focus(); }}>
               <span className="add-icon" aria-hidden="true">🔑</span>
               <label htmlFor="join" className="add-title">{t("join.title")}</label>
@@ -95,7 +99,7 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan }) {
               <p className="hint">{t("join.lead")}</p>
               {joinErr && <p role="alert" className="err">{joinErr}</p>}
             </form>
-          </li>
+          </li>}
           <li>
             <form className="subject-card add" onSubmit={add} onClick={(e) => { if (!e.target.closest("input, button")) document.getElementById("subj")?.focus(); }}>
               <span className="add-icon" aria-hidden="true">＋</span>

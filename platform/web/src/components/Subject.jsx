@@ -6,6 +6,7 @@ import Payment from "./Payment.jsx";
 import Exams from "./Exams.jsx";
 import Assessments from "./Assessments.jsx";
 import Snap from "./Snap.jsx";
+import { uploadLecture } from "../lib/upload.js";
 
 const TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
@@ -34,11 +35,7 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan }) {
     if (!files.length) return;
     setMsg(null); setProgress(0);
     try {
-      const { readPdf, readImages } = await import("../lib/pdf.js");
-      const images = files.every((f) => f.type.startsWith("image/"));
-      const parsed = images ? await readImages(files, setProgress) : await readPdf(files[0], setProgress);
-      const title = images ? t("subj.photos_title", { date: new Date().toLocaleDateString("ar-EG") }) : files[0].name.replace(/\.pdf$/i, "");
-      const id = await api.createDocument(subjectId, title, parsed);
+      const { id, parsed } = await uploadLecture(subjectId, files, setProgress);
       if (parsed.ocrPages) setMsg({ ok: true, text: t("subj.ocr_done", { n: parsed.ocrPages }) });
       if (parsed.weakPages.length) {
         setMsg({ ok: true, text: t("subj.weak", { n: parsed.weakPages.length, pages: parsed.weakPages.slice(0, 10).join("، ") }) });
