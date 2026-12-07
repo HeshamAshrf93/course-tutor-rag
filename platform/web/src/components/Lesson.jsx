@@ -79,7 +79,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
   function predict(i) {
     setPredicted(i);
     api.recordLearning(section.id, i === lesson.check.answer_index ? "predict_right" : "predict_wrong");
-    setTimeout(() => setPhase("steps"), 900);
+    setTimeout(() => setPhase((p) => (p === "predict" ? "steps" : p)), 1500);
   }
   async function sendExplain(e) {
     e.preventDefault();
@@ -150,7 +150,12 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
               </div>
             )}
             {lesson && phase === "predict" && (
-              <fieldset className="check">
+              <>
+              <ol className="lesson-flow" aria-label={t("lesson.flow_label")}>
+                <li className="now" aria-current="step">{t("lesson.flow1")}</li><li>{t("lesson.flow2")}</li><li>{t("lesson.flow3")}</li><li>{t("lesson.flow4")}</li>
+              </ol>
+              <p className="predict-tag">{t("lesson.predict_tag")}</p>
+              <fieldset className="check predict">
                 <legend className="board-h">🤔 {t("lesson.predict_title")}</legend>
                 <p className="muted">{t("lesson.predict_lead")}</p>
                 <p className="board-h" dir="auto">{lesson.check.question}</p>
@@ -159,9 +164,10 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
                     <span className="radio" aria-hidden="true" />{o}
                   </button>
                 ))}
-                {predicted !== null ? <p className="ok" role="status">{t("lesson.predict_after")}</p>
-                  : <button className="link" onClick={() => setPhase("steps")}>{t("lesson.predict_skip")}</button>}
+                {predicted !== null && <p className="ok" role="status">{t("lesson.predict_after")}</p>}
+                <button className="primary start-explain" onClick={() => setPhase("steps")}>{t("lesson.start_explain")}</button>
               </fieldset>
+              </>
             )}
             {lesson && phase === "steps" && cur && (
               <>

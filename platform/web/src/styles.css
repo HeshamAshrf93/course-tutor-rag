@@ -612,3 +612,11 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 @media (max-width: 860px) { .subject-layout.ended > aside { order: -1; } }
 #unlock { scroll-margin-top: 100px; }
 @media (max-width: 860px) { #unlock { scroll-margin-top: 180px; } }
+
+/* lesson: make it obvious the first question is a guess and the explanation follows */
+.lesson-flow { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0 0 10px; counter-reset: f; font-size: .85rem; }
+.lesson-flow li { counter-increment: f; padding: 3px 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
+.lesson-flow li::before { content: counter(f) ". "; font-weight: 700; }
+.lesson-flow li.now { background: var(--primary); border-color: var(--primary); color: #fff; }
+.predict-tag { margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: #fff6dd; color: #713f12; font-weight: 600; }
+.start-explain { display: block; margin: 14px auto 0; min-width: 220px; }

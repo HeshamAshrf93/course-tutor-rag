@@ -653,6 +653,9 @@ Object.assign(DICT.en, {"egp": "EGP", "pay.discount": "EGP {n} off", "pay.free":
 Object.assign(DICT.ar, {"fraud.low": "🟢 خطورة قليلة", "fraud.medium": "🟡 خطورة متوسطة", "fraud.high": "🔴 خطورة عالية", "fraud.pending": "🛡️ الفحص لسه شغال…", "fraud.check_now": "افحص دلوقتي", "fraud.recheck": "افحص تاني", "fraud.checking": "بيفحص…", "fraud.clean": "مفيش حاجة مريبة.", "fraud.advice": "الفحص بيقترح بس، القرار ليك."});
 Object.assign(DICT.en, {"fraud.low": "🟢 Low risk", "fraud.medium": "🟡 Medium risk", "fraud.high": "🔴 High risk", "fraud.pending": "🛡️ Check still running…", "fraud.check_now": "Check now", "fraud.recheck": "Check again", "fraud.checking": "Checking…", "fraud.clean": "Nothing suspicious.", "fraud.advice": "The check only advises; you decide."});
 
+Object.assign(DICT.ar, {"lesson.predict_tag": "سؤال تخمين قبل الشرح، مش امتحان. الشرح جاي بعده على طول.", "lesson.predict_title": "قبل ما نشرح: توقّع الإجابة", "lesson.predict_lead": "مش مهم تعرف الإجابة، والتوقّع مش بيتحسب عليك. بيخلّي دماغك تركز وانت بتسمع الشرح.", "lesson.start_explain": "ابدأ الشرح ←", "lesson.flow_label": "مراحل الجزء ده", "lesson.flow1": "تخمين", "lesson.flow2": "الشرح", "lesson.flow3": "سؤال فهم", "lesson.flow4": "الملخص"});
+Object.assign(DICT.en, {"lesson.predict_tag": "A guess before the explanation, not a test. The explanation comes right after.", "lesson.predict_title": "Before we explain: predict the answer", "lesson.predict_lead": "It's fine not to know, and the guess isn't graded. It makes your brain focus while you listen.", "lesson.start_explain": "Start the explanation →", "lesson.flow_label": "Steps of this part", "lesson.flow1": "Guess", "lesson.flow2": "Explanation", "lesson.flow3": "Check question", "lesson.flow4": "Summary"});
+
 const KEY = "mo3ed.lang";
 let lang = "ar";
 try { const s = localStorage.getItem(KEY); if (s === "en" || s === "ar") lang = s; } catch { /* storage blocked */ }
