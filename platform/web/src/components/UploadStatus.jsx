@@ -7,6 +7,8 @@ export default function UploadStatus({ onOpenDoc }) {
   useLang();
   const [jobs, setJobs] = useState(new Map());
   useEffect(() => bg.subscribe(setJobs), []);
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => { const f = () => setHash(location.hash); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   const list = [...jobs.values()];
   if (!list.length) return null;
   return (
@@ -21,7 +23,8 @@ export default function UploadStatus({ onOpenDoc }) {
             {j.state === "done" && j.message && <span className="muted small-text"> · {j.message}</span>}
           </span>
           {j.state === "reading" && <span className="up-mini" aria-hidden="true"><span style={{ width: `${Math.round(j.p * 100)}%` }} /></span>}
-          {j.docId && <button className="primary small" onClick={() => onOpenDoc(j.docId)}>{t("up.open")}</button>}
+          {j.docId && !hash.includes(j.docId) && <button className="primary small" onClick={() => onOpenDoc(j.docId)}>{t("up.open")}</button>}
+          {j.docId && hash.includes(j.docId) && j.state === "done" && <span className="muted small-text">{t("up.here")}</span>}
           {j.state !== "reading" && <button className="ghost small" onClick={() => bg.dismiss(j.id)}>{t("up.dismiss")}</button>}
         </div>
       ))}

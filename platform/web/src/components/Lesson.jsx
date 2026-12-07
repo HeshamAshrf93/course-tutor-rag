@@ -175,13 +175,15 @@ export default function Lesson({ documentId, startSection = 0, onBack }) {
               <fieldset className="check">
                 <legend className="board-h" dir="auto">{lesson.check.question}</legend>
                 {lesson.check.options.map((o, i) => {
-                  const state = picked === null ? "" : i === lesson.check.answer_index ? "right" : i === picked ? "wrong" : "";
+                  // After answering: the right option turns green, every other option red; the student's pick is labelled.
+                  const state = picked === null ? "" : i === lesson.check.answer_index ? "right" : "wrong";
                   return (
-                    <button key={i} className={`opt ${state}`} onClick={() => choose(i)} aria-pressed={picked === i}
-                      disabled={picked !== null && picked !== i && state !== "right"}>
+                    <button key={i} className={`opt ${state} ${picked === i ? "picked" : ""}`} onClick={() => choose(i)} aria-pressed={picked === i}
+                      disabled={picked !== null}>
                       <span className="radio" aria-hidden="true" />{o}
-                      {state === "right" && <span className="opt-tag ok">✓</span>}
-                      {state === "wrong" && <span className="opt-tag bad">✕</span>}
+                      {picked === i && <span className="opt-mine">{t("lesson.your_pick")}</span>}
+                      {state === "right" && <span className="opt-tag ok" aria-label={t("lesson.correct")}>✓</span>}
+                      {state === "wrong" && <span className="opt-tag bad" aria-label={t("lesson.incorrect")}>✕</span>}
                     </button>
                   );
                 })}

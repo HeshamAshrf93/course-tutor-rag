@@ -565,3 +565,13 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 .up-mini span { display: block; height: 100%; background: var(--primary); transition: width .3s; }
 .back-btn { display: inline-flex; align-items: center; gap: 6px; }
 @media (max-width: 560px) { .back-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .top { gap: 8px; } }
+
+/* board headings: the clear body font in the brand colour (the decorative font stays for the logo only) */
+.board-h, legend.board-h, .check legend { font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; font-weight: 700; color: var(--primary-dark); letter-spacing: 0; }
+/* answered question: right = green, all others = red, the student's own pick outlined */
+.opt:disabled { opacity: 1; cursor: default; }
+.opt.right { border: 2px solid #1f7a4d; background: #e7f5ec; color: #14532d; }
+.opt.wrong { border: 2px solid #c0392b; background: #fdecea; color: #7f1d1d; }
+.opt.picked { box-shadow: 0 0 0 3px rgb(31 111 92 / .25); }
+.opt-mine { font-size: .8rem; font-weight: 700; border-radius: 999px; padding: 2px 10px; background: #fff; border: 1px solid currentColor; }
+.explain { font-weight: 500; }

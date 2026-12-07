@@ -641,6 +641,12 @@ Object.assign(DICT.en, {"pay.receipt": "Receipt (screenshot of the transfer) —
 Object.assign(DICT.ar, {"up.done_title": "«{title}» اترفعت ✓", "up.fail_title": "ماقدرتش أرفع «{title}»"});
 Object.assign(DICT.en, {"up.done_title": "“{title}” uploaded ✓", "up.fail_title": "Couldn't upload “{title}”"});
 
+Object.assign(DICT.ar, {"lesson.your_pick": "اختيارك", "lesson.correct": "الإجابة الصح", "lesson.incorrect": "إجابة غلط"});
+Object.assign(DICT.en, {"lesson.your_pick": "Your pick", "lesson.correct": "Correct answer", "lesson.incorrect": "Wrong answer"});
+
+Object.assign(DICT.ar, {"up.open": "افتح الملف", "up.here": "(مفتوح قدامك دلوقتي)"});
+Object.assign(DICT.en, {"up.open": "Open file", "up.here": "(open right here)"});
+
 const KEY = "mo3ed.lang";
 let lang = "ar";
 try { const s = localStorage.getItem(KEY); if (s === "en" || s === "ar") lang = s; } catch { /* storage blocked */ }
