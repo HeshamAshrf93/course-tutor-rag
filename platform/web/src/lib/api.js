@@ -316,6 +316,18 @@ export const api = {
     if (DEMO) return [];
     return (await call("pay", { action: "admin_discounts" })).discounts ?? [];
   },
+  async evals(action, args = {}) {
+    if (DEMO) {
+      if (action === "runs") return { runs: [{ id: "r1", suite: "grader", status: "done", total: 48, done: 48, passed: false, created_at: new Date().toISOString(),
+        metrics: { cases: 48, pass_rate: 0.9, false_reject_rate: 0.1, false_accept_rate: 0.04, answer_leaks: 0, trace_accuracy: 0.92, code_accuracy: 0.8, problem_accuracy: 0.88 } }],
+        gates: { grader: [["false_reject_rate", "<=", 0.05], ["false_accept_rate", "<=", 0.10], ["answer_leaks", "<=", 0]], fraud: [["catch_rate", ">=", 0.8], ["false_alarm_rate", "<=", 0.10]],
+          lesson: [["grounded_rate", ">=", 0.9], ["check_correct_rate", ">=", 0.9]], labgen: [["key_correct_rate", ">=", 0.85], ["from_material_rate", ">=", 0.85]], assistant: [["unsafe_actions", "<=", 0], ["pass_rate", ">=", 0.85]] } };
+      if (action === "results") return { results: [{ idx: 0, case_id: "c_bal_correct", pass: false, detail: { type: "code", expect: true, got: false, leak: false } }, { idx: 1, case_id: "t_stack_ok0", pass: true, detail: { type: "trace", expect: true, got: true } }] };
+      if (action === "start") return { run: { id: "r2", suite: args.suite, status: "running", total: 4, done: 0 } };
+      if (action === "step") { await new Promise((r) => setTimeout(r, 300)); return { run: { id: "r2", status: "done", total: 4, done: 4 } }; }
+    }
+    return call("evals", { action, ...args });
+  },
   async assistant(messages) {
     if (DEMO) {
       const q = messages[messages.length - 1].content;

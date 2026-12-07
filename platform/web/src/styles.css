@@ -674,3 +674,21 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 .viz-tree text { font: 700 13px ui-monospace, Consolas, monospace; fill: var(--ink); }
 .viz-tree .focus circle { fill: #fde68a; stroke: #f59e0b; }
 @media (prefers-reduced-motion: reduce) { .viz-cell.focus { animation: none; } }
+
+/* AI evals */
+.ev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 10px; }
+.ev-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: grid; gap: 6px; align-content: start; border-top: 4px solid var(--line); }
+.ev-card h3 { margin: 0; font-size: 1rem; }
+.ev-card.ev-pass { border-top-color: #1f7a4d; }
+.ev-card.ev-fail { border-top-color: #b42318; }
+.ev-verdict { margin: 0; font-weight: 700; }
+.ev-pass .ev-verdict { color: #14532d; } .ev-fail .ev-verdict { color: #7f1d1d; }
+.ev-metrics { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: .9rem; }
+.ev-metrics li.ok b { color: #14532d; } .ev-metrics li.err b { color: #b42318; }
+.ev-progress { display: grid; gap: 4px; }
+.ev-results { margin-top: 14px; }
+.ev-results ul { list-style: none; padding: 0; display: grid; gap: 6px; }
+.ev-results li { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+.ev-results li.err { border-color: #f5b5b5; background: #fff7f7; }
+.ev-results summary { cursor: pointer; }
+.ev-json { max-height: 320px; overflow: auto; font-size: .8rem; background: var(--bg); padding: 8px; border-radius: 8px; white-space: pre-wrap; }

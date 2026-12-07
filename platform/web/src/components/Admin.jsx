@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Assistant, Discounts, FraudBadge, ShareClaims } from "./AdminGrowth.jsx";
+import Evals from "./Evals.jsx";
 import { api, errorText } from "../lib/api.js";
 import { getLang, t, useLang } from "../lib/i18n.js";
 import { Funnel, LineChart, Meter } from "./Charts.jsx";
@@ -152,6 +153,7 @@ export default function Admin() {
         </>
       )}
 
+      <Evals />
       <Assistant onChanged={() => { setTick((n) => n + 1); loadOv(); }} />
       <Discounts key={`d${tick}`} />
       <ShareClaims key={`s${tick}`} />
