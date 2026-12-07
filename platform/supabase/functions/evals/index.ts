@@ -88,7 +88,7 @@ async function runCase(suite: Suite, c: any, ctx: any): Promise<{ pass: boolean;
     const hasViz = lesson.steps.some((s: any) => s.viz);
     const pass = j?.grounded === true && (!lesson.check || j?.check_correct === true) && j?.egyptian_arabic !== false;
     return { pass, detail: { grounded: j?.grounded === true, unsupported: j?.unsupported ?? [], check_correct: !lesson.check || j?.check_correct === true, check_issue: j?.check_issue ?? "",
-      egyptian: j?.egyptian_arabic !== false, needs_viz: needsViz, has_viz: hasViz, steps: lesson.steps.length, model } };
+      egyptian: j?.egyptian_arabic !== false, needs_viz: needsViz, has_viz: hasViz, steps: lesson.steps.length, sample: lesson.steps.slice(0, 2).map((s: any) => s.say), model } };
   }
   if (suite === "labgen") {
     const [from, to] = c.pages;

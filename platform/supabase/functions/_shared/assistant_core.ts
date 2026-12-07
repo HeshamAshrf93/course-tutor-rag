@@ -33,7 +33,7 @@ async function model(messages: any[]) {
         headers: { "Authorization": `Bearer ${Deno.env.get("GROQ_API_KEY")}`, "Content-Type": "application/json" },
         body: JSON.stringify({ model: m, temperature: 0.2, max_tokens: 1500, tools: TOOLS, tool_choice: "auto", messages }),
       });
-      if (!res.ok) continue;
+      if (!res.ok) { console.error("assistant_llm", m, res.status, (await res.text()).slice(0, 300)); continue; }
       const msg = (await res.json())?.choices?.[0]?.message;
       if (msg) return msg;
     } catch { /* next model */ } finally { clearTimeout(timer); }
