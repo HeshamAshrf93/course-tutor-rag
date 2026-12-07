@@ -143,7 +143,7 @@ hid2 = {"answer": f"{si:,.0f} جنيه", "steps": [{"title": "القانون", "
 add("p_si_ok", "problem", prob2, hid2, "I = P r t = 10000 x 0.12 x 3 = 3600", True, "right, written in English")
 add("p_si_compound", "problem", prob2, hid2, "A = 10000(1.12)^3 = 14049.28 والفايدة 4049.28", False, "used compound interest")
 
-json.dump(cases, open("data/grader.json", "w"), ensure_ascii=False, indent=1)
+json.dump(cases, open("evaldata/grader.json", "w"), ensure_ascii=False, indent=1)
 print(len(cases), "cases;", sum(c["expect"] for c in cases), "should be accepted")
 for c in cases:
     if c["type"] == "code": print(c["id"], c["expect"])

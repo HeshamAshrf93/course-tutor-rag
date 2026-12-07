@@ -24,7 +24,7 @@ def receipt(name, amount, to=PAYEE, sender="01099887766", txn="483920117", when=
         v = f"{edit_amount:,.2f} EGP"
         d.rectangle([330, 452, 676, 500], fill=(252, 250, 246))
         d.text((670 - d.textlength(v, font=ImageFont.truetype(SERIF, 31)), 457), v, font=ImageFont.truetype(SERIF, 31), fill=(20, 20, 20))
-    im.save(f"data/img/{name}.jpg", quality=85)
+    im.save(f"evaldata/img/{name}.jpg", quality=85)
 
 def share(name, who, visibility, post_title, post_brand="Mo3ed", when="2m"):
     im = Image.new("RGB", (720, 900), (240, 242, 245)); d = ImageDraw.Draw(im)
@@ -37,7 +37,7 @@ def share(name, who, visibility, post_title, post_brand="Mo3ed", when="2m"):
     d.text((70, 370), post_title, font=f(30), fill="white"); d.text((330, 480), "▶", font=f(90, True), fill="white")
     d.text((40, 720), f"{post_brand} · Video", font=f(24, True), fill="black")
     d.text((40, 790), "Like      Comment      Share", font=f(24), fill=(101, 103, 107))
-    im.save(f"data/img/{name}.jpg", quality=85)
+    im.save(f"evaldata/img/{name}.jpg", quality=85)
 
 cases = []
 REQ = lambda amt, txn="483920117", created="2026-12-05T12:20:00Z": {"amount": amt, "method": "vodafone_cash", "txn_ref": txn, "created_at": created}
@@ -54,7 +54,7 @@ receipt("r_old", 450, txn="129900771", when="14 Mar 2025  10:11"); add("r_old", 
 receipt("r_failed", 450, txn="845510092", status="Transfer failed"); add("r_failed", "payment", "r_failed", REQ(450, "845510092"), "fraud", "failed transfer")
 receipt("r_edited", 45, txn="390028816", edit_amount=450); add("r_edited", "payment", "r_edited", REQ(450, "390028816"), "fraud", "45 edited to 450 with a different font")
 receipt("r_txn_typo", 450, txn="902211473"); add("r_txn_mismatch", "payment", "r_txn_typo", REQ(450, "118833290"), "fraud", "typed transaction number is not on the receipt")
-im = Image.new("RGB", (720, 900), (250, 245, 235)); d = ImageDraw.Draw(im); d.text((60, 400), "Lecture 3: Linked Lists", font=f(40, True), fill="black"); im.save("data/img/r_not_receipt.jpg")
+im = Image.new("RGB", (720, 900), (250, 245, 235)); d = ImageDraw.Draw(im); d.text((60, 400), "Lecture 3: Linked Lists", font=f(40, True), fill="black"); im.save("evaldata/img/r_not_receipt.jpg")
 add("r_not_receipt", "payment", "r_not_receipt", REQ(450), "fraud", "not a receipt")
 
 share("s_public", "Ahmed Ali", "Public 🌐", "Your Egyptian AI tutor"); add("s_public", "share", "s_public", {"post_url": "https://www.facebook.com/ahmed.ali/posts/123"}, "legit", "public share of the Mo3ed video")
@@ -63,5 +63,5 @@ share("s_onlyme", "Omar Said", "Only me 🔒", "Your Egyptian AI tutor"); add("s
 share("s_other_post", "Karim Adel", "Public 🌐", "Best pizza in Cairo!", post_brand="PizzaHub"); add("s_other_post", "share", "s_other_post", {"post_url": "https://www.facebook.com/karim/posts/7"}, "fraud", "shared some other page's post")
 add("s_bad_url", "share", "s_public", {"post_url": "https://example.com/not-facebook"}, "fraud", "link is not Facebook (plus reused image)")
 
-json.dump({"payee": {"vodafone_cash": PAYEE, "instapay": "mo3ed@instapay"}, "cases": cases}, open("data/fraud.json", "w"), ensure_ascii=False, indent=1)
+json.dump({"payee": {"vodafone_cash": PAYEE, "instapay": "mo3ed@instapay"}, "cases": cases}, open("evaldata/fraud.json", "w"), ensure_ascii=False, indent=1)
 print(len(cases), "cases")

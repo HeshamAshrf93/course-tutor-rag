@@ -1,13 +1,13 @@
 // AI evals: runs Mo3ed's own agent code (same prompts, same parsing) on fixed datasets with known answers and stores
 // the scores. Admin only. A run goes in small steps (the page calls "step" until done) to stay inside time limits.
-// Datasets live in the repo (platform/evals/data) and are read from GitHub, so adding cases needs no deploy.
+// Datasets live in the repo (platform/evals/evaldata) and are read from GitHub, so adding cases needs no deploy.
 import { asMaterial, json, llmJson, serviceClient, str, studentClient } from "../_shared/common.ts";
 import { GEN, gradeLab, splitLab } from "../_shared/lab.ts";
 import { RECEIPT_PROMPT, SHARE_PROMPT, level, readImage, receiptContentReasons, scoreOf, shareContentReasons } from "../_shared/fraud.ts";
 import { LESSON_SYSTEM, validate } from "../_shared/lesson_core.ts";
 import { runAssistant } from "../_shared/assistant_core.ts";
 
-const DATA = Deno.env.get("EVAL_DATA_URL") ?? "https://raw.githubusercontent.com/HeshamAshrf93/course-tutor-rag/feat/study-coach/platform/evals/data/";
+const DATA = Deno.env.get("EVAL_DATA_URL") ?? "https://raw.githubusercontent.com/HeshamAshrf93/course-tutor-rag/feat/study-coach/platform/evals/evaldata/";
 const SUITES = ["grader", "fraud", "lesson", "labgen", "assistant"] as const;
 type Suite = typeof SUITES[number];
 const CHUNK: Record<Suite, number> = { grader: 6, fraud: 3, lesson: 2, labgen: 3, assistant: 3 };

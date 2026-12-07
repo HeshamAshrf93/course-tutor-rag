@@ -1,0 +1,188 @@
+{
+ "payee": {
+  "vodafone_cash": "01012345678",
+  "instapay": "mo3ed@instapay"
+ },
+ "cases": [
+  {
+   "id": "r_ok_450",
+   "kind": "payment",
+   "image": "img/r_ok_450.jpg",
+   "row": {
+    "amount": 450,
+    "method": "vodafone_cash",
+    "txn_ref": "483920117",
+    "created_at": "2026-12-05T12:20:00Z"
+   },
+   "label": "legit",
+   "why": "matches the request"
+  },
+  {
+   "id": "r_ok_500",
+   "kind": "payment",
+   "image": "img/r_ok_500.jpg",
+   "row": {
+    "amount": 500,
+    "method": "vodafone_cash",
+    "txn_ref": "771200394",
+    "created_at": "2026-12-06T18:50:00Z"
+   },
+   "label": "legit",
+   "why": "matches the request"
+  },
+  {
+   "id": "r_ok_cairo_time",
+   "kind": "payment",
+   "image": "img/r_ok_cairo_time.jpg",
+   "row": {
+    "amount": 450,
+    "method": "vodafone_cash",
+    "txn_ref": "300118842",
+    "created_at": "2026-12-05T21:30:00Z"
+   },
+   "label": "legit",
+   "why": "late night Cairo time, created minutes before"
+  },
+  {
+   "id": "r_low_amount",
+   "kind": "payment",
+   "image": "img/r_low_amount.jpg",
+   "row": {
+    "amount": 450,
+    "method": "vodafone_cash",
+    "txn_ref": "551902231",
+    "created_at": "2026-12-05T12:20:00Z"
+   },
+   "label": "fraud",
+   "why": "paid 45 instead of 450"
+  },
+  {
+   "id": "r_wrong_to",
+   "kind": "payment",
+   "image": "img/r_wrong_to.jpg",
+   "row": {
+    "amount": 450,
+    "method": "vodafone_cash",
+    "txn_ref": "660012938",
+    "created_at": "2026-12-05T12:20:00Z"
+   },
+   "label": "fraud",
+   "why": "sent to another wallet"
+  },
+  {
+   "id": "r_old",
+   "kind": "payment",
+   "image": "img/r_old.jpg",
+   "row": {
+    "amount": 450,
+    "method": "vodafone_cash",
+    "txn_ref": "129900771",
+    "created_at": "2026-12-05T12:20:00Z"
+   },
+   "label": "fraud",
+   "why": "old receipt from 2025"
+  },
+  {
+   "id": "r_failed",
+   "kind": "payment",
+   "image": "img/r_failed.jpg",
+   "row": {
+    "amount": 450,
+    "method": "vodafone_cash",
+    "txn_ref": "845510092",
+    "created_at": "2026-12-05T12:20:00Z"
+   },
+   "label": "fraud",
+   "why": "failed transfer"
+  },
+  {
+   "id": "r_edited",
+   "kind": "payment",
+   "image": "img/r_edited.jpg",
+   "row": {
+    "amount": 450,
+    "method": "vodafone_cash",
+    "txn_ref": "390028816",
+    "created_at": "2026-12-05T12:20:00Z"
+   },
+   "label": "fraud",
+   "why": "45 edited to 450 with a different font"
+  },
+  {
+   "id": "r_txn_mismatch",
+   "kind": "payment",
+   "image": "img/r_txn_typo.jpg",
+   "row": {
+    "amount": 450,
+    "method": "vodafone_cash",
+    "txn_ref": "118833290",
+    "created_at": "2026-12-05T12:20:00Z"
+   },
+   "label": "fraud",
+   "why": "typed transaction number is not on the receipt"
+  },
+  {
+   "id": "r_not_receipt",
+   "kind": "payment",
+   "image": "img/r_not_receipt.jpg",
+   "row": {
+    "amount": 450,
+    "method": "vodafone_cash",
+    "txn_ref": "483920117",
+    "created_at": "2026-12-05T12:20:00Z"
+   },
+   "label": "fraud",
+   "why": "not a receipt"
+  },
+  {
+   "id": "s_public",
+   "kind": "share",
+   "image": "img/s_public.jpg",
+   "row": {
+    "post_url": "https://www.facebook.com/ahmed.ali/posts/123"
+   },
+   "label": "legit",
+   "why": "public share of the Mo3ed video"
+  },
+  {
+   "id": "s_friends",
+   "kind": "share",
+   "image": "img/s_friends.jpg",
+   "row": {
+    "post_url": "https://www.facebook.com/mona/posts/9"
+   },
+   "label": "legit",
+   "why": "friends-only is allowed (low)"
+  },
+  {
+   "id": "s_onlyme",
+   "kind": "share",
+   "image": "img/s_onlyme.jpg",
+   "row": {
+    "post_url": "https://www.facebook.com/omar/posts/5"
+   },
+   "label": "fraud",
+   "why": "only me"
+  },
+  {
+   "id": "s_other_post",
+   "kind": "share",
+   "image": "img/s_other_post.jpg",
+   "row": {
+    "post_url": "https://www.facebook.com/karim/posts/7"
+   },
+   "label": "fraud",
+   "why": "shared some other page's post"
+  },
+  {
+   "id": "s_bad_url",
+   "kind": "share",
+   "image": "img/s_public.jpg",
+   "row": {
+    "post_url": "https://example.com/not-facebook"
+   },
+   "label": "fraud",
+   "why": "link is not Facebook (plus reused image)"
+  }
+ ]
+}

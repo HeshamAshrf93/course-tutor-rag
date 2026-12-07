@@ -1,0 +1,38 @@
+[
+ {
+  "id": "ds_stack",
+  "kind": "code",
+  "pages": [
+   12,
+   13
+  ],
+  "text": "Stack (LIFO). A stack is a linear data structure where insertion and deletion happen at one end called the top.\nOperations: push(x) adds x on top. pop() removes the top element. top()/peek() returns the top without removing it. isEmpty() checks if the stack is empty.\nAll operations take O(1) time. Popping an empty stack is an error called stack underflow.\nArray implementation:\nint st[100]; int topIdx = -1;\nvoid push(int x){ if(topIdx==99) { cout<<\"overflow\"; return; } st[++topIdx]=x; }\nint pop(){ if(topIdx==-1){ cout<<\"underflow\"; return -1; } return st[topIdx--]; }\nExample: push(4), push(9), pop() returns 9, push(2): the stack from top is 2, 4.\nApplication: checking balanced parentheses, undo in editors, function call stack."
+ },
+ {
+  "id": "ds_queue",
+  "kind": "code",
+  "pages": [
+   20,
+   21
+  ],
+  "text": "Queue (FIFO). Elements are added at the rear (enqueue) and removed from the front (dequeue).\nCircular array implementation uses front and rear indices modulo the capacity: rear = (rear + 1) % N.\nA queue is full when (rear + 1) % N == front in the version that leaves one slot empty.\nExample: enqueue(5), enqueue(8), dequeue() returns 5, enqueue(1): queue from front is 8, 1.\nApplications: printer jobs, BFS traversal of graphs, CPU scheduling."
+ },
+ {
+  "id": "acc_dep",
+  "kind": "math",
+  "pages": [
+   44,
+   45
+  ],
+  "text": "الإهلاك بطريقة القسط الثابت (Straight-line depreciation).\nقسط الإهلاك السنوي = (تكلفة الأصل − قيمة الخردة) ÷ العمر الإنتاجي.\nمثال: سيارة تكلفتها 300,000 جنيه، قيمة الخردة 50,000، العمر 5 سنوات. القسط = (300,000 − 50,000) ÷ 5 = 50,000 جنيه سنويًا.\nالقيمة الدفترية في نهاية السنة الأولى = 300,000 − 50,000 = 250,000 جنيه.\nالقيد: من ح/ مصروف الإهلاك إلى ح/ مجمع الإهلاك."
+ },
+ {
+  "id": "mgmt_motivation",
+  "kind": "theory",
+  "pages": [
+   7,
+   8
+  ],
+  "text": "Maslow's hierarchy of needs has five levels: physiological, safety, social (belonging), esteem, and self-actualization.\nLower needs must be mostly satisfied before higher needs motivate behaviour.\nHerzberg's two-factor theory separates hygiene factors (salary, working conditions, company policy) which prevent dissatisfaction,\nfrom motivators (achievement, recognition, responsibility) which create satisfaction."
+ }
+]
