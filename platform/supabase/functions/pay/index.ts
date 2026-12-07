@@ -2,9 +2,10 @@
 // Price, reference codes and activation are decided here on the server only. A receipt never activates anything:
 // a subject opens only after an admin compares the request with the money that actually arrived and approves it.
 import { json, serviceClient, str, studentClient } from "../_shared/common.ts";
-import { ACCESS_DAYS, notifyAdminForReview, reviewPayment } from "../_shared/payments.ts";
+import { ACCESS_DAYS, ADMIN_CHAT, notifyAdminForReview, reviewPayment, tg } from "../_shared/payments.ts";
 
 const PRICE = Number(Deno.env.get("SUBJECT_PRICE_EGP") ?? "500");
+const SHARE_DISCOUNT = Number(Deno.env.get("SHARE_DISCOUNT_EGP") ?? "50");
 const EXPIRE_HOURS = 48;
 const MAX_OPEN = 3;
 const UUID = /^[0-9a-f-]{36}$/;
@@ -35,11 +36,27 @@ Deno.serve(async (req) => {
   const action = str(body?.action, 20);
 
   // Expire stale requests on every call (cheap; keeps the queue clean without a cron job).
-  await svc.from("payment_requests").update({ status: "expired" })
-    .eq("status", "pending").lt("created_at", new Date(Date.now() - EXPIRE_HOURS * 3600e3).toISOString());
+  const { data: expired } = await svc.from("payment_requests").update({ status: "expired" })
+    .eq("status", "pending").lt("created_at", new Date(Date.now() - EXPIRE_HOURS * 3600e3).toISOString()).select("id");
+  if (expired?.length) await releaseDiscounts(svc, expired.map((r: any) => r.id));
 
   if (action === "info") {
-    return json(req, { price: PRICE, access_days: ACCESS_DAYS, pay_to: PAY_TO, pay_links: PAY_LINKS });
+    const { data: ds } = await svc.from("discounts").select("id, kind, amount, note").eq("user_id", uid).eq("status", "available");
+    const { data: claim } = await svc.from("share_claims").select("status, reject_reason, created_at").eq("user_id", uid)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    return json(req, { price: PRICE, access_days: ACCESS_DAYS, pay_to: PAY_TO, pay_links: PAY_LINKS,
+      discounts: ds ?? [], discount_total: Math.min(PRICE, (ds ?? []).reduce((n: number, d: any) => n + d.amount, 0)),
+      share_discount: SHARE_DISCOUNT, share_post_url: httpsOnly(Deno.env.get("SHARE_POST_URL")), share_claim: claim ?? null });
+  }
+
+  if (action === "share_claim") {
+    const path = str(body?.screenshot_path, 200);
+    const postUrl = str(body?.post_url, 300);
+    if (!path.startsWith(`${uid}/`) || (postUrl && !/^https:\/\/\S+$/.test(postUrl))) return json(req, { error: "bad_request" }, 400);
+    const { data, error } = await svc.from("share_claims").insert({ user_id: uid, screenshot_path: path, post_url: postUrl }).select("*").single();
+    if (error) return json(req, { error: error.code === "23505" ? "already_claimed" : "upstream" }, error.code === "23505" ? 409 : 500);
+    await tg("sendMessage", { chat_id: ADMIN_CHAT(), text: `📣 طلب خصم شير جديد. راجعه من لوحة التحكم.` });
+    return json(req, { claim: data });
   }
 
   if (action === "create") {
@@ -59,10 +76,23 @@ Deno.serve(async (req) => {
       .eq("user_id", uid).eq("subject_id", subjectId).in("status", ["pending", "submitted"]).maybeSingle();
     if (open) return json(req, { request: open, pay_to: PAY_TO[open.method as keyof typeof PAY_TO] });
 
+    // Discounts: all of the student's available ones, capped at the price. Reserved for this request until it is
+    // approved (used) or rejected/expired (released back).
+    const { data: ds } = await svc.from("discounts").select("id, amount").eq("user_id", uid).eq("status", "available").order("created_at");
+    const off = Math.min(PRICE, (ds ?? []).reduce((n: number, d: any) => n + d.amount, 0));
+    const amount = PRICE - off;
     for (let i = 0; i < 5; i++) {
       const { data, error } = await svc.from("payment_requests")
-        .insert({ user_id: uid, subject_id: subjectId, ref: newRef(), amount: PRICE, method }).select("*").single();
-      if (!error) return json(req, { request: data, pay_to: PAY_TO[method as keyof typeof PAY_TO] });
+        .insert({ user_id: uid, subject_id: subjectId, ref: newRef(), amount, original_amount: PRICE, method }).select("*").single();
+      if (error) continue;
+      if (ds?.length) await svc.from("discounts").update({ status: "reserved", request_id: data.id }).in("id", ds.map((d: any) => d.id)).eq("status", "available");
+      if (amount === 0) {
+        // Fully covered by discounts: nothing to transfer, open the subject now.
+        await svc.from("payment_requests").update({ status: "submitted", sender: "discount", txn_ref: `free-${data.ref}`, submitted_at: new Date().toISOString() }).eq("id", data.id);
+        const r = await reviewPayment(svc, data.id, true, "", null);
+        return json(req, { request: r, free: true });
+      }
+      return json(req, { request: data, pay_to: PAY_TO[method as keyof typeof PAY_TO] });
     }
     return json(req, { error: "upstream" }, 500);
   }
@@ -122,5 +152,64 @@ Deno.serve(async (req) => {
     return json(req, { request: r });
   }
 
+  if (action === "admin_discount_grant") {
+    const email = str(body?.email, 200).toLowerCase();
+    const amount = Math.round(Number(body?.amount));
+    const note = str(body?.note, 200);
+    if (!email.includes("@") || !(amount >= 1 && amount <= PRICE)) return json(req, { error: "bad_request" }, 400);
+    const { data: target } = await svc.rpc("user_id_by_email", { p_email: email });
+    if (!target) return json(req, { error: "student_not_found" }, 404);
+    const { data, error } = await svc.from("discounts").insert({ user_id: target, kind: "personal", amount, note, created_by: uid }).select("*").single();
+    if (error) return json(req, { error: "upstream" }, 500);
+    return json(req, { discount: data });
+  }
+
+  if (action === "admin_discounts") {
+    const { data } = await svc.from("discounts").select("id, user_id, kind, amount, note, status, created_at, used_at")
+      .order("created_at", { ascending: false }).limit(200);
+    const rows = await Promise.all((data ?? []).map(async (d: any) => {
+      const { data: p } = await svc.from("profiles").select("full_name, university").eq("id", d.user_id).maybeSingle();
+      const { data: e } = await svc.rpc("email_by_user_id", { p_user: d.user_id });
+      return { ...d, student: p, email: e };
+    }));
+    return json(req, { discounts: rows });
+  }
+
+  if (action === "admin_discount_revoke") {
+    const id = str(body?.id, 40);
+    if (!UUID.test(id)) return json(req, { error: "bad_request" }, 400);
+    const { data } = await svc.from("discounts").update({ status: "revoked" }).eq("id", id).eq("status", "available").select("id").maybeSingle();
+    if (!data) return json(req, { error: "bad_state" }, 409);   // reserved/used discounts can't be revoked
+    return json(req, { ok: true });
+  }
+
+  if (action === "admin_share_claims") {
+    const status = ["pending", "approved", "rejected"].includes(body?.status) ? body.status : "pending";
+    const { data } = await svc.from("share_claims").select("*").eq("status", status).order("created_at").limit(100);
+    const rows = await Promise.all((data ?? []).map(async (c: any) => {
+      const { data: s } = await svc.storage.from("shares").createSignedUrl(c.screenshot_path, 600);
+      const { data: p } = await svc.from("profiles").select("full_name, university").eq("id", c.user_id).maybeSingle();
+      return { ...c, screenshot_url: s?.signedUrl ?? null, student: p };
+    }));
+    return json(req, { claims: rows });
+  }
+
+  if (action === "admin_share_review") {
+    const id = str(body?.id, 40);
+    const approve = body?.approve === true;
+    const reason = str(body?.reason, 200);
+    if (!UUID.test(id) || (!approve && !reason)) return json(req, { error: "bad_request" }, 400);
+    const { data: c } = await svc.from("share_claims")
+      .update({ status: approve ? "approved" : "rejected", reject_reason: approve ? null : reason, reviewed_at: new Date().toISOString(), reviewed_by: uid })
+      .eq("id", id).eq("status", "pending").select("*").maybeSingle();
+    if (!c) return json(req, { error: "bad_state" }, 409);
+    if (approve) await svc.from("discounts").insert({ user_id: c.user_id, kind: "share", amount: SHARE_DISCOUNT, note: "share", created_by: uid });
+    return json(req, { claim: c });
+  }
+
   return json(req, { error: "bad_request" }, 400);
 });
+
+async function releaseDiscounts(svc: any, requestIds: string[]) {
+  await svc.from("discounts").update({ status: "available", request_id: null }).in("request_id", requestIds).eq("status", "reserved");
+}

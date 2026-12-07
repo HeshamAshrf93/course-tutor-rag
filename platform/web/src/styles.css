@@ -575,3 +575,22 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 .opt.picked { box-shadow: 0 0 0 3px rgb(31 111 92 / .25); }
 .opt-mine { font-size: .8rem; font-weight: 700; border-radius: 999px; padding: 2px 10px; background: #fff; border: 1px solid currentColor; }
 .explain { font-weight: 500; }
+
+/* discounts, share claims, admin assistant */
+.disc-form { display: grid; grid-template-columns: 2fr 1fr 2fr auto; gap: 10px; align-items: end; margin: 10px 0; }
+.claim-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.claim { display: flex; gap: 14px; align-items: flex-start; border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+.claim img { width: 120px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.claim > div { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.share-box { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); text-align: start; }
+.share-box h3 { font-size: 1rem; margin: 0 0 8px; }
+.share-form { display: grid; gap: 8px; }
+.assistant .chat-log { max-height: 380px; overflow: auto; display: grid; gap: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); margin: 8px 0; }
+.chat-msg { max-width: 85%; padding: 8px 12px; border-radius: 14px; }
+.chat-msg p { margin: 0; }
+.chat-msg.user { justify-self: end; background: var(--primary); color: #fff; }
+.chat-msg.assistant { justify-self: start; background: var(--panel); border: 1px solid var(--line); }
+.proposal { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; padding: 6px 8px; border-radius: 10px; background: var(--mint); }
+.chat-form { display: flex; gap: 8px; }
+.chat-form input { flex: 1; }
+@media (max-width: 760px) { .disc-form { grid-template-columns: 1fr; } .chat-msg { max-width: 100%; } }

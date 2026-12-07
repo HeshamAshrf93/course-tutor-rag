@@ -12,6 +12,9 @@ export async function reviewPayment(svc: SupabaseClient, requestId: string, appr
     .update({ status: approve ? "approved" : "rejected", reject_reason: approve ? null : reason, reviewed_at: new Date().toISOString(), reviewed_by: reviewerId })
     .eq("id", requestId).eq("status", "submitted").select("*").maybeSingle();
   if (!r) return null;
+  // Discounts reserved for this request: used when approved, back to the student when rejected.
+  if (approve) await svc.from("discounts").update({ status: "used", used_at: new Date().toISOString() }).eq("request_id", r.id).eq("status", "reserved");
+  else await svc.from("discounts").update({ status: "available", request_id: null }).eq("request_id", r.id).eq("status", "reserved");
   if (approve) {
     const { data: s } = await svc.from("subjects").select("paid_until").eq("id", r.subject_id).single();
     const base = s?.paid_until && new Date(s.paid_until) > new Date() ? new Date(s.paid_until) : new Date();

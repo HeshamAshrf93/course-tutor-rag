@@ -260,7 +260,7 @@ export const api = {
   },
   /* -------- payments (Vodafone Cash / InstaPay, confirmed by admin) -------- */
   async payInfo() {
-    if (DEMO) return { price: 500, access_days: 180, pay_to: { vodafone_cash: "01000000000", instapay: "01000000000" }, pay_links: { instapay: "https://ipn.eg/S/demo/instapay/0000" } };
+    if (DEMO) return { price: 500, access_days: 180, pay_to: { vodafone_cash: "01000000000", instapay: "01000000000" }, pay_links: { instapay: "https://ipn.eg/S/demo/instapay/0000" }, discounts: [{ id: "d1", kind: "share", amount: 50 }], discount_total: 50, share_discount: 50, share_claim: null };
     return call("pay", { action: "info" });
   },
   async payRequests(subjectId) {
@@ -292,6 +292,37 @@ export const api = {
       if (error) throw new Error("upstream");
     }
     return call("pay", { action: "submit", request_id: requestId, sender, txn_ref: txnRef, receipt_path });
+  },
+  /** Share discount: the screenshot goes to the private "shares" bucket, then the pay function records the claim. */
+  async shareClaim(file, postUrl) {
+    if (DEMO) return { claim: { status: "pending" } };
+    const blob = await shrinkImage(file);
+    const user = await api.session();
+    const path = `${user.id}/share-${Date.now()}.jpg`;
+    const { error } = await sb.storage.from("shares").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+    if (error) throw new Error("upstream");
+    return call("pay", { action: "share_claim", screenshot_path: path, post_url: postUrl });
+  },
+  /** Any admin action of the pay function (discounts, share review, payment review). */
+  async adminAction(action, args = {}) {
+    if (DEMO) {
+      if (action === "admin_share_claims") return { claims: [] };
+      return { ok: true };
+    }
+    return call("pay", { action, ...args });
+  },
+  async adminDiscounts() {
+    if (DEMO) return [];
+    return (await call("pay", { action: "admin_discounts" })).discounts ?? [];
+  },
+  async assistant(messages) {
+    if (DEMO) {
+      const q = messages[messages.length - 1].content;
+      const m = q.match(/(\d+)/), e = q.match(/[\w.+-]+@[\w-]+\.[\w.]+/);
+      if (m && e) return { reply: `تمام، هعمل خصم ${m[1]} جنيه لـ ${e[0]}. دوس «نفّذ» تحت للتأكيد.`, proposals: [{ action: "admin_discount_grant", args: { email: e[0], amount: Number(m[1]) }, label: `خصم ${m[1]} جنيه لـ ${e[0]}` }] };
+      return { reply: "ده وضع تجريبي. جرّب: اعمل خصم 100 جنيه لـ ahmed@gmail.com", proposals: [] };
+    }
+    return call("assistant", { messages });
   },
   async amAdmin() {
     if (DEMO) return true;

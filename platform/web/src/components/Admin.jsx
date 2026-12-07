@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Assistant, Discounts, ShareClaims } from "./AdminGrowth.jsx";
 import { api, errorText } from "../lib/api.js";
 import { getLang, t, useLang } from "../lib/i18n.js";
 import { Funnel, LineChart, Meter } from "./Charts.jsx";
@@ -150,6 +151,9 @@ export default function Admin() {
         </>
       )}
 
+      <Assistant />
+      <Discounts />
+      <ShareClaims />
       <StudentTools />
     </main>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { t, useLang } from "../lib/i18n.js";
+import ShareDiscount from "./ShareDiscount.jsx";
 
 const METHODS = ["instapay", "vodafone_cash"];
 
@@ -14,8 +15,9 @@ export default function Payment({ subjectId, onPaid }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
+  const loadInfo = () => api.payInfo().then(setInfo).catch(() => setInfo(null));
   useEffect(() => {
-    api.payInfo().then(setInfo).catch(() => setInfo(null));
+    loadInfo();
     api.payRequests(subjectId).then((rs) => {
       const last = rs[0];
       if (last) setReq(last);
@@ -25,7 +27,7 @@ export default function Payment({ subjectId, onPaid }) {
 
   async function start(method) {
     setBusy(true); setErr("");
-    try { const r = await api.payCreate(subjectId, method); setReq(r.request); setPayTo(r.pay_to); }
+    try { const r = await api.payCreate(subjectId, method); if (r.free) { onPaid(); return; } setReq(r.request); setPayTo(r.pay_to); }
     catch (e) { setErr(errorText(e)); }
     finally { setBusy(false); }
   }
@@ -89,7 +91,11 @@ export default function Payment({ subjectId, onPaid }) {
     <section className="card pay unlock">
       <span className="lock" aria-hidden="true">🔒</span>
       <h2>{t("pay.unlock")}</h2>
-      <p className="price">{t("pay.price", { price: info.price })}</p>
+      {info.discount_total > 0 ? (
+        <p className="price"><s className="muted">{t("pay.price", { price: info.price })}</s> {t("pay.price", { price: Math.max(0, info.price - info.discount_total) })}{" "}
+          <span className="chip ok">{t("pay.discount", { n: info.discount_total })}</span></p>
+      ) : <p className="price">{t("pay.price", { price: info.price })}</p>}
+      {info.discount_total >= info.price && <p className="ok">{t("pay.free")}</p>}
       <p className="muted">{t("pay.once", { months: Math.round(info.access_days / 30) })}</p>
       {req?.status === "rejected" && <p className="err">{t("pay.rejected", { reason: req.reject_reason ? `: ${req.reject_reason}` : "" })}</p>}
       {req?.status === "expired" && <p className="muted">{t("pay.expired")}</p>}
@@ -100,6 +106,7 @@ export default function Payment({ subjectId, onPaid }) {
         ))}
       </div>
       {err && <p role="alert" className="err">{err}</p>}
+      <ShareDiscount info={info} onChanged={loadInfo} />
     </section>
   );
 }
