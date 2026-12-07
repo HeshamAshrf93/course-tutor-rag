@@ -10,7 +10,7 @@ import { runAssistant } from "../_shared/assistant_core.ts";
 const DATA = Deno.env.get("EVAL_DATA_URL") ?? "https://raw.githubusercontent.com/HeshamAshrf93/course-tutor-rag/feat/study-coach/platform/evals/evaldata/";
 const SUITES = ["grader", "fraud", "lesson", "labgen", "assistant"] as const;
 type Suite = typeof SUITES[number];
-const CHUNK: Record<Suite, number> = { grader: 4, fraud: 2, lesson: 1, labgen: 2, assistant: 2 };   // cases per step, run one after another
+const CHUNK: Record<Suite, number> = { grader: 3, fraud: 2, lesson: 1, labgen: 1, assistant: 1 };   // cases per step, run one after another
 const UUID = /^[0-9a-f-]{36}$/;
 
 /** Quality gates: a suite "passes" only if all of its gates hold. */
@@ -194,7 +194,8 @@ Deno.serve(async (req) => {
             const msg = String((e as Error).message ?? e);
             r = { pass: false, detail: { error: msg.slice(0, 300) } };
             if (!/429|rate|vision_unavailable|upstream|abort/i.test(msg)) break;
-            await new Promise((ok) => setTimeout(ok, 7000 * (attempt + 1)));
+            // Groq's free tier limits tokens per MINUTE: wait long enough for the window to reset (15s, then 30s).
+            await new Promise((ok) => setTimeout(ok, 15000 * (attempt + 1)));
           }
         }
         out.push({ run_id: id, idx: run.done + i, case_id: String(c.id), pass: r.pass, detail: r.detail, ms: Date.now() - t0 });
