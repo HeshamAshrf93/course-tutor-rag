@@ -33,6 +33,8 @@ export default function Evals() {
     setActive((a) => { const n = { ...a }; delete n[suite]; return n; });
     load();
   }
+  const busy = Object.keys(active).length > 0;
+  async function runAll() { for (const s of SUITES) { if (stop.current) break; await run(s); } }
   async function show(id) {
     if (open === id) { setOpen(null); return; }
     setOpen(id); setResults([]);
@@ -46,6 +48,7 @@ export default function Evals() {
     <section className="card evals" id="evals" aria-labelledby="ev-h">
       <h2 id="ev-h" className="card-title"><Icon name="target" /> {t("ev.title")}</h2>
       <p className="muted small-text">{t("ev.lead")}</p>
+      <p><button className="primary" onClick={runAll} disabled={busy}>{t("ev.run_all")}</button> <span className="muted small-text">{t("ev.one_at_a_time")}</span></p>
       {err && <p className="err" role="alert">{err}</p>}
       <div className="ev-grid">
         {SUITES.map((s) => {
@@ -73,7 +76,7 @@ export default function Evals() {
                   <div className="progress" role="progressbar" aria-label={t(`ev.s.${s}`)} aria-valuemin={0} aria-valuemax={a.total} aria-valuenow={a.done}><span style={{ width: `${a.total ? (a.done / a.total) * 100 : 0}%` }} /></div>
                   <span className="small-text">{a.done} / {a.total}</span>
                 </div>
-              ) : <button className="primary small" onClick={() => run(s)}>{t("ev.run")}</button>}
+              ) : <button className="primary small" onClick={() => run(s)} disabled={busy}>{t("ev.run")}</button>}
             </article>
           );
         })}

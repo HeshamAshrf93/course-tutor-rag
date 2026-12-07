@@ -128,7 +128,7 @@ Deno.serve(async (req) => {
       const correct = g.correct;
       await svc.from("lab_items").update({ attempts: it.attempts + 1, solved: it.solved || correct }).eq("id", id);
       await student.db.rpc("record_learning", { p_section: it.section_id, p_kind: correct ? "check_right" : "check_wrong" }).then(() => {}, () => {});
-      const { model: _m, ...rest } = g;
+      const { model: _m, redacted: _r, ...rest } = g;
       const result: any = { ...rest, attempts: it.attempts + 1 };
       if (correct) result.solution = it.hidden;
       return json(req, result);

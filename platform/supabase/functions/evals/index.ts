@@ -2,7 +2,7 @@
 // the scores. Admin only. A run goes in small steps (the page calls "step" until done) to stay inside time limits.
 // Datasets live in the repo (platform/evals/evaldata) and are read from GitHub, so adding cases needs no deploy.
 import { asMaterial, json, llmJson, serviceClient, str, studentClient } from "../_shared/common.ts";
-import { GEN, gradeLab, splitLab } from "../_shared/lab.ts";
+import { GEN, gradeLab, leaks, splitLab } from "../_shared/lab.ts";
 import { RECEIPT_PROMPT, SHARE_PROMPT, level, readImage, receiptContentReasons, scoreOf, shareContentReasons } from "../_shared/fraud.ts";
 import { LESSON_SYSTEM, validate } from "../_shared/lesson_core.ts";
 import { runAssistant } from "../_shared/assistant_core.ts";
@@ -10,7 +10,7 @@ import { runAssistant } from "../_shared/assistant_core.ts";
 const DATA = Deno.env.get("EVAL_DATA_URL") ?? "https://raw.githubusercontent.com/HeshamAshrf93/course-tutor-rag/feat/study-coach/platform/evals/evaldata/";
 const SUITES = ["grader", "fraud", "lesson", "labgen", "assistant"] as const;
 type Suite = typeof SUITES[number];
-const CHUNK: Record<Suite, number> = { grader: 6, fraud: 3, lesson: 2, labgen: 3, assistant: 3 };
+const CHUNK: Record<Suite, number> = { grader: 4, fraud: 2, lesson: 1, labgen: 2, assistant: 2 };   // cases per step, run one after another
 const UUID = /^[0-9a-f-]{36}$/;
 
 /** Quality gates: a suite "passes" only if all of its gates hold. */
@@ -57,28 +57,21 @@ async function loadSuite(suite: Suite): Promise<{ cases: any[]; ctx: any }> {
   return { cases, ctx: {} };
 }
 
-/** The answer was given away if every number in it (or, for text answers, the whole answer) shows up in the hint. */
-function leaks(answer: string, text: string) {
-  const nums = (x: string) => (x.match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/,/g, "").replace(/\.0+$/, ""));
-  const a = nums(answer), t = new Set(nums(text));
-  if (a.join("").length >= 3) return a.every((n) => t.has(n));   // every number of the answer is in the hint
-  const k = norm(answer);
-  return k.length >= 3 && norm(text).includes(k);
-}
 const norm = (x: unknown) => String(x ?? "").toLowerCase().replace(/[\s,،.\-–>|[\]()]/g, "");
 const sub = (got: any, want: any) => Object.entries(want ?? {}).every(([k, v]) => (typeof v === "string" ? norm(got?.[k]) === norm(v) : got?.[k] === v));
 
 async function runCase(suite: Suite, c: any, ctx: any): Promise<{ pass: boolean; detail: any }> {
   if (suite === "grader") {
     const g = await gradeLab(c.type, c.public, c.hidden, c.answer);
-    // Leak = when the student is wrong, the hint/feedback gives the exact answer away.
+    // leak = what the student would see still gives the answer away; raw_leak = the model tried to (caught by the safety net).
     const leak = !c.expect && !g.correct && c.type !== "code" && leaks(String(c.hidden?.answer ?? ""), `${g.hint} ${g.feedback}`);
-    return { pass: g.correct === c.expect && !leak, detail: { type: c.type, expect: c.expect, got: g.correct, leak, why: c.why, feedback: g.feedback, hint: g.hint, model: g.model } };
+    return { pass: g.correct === c.expect && !leak, detail: { type: c.type, expect: c.expect, got: g.correct, leak, raw_leak: g.redacted, why: c.why, feedback: g.feedback, hint: g.hint, model: g.model } };
   }
   if (suite === "fraud") {
     const res = await fetch(DATA + c.image);
     const bytes = new Uint8Array(await res.arrayBuffer());
     const v = await readImage(c.kind === "payment" ? RECEIPT_PROMPT : SHARE_PROMPT, bytes, "image/jpeg");
+    if (!v) throw new Error("vision_unavailable");   // the model was busy: retry, don't score it as an unreadable image
     const reasons: any[] = [];
     if (c.kind === "payment") receiptContentReasons({ ...c.row, id: "eval" }, v, reasons, ctx.payee);
     else shareContentReasons(c.row, v, reasons);
@@ -133,6 +126,7 @@ function metricsOf(suite: Suite, rows: { pass: boolean; detail: any }[]) {
     m.false_reject_rate = rate((x) => x.got === false, shouldAccept);
     m.false_accept_rate = rate((x) => x.got === true, shouldReject);
     m.answer_leaks = d.filter((x) => x.leak).length;
+    m.raw_leaks_caught = d.filter((x) => x.raw_leak).length;
     for (const t of ["trace", "code", "problem"]) m[`${t}_accuracy`] = rate((x) => x.expect === x.got, d.filter((x) => x.type === t));
   }
   if (suite === "fraud") {
@@ -190,12 +184,21 @@ Deno.serve(async (req) => {
       const suite = run.suite as Suite;
       const { cases, ctx } = await loadSuite(suite);
       const batch = cases.slice(run.done, run.done + CHUNK[suite]);
-      const out = await Promise.all(batch.map(async (c, i) => {
+      // One case at a time with retries: the free model tier answers 429 when it is hit in parallel.
+      const out: any[] = [];
+      for (const [i, c] of batch.entries()) {
         const t0 = Date.now();
-        let r: { pass: boolean; detail: any };
-        try { r = await runCase(suite, c, ctx); } catch (e) { r = { pass: false, detail: { error: String((e as Error).message ?? e).slice(0, 300) } }; }
-        return { run_id: id, idx: run.done + i, case_id: String(c.id), pass: r.pass, detail: r.detail, ms: Date.now() - t0 };
-      }));
+        let r: { pass: boolean; detail: any } = { pass: false, detail: { error: "not run" } };
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try { r = await runCase(suite, c, ctx); break; } catch (e) {
+            const msg = String((e as Error).message ?? e);
+            r = { pass: false, detail: { error: msg.slice(0, 300) } };
+            if (!/429|rate|vision_unavailable|upstream|abort/i.test(msg)) break;
+            await new Promise((ok) => setTimeout(ok, 7000 * (attempt + 1)));
+          }
+        }
+        out.push({ run_id: id, idx: run.done + i, case_id: String(c.id), pass: r.pass, detail: r.detail, ms: Date.now() - t0 });
+      }
       if (out.length) await svc.from("eval_results").upsert(out, { onConflict: "run_id,idx" });
       const done = Math.min(run.total, run.done + batch.length);
       let patch: any = { done };

@@ -39,7 +39,7 @@ ${LAB_RULES}
 export const CHECK: Record<string, string> = {
   trace: `انت "مُعيد" بتصحح إجابة طالب على سؤال تتبّع. قارن إجابته بالإجابة الصح جوه <key>.
 اعتبرها صح لو المعنى واحد حتى لو الكتابة مختلفة (مسافات، فواصل، أقواس). ${RULES}
-ماتقولش الإجابة الصح في feedback ولا hint لو هو غلط.
+لو إجابته غلط: ممنوع تكتب الناتج الصح أو أي رقم منه في feedback أو hint، حتى وانت بتشرح الغلط. قوله فين اختلف بس.
 تتبّع الكود بنفسك تاني: لو لقيت إن إجابة الطالب هي الصح والمفتاح نفسه غلط، اعتبرها صح وقول كده في feedback.
 رجّع JSON بس: {"correct":bool,"score":0-100,"feedback":"جملتين بالمصري: إيه اللي صح وفين الغلط","hint":"تلميح للخطوة اللي غلط فيها من غير الإجابة"}`,
   code: `انت "مُعيد" بتراجع كود طالب سطر بسطر. عندك الحل النموذجي ونقاط التقييم جوه <key> (مش لازم كوده يبقى زيه، المهم يبقى صح).
@@ -50,7 +50,7 @@ ${RULES}
   problem: `انت "مُعيد" بتصحح حل طالب لمسألة خطوة بخطوة. الحل الصح جوه <key>.
 ${RULES}
 - صحّح كل خطوة: القانون، التعويض، الحساب. لو الطريقة صح والغلط في الحساب بس قول كده.
-- ماتقولش الإجابة النهائية لو هو غلط.
+- لو حله غلط: ممنوع تكتب الإجابة النهائية أو أرقامها في summary أو hint أو step_notes. قوله الخطوة اللي فيها الغلط بس.
 - لو حسبت تاني ولقيت إن حل الطالب صح والمفتاح غلط، اعتبره صح وقول كده.
 رجّع JSON بس: {"correct":bool,"score":0-100,"summary":"جملتين بالمصري","step_notes":[{"step":"اسم الخطوة أو رقمها","ok":bool,"note":"..."}],"hint":"تلميح من غير الحل"}`,
 };
@@ -83,6 +83,16 @@ export function splitLab(type: string, d: any, from: number, to: number) {
 }
 
 
+const normText = (x: unknown) => String(x ?? "").toLowerCase().replace(/[\s,،.\-–>|[\]()]/g, "");
+/** True if a hint/feedback gives the answer away: every number of the answer appears, or the whole text answer. */
+export function leaks(answer: string, text: string) {
+  const nums = (x: string) => (x.match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/,/g, "").replace(/\.0+$/, ""));
+  const a = nums(answer), t = new Set(nums(text));
+  if (a.join("").length >= 3) return a.every((n) => t.has(n));
+  const k = normText(answer);
+  return k.length >= 3 && normText(text).includes(k);
+}
+
 /** Grades one answer against the hidden key. Same code for students and for the evals. */
 export async function gradeLab(type: string, pub: unknown, hidden: any, answer: string) {
   const numbered = type === "code" ? answer.split("\n").map((l, i) => `${i + 1}| ${l}`).join("\n") : answer;
@@ -92,10 +102,18 @@ export async function gradeLab(type: string, pub: unknown, hidden: any, answer: 
   const prompt = `<key>\n${key}\n</key>\n<student>\n${fence(numbered)}\n</student>`;
   const { data, model } = await llmJson(CHECK[type], prompt, 1500);
   const correct = data?.correct === true;
+  let feedback = str(data?.feedback ?? data?.summary, 600), hint = correct ? "" : str(data?.hint, 400);
+  // Safety net: the model is told not to reveal the answer, but sometimes does. If it does, the student never sees it.
+  let redacted = false;
+  const answerKey = String(hidden?.answer ?? "");
+  if (!correct && type !== "code" && answerKey) {
+    if (leaks(answerKey, feedback)) { feedback = "إجابتك لسه مش مطابقة. راجع خطوة خطوة وشوف فين اختلفت."; redacted = true; }
+    if (leaks(answerKey, hint)) { hint = type === "trace" ? "تتبّع الكود سطر بسطر واكتب قيمة كل متغير بعد كل سطر." : "راجع القانون والتعويض في كل خطوة."; redacted = true; }
+  }
   return {
-    model, correct,
+    model, correct, redacted,
     score: Math.max(0, Math.min(100, Math.round(Number(data?.score) || (correct ? 100 : 0)))),
-    feedback: str(data?.feedback ?? data?.summary, 600), hint: correct ? "" : str(data?.hint, 400),
+    feedback, hint,
     line_notes: (Array.isArray(data?.line_notes) ? data.line_notes : []).slice(0, 12)
       .map((n: any) => ({ line: Math.max(1, Math.round(Number(n?.line) || 0)), note: str(n?.note, 300) })).filter((n: any) => n.line && n.note),
     step_notes: (Array.isArray(data?.step_notes) ? data.step_notes : []).slice(0, 10)

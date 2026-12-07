@@ -668,6 +668,9 @@ Object.assign(DICT.en, {"ev.max": "max", "ev.min": "min"});
 Object.assign(DICT.ar, {"ev.errors": "⚠ {n} حالة ماكملتش (ضغط على الموديل أو وقت). التقييم مايتحسبش ناجح، شغّله تاني."});
 Object.assign(DICT.en, {"ev.errors": "⚠ {n} cases did not finish (model busy or timeout). The run can't pass; run it again."});
 
+Object.assign(DICT.ar, {"ev.run_all": "▶ شغّل الكل بالترتيب", "ev.one_at_a_time": "بيشتغل اختبار واحد في المرة عشان الموديل المجاني مايرفضش الطلبات. الكل بياخد حوالي 15 دقيقة."});
+Object.assign(DICT.en, {"ev.run_all": "▶ Run all in order", "ev.one_at_a_time": "One suite at a time so the free model tier doesn't reject requests. All takes about 15 minutes."});
+
 const KEY = "mo3ed.lang";
 let lang = "ar";
 try { const s = localStorage.getItem(KEY); if (s === "en" || s === "ar") lang = s; } catch { /* storage blocked */ }
