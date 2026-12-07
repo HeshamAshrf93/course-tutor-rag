@@ -204,8 +204,10 @@ Deno.serve(async (req) => {
       if (!ok) return json(req, { error: "daily_limit" }, 429);
 
       const numbered = it.type === "code" ? answer.split("\n").map((l, i) => `${i + 1}| ${l}`).join("\n") : answer;
-      const key = JSON.stringify({ exercise: it.public, key: it.hidden.viz ? { ...it.hidden, viz: undefined } : it.hidden }).replaceAll("<", "‹");
-      const prompt = `<key>\n${key}\n</key>\n<student>\n${numbered.replaceAll("<", "‹")}\n</student>`;
+      // Code is full of "<" (i < n, cout <<, #include <…>), so only the closing tags themselves are neutralised.
+      const fence = (x: string) => x.replace(/<\/(key|student)/gi, "<\\/$1");
+      const key = fence(JSON.stringify({ exercise: it.public, key: it.hidden.viz ? { ...it.hidden, viz: undefined } : it.hidden }));
+      const prompt = `<key>\n${key}\n</key>\n<student>\n${fence(numbered)}\n</student>`;
       const { data } = await llmJson(CHECK[it.type], prompt, 1500);
       const correct = data?.correct === true;
       const score = Math.max(0, Math.min(100, Math.round(Number(data?.score) || (correct ? 100 : 0))));

@@ -131,9 +131,10 @@ async function paymentReasons(svc: SupabaseClient, r: any, v: any, reasons: Reas
       reasons.push({ code: "txn_mismatch", weight: 30, detail: `رقم العملية في الإيصال (${s(v.txn_ref, 40)}) غير اللي الطالب كتبه (${r.txn_ref}).` });
     const when = v.datetime ? new Date(v.datetime) : null;
     if (when && !isNaN(+when)) {
-      if (when.getTime() < new Date(r.created_at).getTime() - 2 * 3600e3)
+      // Receipts show Cairo local time without a zone (UTC+2, +3 in summer), read here as UTC: allow 6 hours either way.
+      if (when.getTime() < new Date(r.created_at).getTime() - 6 * 3600e3)
         reasons.push({ code: "old_receipt", weight: 35, detail: `تاريخ الإيصال (${s(v.datetime, 40)}) قبل ما الطالب يفتح طلب الدفع. ممكن يكون إيصال قديم.` });
-      if (when.getTime() > Date.now() + 3600e3)
+      if (when.getTime() > Date.now() + 6 * 3600e3)
         reasons.push({ code: "future_receipt", weight: 30, detail: `تاريخ الإيصال (${s(v.datetime, 40)}) في المستقبل.` });
     }
     const tx = digits(v.txn_ref);
@@ -150,9 +151,10 @@ async function paymentReasons(svc: SupabaseClient, r: any, v: any, reasons: Reas
   // the same transaction number or wallet across accounts
   const tail = lastDigits(r.txn_ref, 8);
   if (tail.length >= 6) {
-    const { data: dup } = await svc.from("payment_requests").select("id").neq("id", r.id).ilike("txn_ref", `%${tail}`).limit(3);
-    if ((dup ?? []).length)
-      reasons.push({ code: "txn_reused", weight: 60, detail: "رقم العملية ده (أو آخره) اتكتب قبل كده في طلب دفع تاني." });
+    const { data: dup } = await svc.from("payment_requests").select("id, user_id").neq("id", r.id).ilike("txn_ref", `%${tail}`).limit(3);
+    const other = (dup ?? []).find((d: any) => d.user_id !== r.user_id);
+    if (other) reasons.push({ code: "txn_reused", weight: 60, detail: "رقم العملية ده (أو آخره) اتكتب قبل كده في طلب دفع من حساب تاني." });
+    else if ((dup ?? []).length) reasons.push({ code: "txn_reused_self", weight: 20, detail: "نفس الطالب كتب رقم العملية ده قبل كده في طلب تاني (ممكن بيعيد طلب اترفض، وممكن بيستخدم نفس التحويل لمادتين)." });
   }
   if (r.sender) {
     const { data: others } = await svc.from("payment_requests").select("user_id").neq("user_id", r.user_id)

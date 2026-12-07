@@ -32,6 +32,7 @@ function Kpi({ icon, label, value, delta, note }) {
 export default function Admin() {
   useLang();
   const [allowed, setAllowed] = useState(null);
+  const [tick, setTick] = useState(0);   // bumped after the assistant changes something, so the lists below reload
   const [days, setDays] = useState(30);
   const [ov, setOv] = useState(null);
   const [name, setName] = useState("");
@@ -99,7 +100,7 @@ export default function Admin() {
         </>
       )}
 
-      <Payments onReviewed={loadOv} />
+      <Payments key={`p${tick}`} onReviewed={loadOv} />
 
       {ov && (
         <>
@@ -151,9 +152,9 @@ export default function Admin() {
         </>
       )}
 
-      <Assistant />
-      <Discounts />
-      <ShareClaims />
+      <Assistant onChanged={() => { setTick((n) => n + 1); loadOv(); }} />
+      <Discounts key={`d${tick}`} />
+      <ShareClaims key={`s${tick}`} />
       <StudentTools />
     </main>
   );

@@ -15,13 +15,17 @@ export default function Payment({ subjectId, onPaid }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
-  const loadInfo = () => api.payInfo().then(setInfo).catch(() => setInfo(null));
+  const loadInfo = () => api.payInfo(subjectId).then(setInfo).catch(() => setInfo(null));
   useEffect(() => {
     loadInfo();
     api.payRequests(subjectId).then((rs) => {
       const last = rs[0];
       if (last) setReq(last);
       if (last?.status === "approved") onPaid();
+      // An open request picks up any discount that arrived after it was made (the server recomputes the amount).
+      if (last?.status === "pending") {
+        api.payCreate(subjectId, last.method).then((r) => { if (r.free) onPaid(); else { setReq(r.request); setPayTo(r.pay_to); } }).catch(() => {});
+      }
     });
   }, [subjectId]);
 

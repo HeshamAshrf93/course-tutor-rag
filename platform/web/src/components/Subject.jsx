@@ -61,7 +61,7 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan, focusPay
         <button className="link" onClick={onBack}>{t("subj.back")}</button><span aria-hidden="true"> / </span><span dir="auto">{subject.name}</span>
       </nav>
       <h1 className="h-underline center" dir="auto">{subject.name}</h1>
-      <KindPicker subject={subject} hasDocs={!!docs?.length} onChange={(kind) => setSubject({ ...subject, kind })} />
+      <KindPicker subject={subject} hasDocs={!!docs?.length} onChange={(kind) => setSubject((x) => ({ ...x, kind }))} />
 
       {paid ? <p className="banner ok">▣ {t("subj.paid", { date: formatDate(subject.paid_until) })}</p>
         : ended ? <p className="banner bad">⚠ {t("subj.ended")} <button className="primary small" onClick={toPay}>{t("pay.unlock")}</button></p>
@@ -154,7 +154,11 @@ function KindPicker({ subject, hasDocs, onChange }) {
   return (
     <p className="kind-pick">
       <label htmlFor="kind">{t("kind.label")}</label>{" "}
-      <select id="kind" value={subject.kind ?? ""} onChange={async (e) => { const k = e.target.value; onChange(k); await api.setSubjectKind(subject.id, k).catch(() => {}); }}>
+      <select id="kind" value={subject.kind ?? ""} onChange={async (e) => {
+        const before = subject.kind, k = e.target.value;
+        onChange(k);
+        try { await api.setSubjectKind(subject.id, k); } catch { onChange(before); }
+      }}>
         {!subject.kind && <option value="">{t("kind.detecting")}</option>}
         <option value="code">💻 {t("kind.code")}</option>
         <option value="math">🧮 {t("kind.math")}</option>

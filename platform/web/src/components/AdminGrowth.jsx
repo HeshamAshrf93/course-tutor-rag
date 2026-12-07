@@ -118,8 +118,9 @@ export function Assistant({ onChanged }) {
   const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const end = useRef(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [msgs]);
+  const log = useRef(null);
+  // Keep the newest message in view inside the chat box only (never scroll the whole page).
+  useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [msgs, busy]);
 
   async function send(e) {
     e.preventDefault();
@@ -144,7 +145,7 @@ export function Assistant({ onChanged }) {
     <section className="card assistant" id="assistant" aria-labelledby="as-h2">
       <h2 id="as-h2" className="card-title"><Icon name="spark" /> {t("asst.title")}</h2>
       <p className="muted small-text">{t("asst.lead")}</p>
-      <div className="chat-log" aria-live="polite">
+      <div className="chat-log" aria-live="polite" ref={log}>
         {msgs.length === 0 && <p className="muted small-text">{t("asst.examples")}</p>}
         {msgs.map((m, i) => (
           <div key={i} className={`chat-msg ${m.role}`}>
@@ -162,7 +163,6 @@ export function Assistant({ onChanged }) {
           </div>
         ))}
         {busy && <p className="muted">{t("asst.thinking")}</p>}
-        <span ref={end} />
       </div>
       <form className="chat-form" onSubmit={send}>
         <label className="sr" htmlFor="asst-in">{t("asst.ph")}</label>

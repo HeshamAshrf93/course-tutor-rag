@@ -53,10 +53,16 @@ Deno.serve(async (req) => {
 
   if (action === "info") {
     const { data: ds } = await svc.from("discounts").select("id, kind, amount, note").eq("user_id", uid).eq("status", "available");
+    // If this subject already has an open request, show the price that request really asks for.
+    const infoSubject = str(body?.subject_id, 40);
+    const { data: openReq } = UUID.test(infoSubject)
+      ? await svc.from("payment_requests").select("amount, original_amount").eq("user_id", uid).eq("subject_id", infoSubject).in("status", ["pending", "submitted"]).maybeSingle()
+      : { data: null };
+    const availableOff = (ds ?? []).reduce((n: number, d: any) => n + d.amount, 0);
     const { data: claim } = await svc.from("share_claims").select("status, reject_reason, created_at").eq("user_id", uid)
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     return json(req, { price: PRICE, access_days: ACCESS_DAYS, pay_to: PAY_TO, pay_links: PAY_LINKS,
-      discounts: ds ?? [], discount_total: Math.min(PRICE, (ds ?? []).reduce((n: number, d: any) => n + d.amount, 0)),
+      discounts: ds ?? [], discount_total: Math.min(PRICE, (openReq ? (openReq.original_amount ?? PRICE) - openReq.amount : 0) + availableOff),
       share_discount: SHARE_DISCOUNT, share_post_url: httpsOnly(Deno.env.get("SHARE_POST_URL")), share_claim: claim ?? null });
   }
 
@@ -86,25 +92,23 @@ Deno.serve(async (req) => {
     // Reuse an open request for the same subject instead of piling up new ones.
     const { data: open } = await svc.from("payment_requests").select("*")
       .eq("user_id", uid).eq("subject_id", subjectId).in("status", ["pending", "submitted"]).maybeSingle();
-    if (open) return json(req, { request: open, pay_to: PAY_TO[open.method as keyof typeof PAY_TO] });
+    if (open) {
+      // A discount that arrived after the request was opened still applies, as long as nothing was sent yet.
+      if (open.status === "pending") {
+        const r = await applyDiscounts(svc, uid, open);
+        if (r.free) return json(req, { request: r.request, free: true });
+        return json(req, { request: r.request, pay_to: PAY_TO[r.request.method as keyof typeof PAY_TO] });
+      }
+      return json(req, { request: open, pay_to: PAY_TO[open.method as keyof typeof PAY_TO] });
+    }
 
-    // Discounts: all of the student's available ones, capped at the price. Reserved for this request until it is
-    // approved (used) or rejected/expired (released back).
-    const { data: ds } = await svc.from("discounts").select("id, amount").eq("user_id", uid).eq("status", "available").order("created_at");
-    const off = Math.min(PRICE, (ds ?? []).reduce((n: number, d: any) => n + d.amount, 0));
-    const amount = PRICE - off;
     for (let i = 0; i < 5; i++) {
       const { data, error } = await svc.from("payment_requests")
-        .insert({ user_id: uid, subject_id: subjectId, ref: newRef(), amount, original_amount: PRICE, method }).select("*").single();
+        .insert({ user_id: uid, subject_id: subjectId, ref: newRef(), amount: PRICE, original_amount: PRICE, method }).select("*").single();
       if (error) continue;
-      if (ds?.length) await svc.from("discounts").update({ status: "reserved", request_id: data.id }).in("id", ds.map((d: any) => d.id)).eq("status", "available");
-      if (amount === 0) {
-        // Fully covered by discounts: nothing to transfer, open the subject now.
-        await svc.from("payment_requests").update({ status: "submitted", sender: "discount", txn_ref: `free-${data.ref}`, submitted_at: new Date().toISOString() }).eq("id", data.id);
-        const r = await reviewPayment(svc, data.id, true, "", null);
-        return json(req, { request: r, free: true });
-      }
-      return json(req, { request: data, pay_to: PAY_TO[method as keyof typeof PAY_TO] });
+      const r = await applyDiscounts(svc, uid, data);
+      if (r.free) return json(req, { request: r.request, free: true });
+      return json(req, { request: r.request, pay_to: PAY_TO[method as keyof typeof PAY_TO] });
     }
     return json(req, { error: "upstream" }, 500);
   }
@@ -230,6 +234,33 @@ Deno.serve(async (req) => {
 
   return json(req, { error: "bad_request" }, 400);
 });
+
+/**
+ * Reserves the student's available discounts for one pending request, one row at a time (so two requests opened
+ * at the same moment can never both use the same discount), only as many as the price needs, then sets the amount.
+ * Fully covered: the request is approved on the spot (nothing to transfer).
+ */
+async function applyDiscounts(svc: any, uid: string, request: any): Promise<{ request: any; free: boolean }> {
+  const price = request.original_amount ?? PRICE;
+  let off = price - request.amount;
+  const { data: ds } = await svc.from("discounts").select("id, amount").eq("user_id", uid).eq("status", "available").order("created_at");
+  for (const d of ds ?? []) {
+    if (off >= price) break;
+    const { data: got } = await svc.from("discounts").update({ status: "reserved", request_id: request.id })
+      .eq("id", d.id).eq("status", "available").select("id").maybeSingle();
+    if (got) off += d.amount;
+  }
+  const amount = Math.max(0, price - off);
+  if (amount === request.amount) return { request, free: false };
+  if (amount > 0) {
+    const { data } = await svc.from("payment_requests").update({ amount }).eq("id", request.id).eq("status", "pending").select("*").single();
+    return { request: data ?? request, free: false };
+  }
+  await svc.from("payment_requests").update({ amount: 0, status: "submitted", sender: "discount", txn_ref: `free-${request.ref}`, submitted_at: new Date().toISOString() })
+    .eq("id", request.id).eq("status", "pending");
+  const r = await reviewPayment(svc, request.id, true, "", null);
+  return { request: r ?? request, free: true };
+}
 
 async function releaseDiscounts(svc: any, requestIds: string[]) {
   await svc.from("discounts").update({ status: "available", request_id: null }).in("request_id", requestIds).eq("status", "reserved");

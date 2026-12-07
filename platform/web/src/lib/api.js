@@ -259,9 +259,9 @@ export const api = {
     return call("ask", { document_id: documentId, section_id: sectionId, question }).then((r) => r.answer);
   },
   /* -------- payments (Vodafone Cash / InstaPay, confirmed by admin) -------- */
-  async payInfo() {
+  async payInfo(subjectId) {
     if (DEMO) return { price: 500, access_days: 180, pay_to: { vodafone_cash: "01000000000", instapay: "01000000000" }, pay_links: { instapay: "https://ipn.eg/S/demo/instapay/0000" }, discounts: [{ id: "d1", kind: "share", amount: 50 }], discount_total: 50, share_discount: 50, share_claim: null };
-    return call("pay", { action: "info" });
+    return call("pay", { action: "info", subject_id: subjectId });
   },
   async payRequests(subjectId) {
     if (DEMO) return demo.payments.filter((p) => p.subject_id === subjectId).reverse();
