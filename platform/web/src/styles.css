@@ -620,3 +620,57 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 .lesson-flow li.now { background: var(--primary); border-color: var(--primary); color: #fff; }
 .predict-tag { margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: #fff6dd; color: #713f12; font-weight: 600; }
 .start-explain { display: block; margin: 14px auto 0; min-width: 220px; }
+
+/* subject type */
+.kind-pick { text-align: center; margin: -6px 0 14px; }
+.kind-pick select { width: auto; display: inline-block; padding: 4px 10px; }
+
+/* practical lab */
+.lab { margin-top: 18px; }
+.lab-start { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.lab-item { display: grid; gap: 10px; }
+.lab-q { font-size: 1.1rem; }
+.mono, .codebox textarea { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .95rem; }
+.lab-ex { max-width: 480px; }
+.codebox { position: relative; display: grid; grid-template-columns: auto 1fr; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #0f1f1b; }
+.codebox-gutter { display: flex; flex-direction: column; padding: 10px 6px; background: #13281f; color: #7d978e; text-align: end; user-select: none; overflow: hidden; font-family: ui-monospace, Consolas, monospace; font-size: .95rem; line-height: 1.5; }
+.codebox-gutter .noted { color: #fff; background: #b42318; border-radius: 4px; padding: 0 4px; }
+.codebox textarea { border: 0; border-radius: 0; background: transparent; color: #e6f4ef; padding: 10px; line-height: 1.5; resize: vertical; min-height: 12em; white-space: pre; overflow: auto; tab-size: 2; }
+.codebox textarea:focus { outline: 3px solid #f59e0b; outline-offset: -3px; }
+.codebox-lang { position: absolute; bottom: 4px; right: 10px; font-size: .75rem; color: #9fb9b0; pointer-events: none; }
+.lab-result { border-radius: 12px; padding: 10px 14px; }
+.ok-box { background: #e7f5ec; border: 1px solid #b7e3c8; color: #14532d; }
+.bad-box { background: #fff6dd; border: 1px solid #f3d98b; color: #713f12; }
+.line-notes { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px; }
+.line-notes .ln { display: inline-block; min-width: 56px; font-weight: 700; background: #b42318; color: #fff; border-radius: 6px; padding: 0 6px; text-align: center; }
+.lab-solution { border-top: 1px dashed var(--line); padding-top: 10px; }
+.lab-solution h3 { margin: 0 0 6px; font-size: 1rem; }
+
+/* animated data structures */
+.viz { margin: 12px 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #fbfdfc; }
+.viz-stage { min-height: 90px; display: flex; justify-content: center; align-items: flex-end; overflow-x: auto; padding: 6px; }
+.viz figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; margin-top: 8px; }
+.viz-op { font-family: ui-monospace, Consolas, monospace; font-weight: 700; color: var(--primary-dark); }
+.viz-count { color: var(--muted); font-size: .85rem; }
+.viz-ctl { display: inline-flex; gap: 4px; }
+.viz-cell { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; height: 38px; padding: 0 8px; border: 2px solid var(--primary); border-radius: 8px; background: #fff; font-family: ui-monospace, Consolas, monospace; font-weight: 700; color: var(--ink); }
+.viz-cell.empty { border-style: dashed; color: var(--muted); }
+.viz-cell.focus { background: #fde68a; border-color: #f59e0b; animation: viz-pop .5s ease; }
+@keyframes viz-pop { from { transform: scale(.6); opacity: .2; } to { transform: scale(1); opacity: 1; } }
+.viz-stack { display: grid; gap: 4px; justify-items: center; }
+.viz-stack-row { display: flex; align-items: center; gap: 8px; }
+.viz-stack .viz-cell { min-width: 90px; }
+.viz-base { width: 120px; height: 4px; background: var(--ink); border-radius: 2px; }
+.viz-row { display: flex; align-items: flex-start; gap: 6px; }
+.viz-col { display: grid; justify-items: center; gap: 2px; }
+.viz-idx { font-size: .75rem; color: var(--muted); }
+.viz-tag { font-size: .75rem; font-weight: 700; color: #b45309; font-family: ui-monospace, Consolas, monospace; }
+.viz-node { display: inline-flex; align-items: center; gap: 4px; }
+.viz-arrow { color: var(--primary-dark); font-weight: 700; }
+.viz-null, .viz-empty { color: var(--muted); font-family: ui-monospace, Consolas, monospace; align-self: center; }
+.viz-tree { width: 100%; max-width: 420px; }
+.viz-tree line { stroke: var(--primary); stroke-width: 2; }
+.viz-tree circle { fill: #fff; stroke: var(--primary); stroke-width: 2; }
+.viz-tree text { font: 700 13px ui-monospace, Consolas, monospace; fill: var(--ink); }
+.viz-tree .focus circle { fill: #fde68a; stroke: #f59e0b; }
+@media (prefers-reduced-motion: reduce) { .viz-cell.focus { animation: none; } }

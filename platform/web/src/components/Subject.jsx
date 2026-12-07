@@ -61,6 +61,7 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan, focusPay
         <button className="link" onClick={onBack}>{t("subj.back")}</button><span aria-hidden="true"> / </span><span dir="auto">{subject.name}</span>
       </nav>
       <h1 className="h-underline center" dir="auto">{subject.name}</h1>
+      <KindPicker subject={subject} hasDocs={!!docs?.length} onChange={(kind) => setSubject({ ...subject, kind })} />
 
       {paid ? <p className="banner ok">▣ {t("subj.paid", { date: formatDate(subject.paid_until) })}</p>
         : ended ? <p className="banner bad">⚠ {t("subj.ended")} <button className="primary small" onClick={toPay}>{t("pay.unlock")}</button></p>
@@ -137,5 +138,29 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan, focusPay
         {!paid && <aside id="unlock" tabIndex={-1} aria-label={t("pay.unlock")}><Payment subjectId={subjectId} onPaid={load} /></aside>}
       </div>
     </main>
+  );
+}
+
+/** What kind of subject this is (programming / problems with numbers / theory). Mo3ed guesses; the student can change it. */
+function KindPicker({ subject, hasDocs, onChange }) {
+  useLang();
+  const asked = useRef(false);
+  useEffect(() => {
+    if (subject.kind || !hasDocs || asked.current) return;
+    asked.current = true;
+    api.classifySubject(subject.id).then((k) => k && onChange(k)).catch(() => {});
+  }, [subject.kind, hasDocs]);
+  if (!hasDocs && !subject.kind) return null;
+  return (
+    <p className="kind-pick">
+      <label htmlFor="kind">{t("kind.label")}</label>{" "}
+      <select id="kind" value={subject.kind ?? ""} onChange={async (e) => { const k = e.target.value; onChange(k); await api.setSubjectKind(subject.id, k).catch(() => {}); }}>
+        {!subject.kind && <option value="">{t("kind.detecting")}</option>}
+        <option value="code">💻 {t("kind.code")}</option>
+        <option value="math">🧮 {t("kind.math")}</option>
+        <option value="theory">📚 {t("kind.theory")}</option>
+      </select>{" "}
+      <span className="muted small-text">{subject.kind ? t(`kind.${subject.kind}_hint`) : ""}</span>
+    </p>
   );
 }

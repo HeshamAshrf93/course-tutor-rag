@@ -1,3 +1,4 @@
+import { VIZ_SPEC, cleanViz } from "../_shared/viz.ts";
 import { asMaterial, json, LlmError, llmJson, serviceClient, str, studentClient } from "../_shared/common.ts";
 
 const DAILY_LESSONS = Number(Deno.env.get("DAILY_LESSON_LIMIT") ?? "25");
@@ -24,6 +25,7 @@ const SYSTEM = `انت "مُعيد"، معيد جامعي مصري بيشرح ل
         "points": ["نقطة قصيرة", "نقطة قصيرة"],
         "code": "كود أو معادلة لو موجودة في الماتريال، وإلا null"
       },
+      "viz": null,
       "page": 3
     }
   ],
@@ -35,7 +37,8 @@ const SYSTEM = `انت "مُعيد"، معيد جامعي مصري بيشرح ل
   },
   "summary": ["أهم نقطة", "أهم نقطة"]
 }
-عدد الخطوات من 3 لـ 7 حسب حجم الجزء.`;
+عدد الخطوات من 3 لـ 7 حسب حجم الجزء.
+في أي خطوة بتشرح data structure بتتغير (push/pop، enqueue، insert في list أو tree، sorting على array) حط فيها ${VIZ_SPEC.replace('"viz": ', '"viz" بالشكل ده ')}`;
 
 function validate(raw: any, pageFrom: number, pageTo: number) {
   const page = (p: unknown) => {
@@ -49,6 +52,7 @@ function validate(raw: any, pageFrom: number, pageTo: number) {
       points: (Array.isArray(s?.board?.points) ? s.board.points : []).slice(0, 6).map((p: unknown) => str(p, 200)).filter(Boolean),
       code: s?.board?.code ? str(s.board.code, 1200) : null,
     },
+    viz: cleanViz(s?.viz),
     page: page(s?.page),
   })).filter((s: any) => s.say);
   if (steps.length === 0) throw new LlmError("bad_output", "no steps");

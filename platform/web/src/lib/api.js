@@ -176,7 +176,7 @@ export const api = {
   },
   async subject(id) {
     if (DEMO) return demo.subjects.find((x) => x.id === id) ?? null;
-    const { data } = await sb.from("subjects").select("id,name,paid_until,course_id").eq("id", id).maybeSingle();
+    const { data } = await sb.from("subjects").select("id,name,paid_until,course_id,kind,kind_auto").eq("id", id).maybeSingle();
     return data;
   },
   async createSubject(name) {
@@ -392,6 +392,43 @@ export const api = {
     const { data: ls } = await sb.from("lessons").select("section_id,content").in("section_id", data.map((r) => r.section_id));
     const by = Object.fromEntries((ls ?? []).map((l) => [l.section_id, l.content]));
     return data.map((r) => ({ section_id: r.section_id, check: by[r.section_id]?.check, title: by[r.section_id]?.title })).filter((r) => r.check);
+  },
+  /* ---------- practical lab ---------- */
+  async classifySubject(subjectId) {
+    if (DEMO) { const x = demo.subjects.find((v) => v.id === subjectId); if (x && !x.kind) x.kind = /data|struct|program|algo|sql|database|برمج/i.test(x.name) ? "code" : /account|stat|محاسب|إحصاء|math|رياض/i.test(x.name) ? "math" : "theory"; return x?.kind ?? null; }
+    return (await call("practice", { action: "classify", subject_id: subjectId })).kind ?? null;
+  },
+  async setSubjectKind(subjectId, kind) {
+    if (DEMO) { const x = demo.subjects.find((v) => v.id === subjectId); if (x) { x.kind = kind; x.kind_auto = false; } return; }
+    const { error } = await sb.rpc("set_subject_kind", { p_subject: subjectId, p_kind: kind });
+    if (error) throw new Error("upstream");
+  },
+  async labNew(sectionId, type, avoid = []) {
+    if (DEMO) {
+      await new Promise((r) => setTimeout(r, 500));
+      const id = uid();
+      if (type === "trace") return { id, type, prompt: "تتبّع العمليات دي على stack فاضي.", code: "push(3)\npush(7)\npop()\npush(5)\npush(1)\npop()", language: "pseudocode", question: "إيه اللي في الـ stack في الآخر (من الـ top للـ bottom)؟", page: 1 };
+      if (type === "code") return { id, type, task: "اكتب function اسمها reverse بتعكس linked list وترجّع الـ head الجديد.", language: "cpp", starter: "Node* reverse(Node* head) {\n  \n}", examples: [{ input: "1 -> 2 -> 3", output: "3 -> 2 -> 1" }], page: 1 };
+      return { id, type, problem: "شركة اشترت آلة بـ 120,000 جنيه، عمرها 5 سنين، وقيمتها في الآخر 20,000 جنيه. احسب قسط الإهلاك السنوي بطريقة القسط الثابت.", given: ["التكلفة 120,000", "العمر 5 سنين", "قيمة الخردة 20,000"], required: "قسط الإهلاك السنوي", page: 1 };
+    }
+    return (await call("practice", { action: "lab_new", section_id: sectionId, type, avoid })).item;
+  },
+  async labCheck(id, answer) {
+    if (DEMO) {
+      await new Promise((r) => setTimeout(r, 500));
+      const ok = /5\D*3|20[,.]?000/.test(answer) || /prev/.test(answer);
+      const solution = { answer: "5, 3", explain: "push 3 ثم 7، الـ pop شال 7، بعدين 5 و 1، والـ pop شال 1. فاضل 5 فوق و 3 تحت.", viz: { type: "stack", frames: [
+        { label: "push(3)", items: ["3"], focus: 0 }, { label: "push(7)", items: ["7", "3"], focus: 0 }, { label: "pop() → 7", items: ["3"], focus: null },
+        { label: "push(5)", items: ["5", "3"], focus: 0 }, { label: "push(1)", items: ["1", "5", "3"], focus: 0 }, { label: "pop() → 1", items: ["5", "3"], focus: null }] } };
+      return ok ? { correct: true, score: 100, feedback: "برافو، تتبّع مظبوط.", solution }
+        : { correct: false, score: 30, feedback: "فيه خطوة اتلخبطت.", hint: "افتكر إن pop بيشيل آخر حاجة دخلت.", attempts: 1,
+          line_notes: answer.includes("\n") ? [{ line: 2, note: "هنا بتغيّر الـ head قبل ما تحفظ الـ next، فبتضيّع باقي القايمة." }] : [] };
+    }
+    return call("practice", { action: "lab_check", id, answer });
+  },
+  async labReveal(id) {
+    if (DEMO) return { solution: { answer: "5, 3", explain: "شوف التتبّع خطوة بخطوة.", solution: "Node* prev = nullptr;\nwhile (head) { Node* n = head->next; head->next = prev; prev = head; head = n; }\nreturn prev;", steps: [{ title: "القانون", work: "(التكلفة − الخردة) ÷ العمر", result: "" }, { title: "التعويض", work: "(120,000 − 20,000) ÷ 5", result: "20,000 جنيه" }] } };
+    return (await call("practice", { action: "lab_reveal", id })).solution;
   },
   async explainBack(sectionId, text) {
     if (DEMO) return { feedback: { score: 70, good: ["فاهم الفكرة الأساسية"], missing: ["ناقص تذكر المثال اللي في المحاضرة"], tip: "كويس جداً، راجع المثال وهتبقى تمام.", page: 1 } };

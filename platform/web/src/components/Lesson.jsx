@@ -3,6 +3,8 @@ import { api, errorText } from "../lib/api.js";
 import { getLang, t, useLang } from "../lib/i18n.js";
 import { voice } from "../lib/voice.js";
 import Avatar from "./Avatar.jsx";
+import Lab from "./Lab.jsx";
+import Viz from "./Viz.jsx";
 
 /** Consecutive parts of the same chapter (books with a table of contents) are grouped in the part picker. */
 function groupByChapter(sections) {
@@ -35,6 +37,10 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
   const [muted, setMuted] = useState(voice.muted);
   const [reported, setReported] = useState(false);
   const stage = useRef(null);
+  const [kind, setKind] = useState(null);
+  useEffect(() => {
+    api.document(documentId).then((d) => (d?.subject_id ? api.subject(d.subject_id) : null)).then((s) => setKind(s?.kind ?? null)).catch(() => {});
+  }, [documentId]);
 
   useEffect(() => {
     api.sections(documentId).then(setSections).catch(() => setError(errorText("upstream")));
@@ -174,6 +180,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
                 <h2 className="board-h" dir="auto">{cur.board.heading}</h2>
                 <ul className="board-points">{cur.board.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
                 {cur.board.code && <pre className="board-code" dir="ltr"><code>{cur.board.code}</code></pre>}
+                {cur.viz && <Viz viz={cur.viz} />}
                 <span className="source-tag">📖 {t("lesson.source", { page: cur.page })}</span>
               </>
             )}
@@ -274,6 +281,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
         </div>
       </section>
 
+      {lesson && section && <Lab key={section.id} sectionId={section.id} kind={kind} />}
       <Ask documentId={documentId} sectionId={section?.id} />
     </main>
   );
