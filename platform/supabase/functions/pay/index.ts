@@ -3,6 +3,17 @@
 // a subject opens only after an admin compares the request with the money that actually arrived and approves it.
 import { json, serviceClient, str, studentClient } from "../_shared/common.ts";
 import { ACCESS_DAYS, ADMIN_CHAT, notifyAdminForReview, reviewPayment, tg } from "../_shared/payments.ts";
+import { fraudText, runFraudCheck, withFraud, type FraudKind } from "../_shared/fraud.ts";
+
+/** Fraud check after the response is sent; the result goes next to the request and to Telegram. */
+function checkLater(kind: FraudKind, id: string, label: string) {
+  const job = runFraudCheck(serviceClient(), kind, id)
+    .then((f) => (f ? tg("sendMessage", { chat_id: ADMIN_CHAT(), text: fraudText(f, label) }) : null))
+    .catch((e) => console.error("fraud_err", String(e)));
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt?.waitUntil) rt.waitUntil(job);
+}
 
 const PRICE = Number(Deno.env.get("SUBJECT_PRICE_EGP") ?? "500");
 const SHARE_DISCOUNT = Number(Deno.env.get("SHARE_DISCOUNT_EGP") ?? "50");
@@ -56,6 +67,7 @@ Deno.serve(async (req) => {
     const { data, error } = await svc.from("share_claims").insert({ user_id: uid, screenshot_path: path, post_url: postUrl }).select("*").single();
     if (error) return json(req, { error: error.code === "23505" ? "already_claimed" : "upstream" }, error.code === "23505" ? 409 : 500);
     await tg("sendMessage", { chat_id: ADMIN_CHAT(), text: `📣 طلب خصم شير جديد. راجعه من لوحة التحكم.` });
+    checkLater("share", data.id, "طلب الشير");
     return json(req, { claim: data });
   }
 
@@ -116,6 +128,7 @@ Deno.serve(async (req) => {
     if (error) return json(req, { error: error.code === "23505" ? "duplicate_txn" : "upstream" }, error.code === "23505" ? 409 : 500);
 
     await notifyAdminForReview(svc, data);
+    checkLater("payment", data.id, `إيصال ${data.ref}`);
     return json(req, { request: data });
   }
 
@@ -138,7 +151,7 @@ Deno.serve(async (req) => {
       const { data: p } = await svc.from("profiles").select("full_name, university, faculty").eq("id", r.user_id).maybeSingle();
       return { ...r, receipt_url, student: p };
     }));
-    return json(req, { requests: rows });
+    return json(req, { requests: await withFraud(svc, "payment", rows) });
   }
 
   if (action === "admin_review") {
@@ -191,7 +204,15 @@ Deno.serve(async (req) => {
       const { data: p } = await svc.from("profiles").select("full_name, university").eq("id", c.user_id).maybeSingle();
       return { ...c, screenshot_url: s?.signedUrl ?? null, student: p };
     }));
-    return json(req, { claims: rows });
+    return json(req, { claims: await withFraud(svc, "share", rows) });
+  }
+
+  if (action === "admin_fraud_recheck") {
+    const kind = body?.kind === "share" ? "share" : "payment";
+    const id = str(body?.id, 40);
+    if (!UUID.test(id)) return json(req, { error: "bad_request" }, 400);
+    const f = await runFraudCheck(svc, kind, id);
+    return f ? json(req, { fraud: f }) : json(req, { error: "not_found" }, 404);
   }
 
   if (action === "admin_share_review") {

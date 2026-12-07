@@ -306,7 +306,8 @@ export const api = {
   /** Any admin action of the pay function (discounts, share review, payment review). */
   async adminAction(action, args = {}) {
     if (DEMO) {
-      if (action === "admin_share_claims") return { claims: [] };
+      if (action === "admin_share_claims") return { claims: [{ id: "c1", post_url: "https://www.facebook.com/demo/posts/1", created_at: new Date().toISOString(), student: { full_name: "أحمد علي", university: "جامعة سوهاج" }, fraud: { score: 10, level: "low", reasons: [{ detail: "الشير للأصدقاء بس مش Public. ده مقبول لو انت شايف كده." }] } }] };
+      if (action === "admin_fraud_recheck") return { fraud: { score: 0, level: "low", reasons: [] } };
       return { ok: true };
     }
     return call("pay", { action, ...args });
@@ -353,6 +354,9 @@ export const api = {
     if (DEMO) {
       return demo.payments.filter((p) => p.status === status).map((p) => ({
         ...p, subject: { name: demo.subjects.find((x) => x.id === p.subject_id)?.name }, student: demo.profile,
+        fraud: { score: 75, level: "high", reasons: [
+          { detail: "المبلغ في الإيصال 45 جنيه والمطلوب 450 جنيه." },
+          { detail: "نفس رقم العملية ظهر في إيصال طلب تاني من حساب تاني. غالبًا نفس التحويل بيتستخدم مرتين." }] },
       }));
     }
     return (await call("pay", { action: "admin_list", status })).requests;

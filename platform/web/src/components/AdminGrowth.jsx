@@ -3,6 +3,29 @@ import { api, errorText } from "../lib/api.js";
 import { formatDate, t, useLang } from "../lib/i18n.js";
 import Icon from "./Icons.jsx";
 
+/** AI fraud check next to a payment receipt or a share screenshot. It only advises; the admin decides. */
+export function FraudBadge({ kind, id, fraud: initial }) {
+  useLang();
+  const [fraud, setFraud] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setFraud(initial), [initial]);
+  const recheck = async () => {
+    setBusy(true);
+    try { setFraud((await api.adminAction("admin_fraud_recheck", { kind, id })).fraud); } catch { /* keep the old one */ }
+    setBusy(false);
+  };
+  const again = <button className="link small-text" onClick={recheck} disabled={busy}>{busy ? t("fraud.checking") : fraud ? t("fraud.recheck") : t("fraud.check_now")}</button>;
+  if (!fraud) return <div className="fraud"><span className="muted small-text">{t("fraud.pending")}</span> {again}</div>;
+  const reasons = fraud.reasons ?? [];
+  return (
+    <details className={`fraud fraud-${fraud.level}`}>
+      <summary><span className="fraud-chip">{t(`fraud.${fraud.level}`)} · {fraud.score}/100</span></summary>
+      {reasons.length ? <ul>{reasons.map((r, i) => <li key={i} dir="auto">{r.detail}</li>)}</ul> : <p className="small-text">{t("fraud.clean")}</p>}
+      <p className="muted small-text">{t("fraud.advice")} {again}</p>
+    </details>
+  );
+}
+
 /** Personal discounts the admin gives to people he chooses. */
 export function Discounts() {
   useLang();
@@ -76,6 +99,7 @@ export function ShareClaims() {
               <strong dir="auto">{c.student?.full_name || "—"}</strong>
               <span className="muted small-text" dir="auto">{c.student?.university} · {formatDate(c.created_at)}</span>
               {c.post_url && <a href={c.post_url} target="_blank" rel="noopener noreferrer" className="small-text" dir="ltr">{c.post_url.slice(0, 60)}</a>}
+              <FraudBadge kind="share" id={c.id} fraud={c.fraud} />
               <div className="admin-actions">
                 <button className="primary small" onClick={() => review(c.id, true)}>{t("share2.approve")}</button>
                 <button className="ghost small" onClick={() => review(c.id, false)}>{t("share2.reject")}</button>

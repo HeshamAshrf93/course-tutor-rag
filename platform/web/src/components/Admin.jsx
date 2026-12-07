@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Assistant, Discounts, ShareClaims } from "./AdminGrowth.jsx";
+import { Assistant, Discounts, FraudBadge, ShareClaims } from "./AdminGrowth.jsx";
 import { api, errorText } from "../lib/api.js";
 import { getLang, t, useLang } from "../lib/i18n.js";
 import { Funnel, LineChart, Meter } from "./Charts.jsx";
@@ -200,11 +200,12 @@ function Payments({ onReviewed }) {
               <td>{t(`pay.${r.method}`)}<br /><span className="muted small-text" dir="ltr">{r.sender}</span></td>
               <td dir="ltr">{r.txn_ref}<br /><span className="muted small-text">{r.ref}</span></td>
               <td>{r.receipt_url ? <a href={r.receipt_url} target="_blank" rel="noopener noreferrer" className="receipt-thumb"><img src={r.receipt_url} alt={`${t("owner.receipt")} ${r.ref}`} /></a> : <span className="muted">—</span>}</td>
-              <td>{tab === "submitted" ? (
+              <td>{tab === "submitted" ? (<>
+                <FraudBadge kind="payment" id={r.id} fraud={r.fraud} />
                 <div className="admin-actions">
                   <button className="primary small" onClick={() => review(r, true)}>{t("admin.approve")}</button>
                   <button className="ghost small danger-outline" onClick={() => review(r, false)}>{t("admin.reject")}</button>
-                </div>
+                </div></>
               ) : <span className="small-text">{r.submitted_at ? new Date(r.submitted_at).toLocaleString(locale) : "—"}{r.reject_reason ? ` · ${r.reject_reason}` : ""}</span>}</td>
             </tr>))}
           </tbody></table></div>
