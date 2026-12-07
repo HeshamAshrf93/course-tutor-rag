@@ -5,7 +5,7 @@ import Icon from "./Icons.jsx";
 
 const SUITES = ["grader", "fraud", "lesson", "labgen", "assistant"];
 const pct = (v) => `${Math.round(v * 100)}%`;
-const fmt = (k, v) => (/_rate$/.test(k) || k.endsWith("_accuracy") || k === "viz_when_needed" ? pct(v) : String(v));
+const fmt = (k, v) => (v === undefined || v === null ? "—" : /_rate$/.test(k) || k.endsWith("_accuracy") || k === "viz_when_needed" ? pct(v) : String(v));
 
 /** AI quality: run each agent on fixed cases with known answers and compare with the quality gates. */
 export default function Evals() {
@@ -57,6 +57,7 @@ export default function Evals() {
               {r ? (
                 <>
                   <p className="ev-verdict">{r.passed ? `✓ ${t("ev.passed")}` : `✕ ${t("ev.failed")}`} <span className="muted small-text">{formatDate(r.created_at)}</span></p>
+                  {r.metrics?.errors > 0 && <p className="err small-text">{t("ev.errors", { n: r.metrics.errors })}</p>}
                   <ul className="ev-metrics">
                     {(gates[s] ?? []).map(([k, op, v]) => {
                       const val = r.metrics?.[k], ok = op === "<=" ? val <= v : val >= v, was = prev?.metrics?.[k];

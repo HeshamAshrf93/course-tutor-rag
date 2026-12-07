@@ -140,7 +140,7 @@ export function receiptContentReasons(r: any, v: any, reasons: Reason[], payToOv
         reasons.push({ code: "future_receipt", weight: 30, detail: `تاريخ الإيصال (${s(v.datetime, 40)}) في المستقبل.` });
     }
     const edits = Array.isArray(v.edit_signs) ? v.edit_signs.filter((x: any) => typeof x === "string" && x.trim()).slice(0, 3) : [];
-    if (edits.length) reasons.push({ code: "edit_signs", weight: 20, detail: `علامات تعديل محتملة: ${edits.map((x: string) => s(x, 120)).join("، ")}. (قراءة الذكاء الاصطناعي هنا مش أكيدة)` });
+    if (edits.length) reasons.push({ code: "edit_signs", weight: 30, detail: `علامات تعديل محتملة: ${edits.map((x: string) => s(x, 120)).join("، ")}. (قراءة الذكاء الاصطناعي هنا مش أكيدة)` });
   }
 }
 
@@ -183,7 +183,7 @@ export function shareContentReasons(c: any, v: any, reasons: Reason[]) {
   if (v.visibility === "only_me") reasons.push({ code: "only_me", weight: 60, detail: "الشير «Only me» (علامة القفل)، يعني محدش شايفه غير الطالب." });
   else if (v.visibility === "friends") reasons.push({ code: "friends_only", weight: 10, detail: "الشير للأصدقاء بس مش Public. ده مقبول لو انت شايف كده." });
   const edits = Array.isArray(v.edit_signs) ? v.edit_signs.filter((x: any) => typeof x === "string" && x.trim()).slice(0, 3) : [];
-  if (edits.length) reasons.push({ code: "edit_signs", weight: 20, detail: `علامات تعديل محتملة: ${edits.map((x: string) => s(x, 120)).join("، ")}. (مش أكيدة)` });
+  if (edits.length) reasons.push({ code: "edit_signs", weight: 30, detail: `علامات تعديل محتملة: ${edits.map((x: string) => s(x, 120)).join("، ")}. (مش أكيدة)` });
 }
 
 async function shareReasons(svc: SupabaseClient, c: any, v: any, reasons: Reason[]) {

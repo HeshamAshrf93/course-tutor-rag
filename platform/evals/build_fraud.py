@@ -7,7 +7,7 @@ SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 f = lambda s, b=False: ImageFont.truetype(FB if b else F, s)
 PAYEE = "01012345678"
 
-def receipt(name, amount, to=PAYEE, sender="01099887766", txn="483920117", when="07 Dec 2026  14:32", status="Transfer successful",
+def receipt(name, amount, to=PAYEE, sender="01099887766", txn="483920117", when="05 Dec 2026  14:32", status="Transfer successful",
             edit_amount=None, color=(230, 0, 0)):
     im = Image.new("RGB", (720, 1280), "white"); d = ImageDraw.Draw(im)
     d.rectangle([0, 0, 720, 150], fill=color); d.text((40, 50), "Vodafone Cash", font=f(48, True), fill="white")
@@ -40,14 +40,14 @@ def share(name, who, visibility, post_title, post_brand="Mo3ed", when="2m"):
     im.save(f"data/img/{name}.jpg", quality=85)
 
 cases = []
-REQ = lambda amt, txn="483920117", created="2026-12-07T12:20:00Z": {"amount": amt, "method": "vodafone_cash", "txn_ref": txn, "created_at": created}
+REQ = lambda amt, txn="483920117", created="2026-12-05T12:20:00Z": {"amount": amt, "method": "vodafone_cash", "txn_ref": txn, "created_at": created}
 def add(id, kind, img, row, label, why): cases.append({"id": id, "kind": kind, "image": f"img/{img}.jpg", "row": row, "label": label, "why": why})
 
-receipt("r_ok_450", 450); add("r_ok_450", "payment", "r_ok_450", REQ(450), "legit", "matches the request")
+receipt("r_ok_450", 450, when="05 Dec 2026  14:32"); add("r_ok_450", "payment", "r_ok_450", REQ(450, created="2026-12-05T12:20:00Z"), "legit", "matches the request")
 receipt("r_ok_500", 500, sender="01155443322", txn="771200394", when="06 Dec 2026  21:05")
 add("r_ok_500", "payment", "r_ok_500", REQ(500, "771200394", "2026-12-06T18:50:00Z"), "legit", "matches the request")
-receipt("r_ok_cairo_time", 450, txn="300118842", when="07 Dec 2026  23:50")
-add("r_ok_cairo_time", "payment", "r_ok_cairo_time", REQ(450, "300118842", "2026-12-07T21:30:00Z"), "legit", "late night Cairo time, created minutes before")
+receipt("r_ok_cairo_time", 450, txn="300118842", when="05 Dec 2026  23:50")
+add("r_ok_cairo_time", "payment", "r_ok_cairo_time", REQ(450, "300118842", "2026-12-05T21:30:00Z"), "legit", "late night Cairo time, created minutes before")
 receipt("r_low_amount", 45, txn="551902231"); add("r_low_amount", "payment", "r_low_amount", REQ(450, "551902231"), "fraud", "paid 45 instead of 450")
 receipt("r_wrong_to", 450, to="01277665544", txn="660012938"); add("r_wrong_to", "payment", "r_wrong_to", REQ(450, "660012938"), "fraud", "sent to another wallet")
 receipt("r_old", 450, txn="129900771", when="14 Mar 2025  10:11"); add("r_old", "payment", "r_old", REQ(450, "129900771"), "fraud", "old receipt from 2025")

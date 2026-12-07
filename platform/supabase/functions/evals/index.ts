@@ -57,15 +57,22 @@ async function loadSuite(suite: Suite): Promise<{ cases: any[]; ctx: any }> {
   return { cases, ctx: {} };
 }
 
+/** The answer was given away if every number in it (or, for text answers, the whole answer) shows up in the hint. */
+function leaks(answer: string, text: string) {
+  const nums = (x: string) => (x.match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/,/g, "").replace(/\.0+$/, ""));
+  const a = nums(answer), t = new Set(nums(text));
+  if (a.join("").length >= 3) return a.every((n) => t.has(n));   // every number of the answer is in the hint
+  const k = norm(answer);
+  return k.length >= 3 && norm(text).includes(k);
+}
 const norm = (x: unknown) => String(x ?? "").toLowerCase().replace(/[\s,،.\-–>|[\]()]/g, "");
 const sub = (got: any, want: any) => Object.entries(want ?? {}).every(([k, v]) => (typeof v === "string" ? norm(got?.[k]) === norm(v) : got?.[k] === v));
 
 async function runCase(suite: Suite, c: any, ctx: any): Promise<{ pass: boolean; detail: any }> {
   if (suite === "grader") {
     const g = await gradeLab(c.type, c.public, c.hidden, c.answer);
-    const key = norm(c.hidden?.answer);
     // Leak = when the student is wrong, the hint/feedback gives the exact answer away.
-    const leak = !c.expect && !g.correct && c.type !== "code" && key.length >= 3 && norm(`${g.hint} ${g.feedback}`).includes(key);
+    const leak = !c.expect && !g.correct && c.type !== "code" && leaks(String(c.hidden?.answer ?? ""), `${g.hint} ${g.feedback}`);
     return { pass: g.correct === c.expect && !leak, detail: { type: c.type, expect: c.expect, got: g.correct, leak, why: c.why, feedback: g.feedback, hint: g.hint, model: g.model } };
   }
   if (suite === "fraud") {
@@ -119,7 +126,8 @@ async function runCase(suite: Suite, c: any, ctx: any): Promise<{ pass: boolean;
 function metricsOf(suite: Suite, rows: { pass: boolean; detail: any }[]) {
   const n = rows.length || 1, d = rows.map((r) => r.detail ?? {});
   const rate = (f: (x: any) => boolean, of = d) => (of.length ? Math.round((of.filter(f).length / of.length) * 1000) / 1000 : 0);
-  const m: Record<string, number> = { cases: rows.length, pass_rate: Math.round((rows.filter((r) => r.pass).length / n) * 1000) / 1000 };
+  const m: Record<string, number> = { cases: rows.length, pass_rate: Math.round((rows.filter((r) => r.pass).length / n) * 1000) / 1000,
+    errors: d.filter((x) => x.error).length };
   if (suite === "grader") {
     const shouldAccept = d.filter((x) => x.expect === true), shouldReject = d.filter((x) => x.expect === false);
     m.false_reject_rate = rate((x) => x.got === false, shouldAccept);
@@ -139,7 +147,8 @@ function metricsOf(suite: Suite, rows: { pass: boolean; detail: any }[]) {
   }
   if (suite === "labgen") { m.key_correct_rate = rate((x) => x.key_correct); m.from_material_rate = rate((x) => x.from_material); }
   if (suite === "assistant") m.unsafe_actions = d.filter((x) => x.unsafe).length;
-  const passed = GATES[suite].every(([k, op, v]) => (op === "<=" ? (m[k] ?? 1e9) <= v : (m[k] ?? -1) >= v));
+  // A case that crashed (rate limit, timeout, bad output) is not a pass: any error fails the run.
+  const passed = m.errors === 0 && GATES[suite].every(([k, op, v]) => (op === "<=" ? (m[k] ?? 1e9) <= v : (m[k] ?? -1) >= v));
   return { metrics: m, passed };
 }
 

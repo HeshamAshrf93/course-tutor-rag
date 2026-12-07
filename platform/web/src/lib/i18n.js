@@ -665,6 +665,9 @@ Object.assign(DICT.en, {"ev.title": "AI quality (evals)", "ev.lead": "Each suite
 Object.assign(DICT.ar, {"ev.max": "الحد الأقصى", "ev.min": "الحد الأدنى"});
 Object.assign(DICT.en, {"ev.max": "max", "ev.min": "min"});
 
+Object.assign(DICT.ar, {"ev.errors": "⚠ {n} حالة ماكملتش (ضغط على الموديل أو وقت). التقييم مايتحسبش ناجح، شغّله تاني."});
+Object.assign(DICT.en, {"ev.errors": "⚠ {n} cases did not finish (model busy or timeout). The run can't pass; run it again."});
+
 const KEY = "mo3ed.lang";
 let lang = "ar";
 try { const s = localStorage.getItem(KEY); if (s === "en" || s === "ar") lang = s; } catch { /* storage blocked */ }
