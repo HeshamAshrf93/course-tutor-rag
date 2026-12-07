@@ -604,3 +604,11 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 .fraud-medium .fraud-chip { background: #fff6dd; color: #713f12; border-color: #f3d98b; }
 .fraud-high .fraud-chip { background: #fde8e8; color: #7f1d1d; border-color: #f5b5b5; }
 .fraud ul { margin: 6px 0; padding-inline-start: 18px; display: grid; gap: 4px; max-width: 360px; }
+
+/* trial over: the unlock card comes first on phones, and the banner button jumps to it */
+.banner .primary.small { margin-inline-start: 8px; }
+#unlock:focus { outline: none; }
+#unlock:focus-visible > .card { outline: 3px solid var(--primary); outline-offset: 2px; }
+@media (max-width: 860px) { .subject-layout.ended > aside { order: -1; } }
+#unlock { scroll-margin-top: 100px; }
+@media (max-width: 860px) { #unlock { scroll-margin-top: 180px; } }

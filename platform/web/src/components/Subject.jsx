@@ -10,7 +10,7 @@ import { bg } from "../lib/bgupload.js";
 
 const TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
-export default function Subject({ subjectId, onOpenDoc, onBack, onPlan }) {
+export default function Subject({ subjectId, onOpenDoc, onBack, onPlan, focusPay = false }) {
   useLang();
   const [subject, setSubject] = useState(undefined);
   const [docs, setDocs] = useState(null);
@@ -26,6 +26,12 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan }) {
   };
   useEffect(load, [subjectId]);
   useEffect(() => { api.session().then((u) => setDaysLeft(trialDaysLeft(u))); }, []);
+  // Arriving from "افتح المادة" in a lesson: bring the payment card into view once it exists.
+  useEffect(() => {
+    if (!focusPay || !subject) return;
+    const id = setTimeout(() => { const el = document.getElementById("unlock"); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 50);
+    return () => clearTimeout(id);
+  }, [focusPay, subject]);
 
   const [shares, setShares] = useState({});
   const [code, setCode] = useState("");
@@ -46,6 +52,7 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan }) {
   if (subject === undefined) return <main className="wide" id="main"><p className="muted">{t("loading")}</p></main>;
   if (!subject) return <main className="wide" id="main"><p>{t("subj.missing")}</p><button className="ghost" onClick={onBack}>{t("subj.back")}</button></main>;
   const paid = isPaid(subject);
+  const toPay = () => { const el = document.getElementById("unlock"); el?.scrollIntoView({ behavior: "smooth", block: "start" }); el?.focus({ preventScroll: true }); };
   const ended = !paid && daysLeft === 0;
 
   return (
@@ -56,10 +63,10 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan }) {
       <h1 className="h-underline center" dir="auto">{subject.name}</h1>
 
       {paid ? <p className="banner ok">▣ {t("subj.paid", { date: formatDate(subject.paid_until) })}</p>
-        : ended ? <p className="banner bad">⚠ {t("subj.ended")}</p>
+        : ended ? <p className="banner bad">⚠ {t("subj.ended")} <button className="primary small" onClick={toPay}>{t("pay.unlock")}</button></p>
         : daysLeft !== null && <p className="banner warn">◷ {t("subj.trial", { days: daysText(daysLeft) })}</p>}
 
-      <div className={paid ? "subject-layout one" : "subject-layout"}>
+      <div className={paid ? "subject-layout one" : ended ? "subject-layout ended" : "subject-layout"}>
         <div>
           {subject.course_id ? <p className="info-strip">ⓘ {t("subj.from_doctor")}</p> : <section className="dropzone"
             onDragOver={(e) => e.preventDefault()}
@@ -127,7 +134,7 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan }) {
           <Assessments subjectId={subjectId} courseId={subject.course_id} docs={docs ?? []} onPlan={onPlan} />
           <Exams subjectId={subjectId} />
         </div>
-        {!paid && <aside><Payment subjectId={subjectId} onPaid={load} /></aside>}
+        {!paid && <aside id="unlock" tabIndex={-1} aria-label={t("pay.unlock")}><Payment subjectId={subjectId} onPaid={load} /></aside>}
       </div>
     </main>
   );

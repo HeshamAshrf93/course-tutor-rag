@@ -23,7 +23,7 @@ const parseHash = () => {
   let m;
   if ((m = h.match(/^#\/doc\/([0-9a-f-]{36})(?:\/(\d{1,3}))?$/))) return { page: "doc", id: m[1], section: Number(m[2] || 0) };
   if ((m = h.match(/^#\/plan\/([0-9a-f-]{36})$/))) return { page: "plan", id: m[1] };
-  if ((m = h.match(/^#\/subject\/([0-9a-f-]{36})$/))) return { page: "subject", id: m[1] };
+  if ((m = h.match(/^#\/subject\/([0-9a-f-]{36})(\/pay)?$/))) return { page: "subject", id: m[1], pay: !!m[2] };
   if (h === "#/admin") return { page: "admin" };
   if (h === "#/review") return { page: "review" };
   if (h === "#/profile") return { page: "profile" };
@@ -90,7 +90,7 @@ export default function App() {
   }, [user?.id, recovery]);
 
   const refreshUser = () => api.session().then(setUser);
-  const backFromDoc = (docId) => api.document(docId).then((d) => go(d ? `#/subject/${d.subject_id}` : ""));
+  const backFromDoc = (docId, pay = false) => api.document(docId).then((d) => go(d ? `#/subject/${d.subject_id}${pay ? "/pay" : ""}` : ""));
   const skip = <a href="#main" className="skip" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>{t("nav.skip")}</a>;
 
   if (route.page === "privacy" || route.page === "terms") return <>{skip}<Legal page={route.page} onBack={() => go("")} /></>;
@@ -112,9 +112,9 @@ export default function App() {
   else if (route.page === "admin") page = <Admin />;
   else if (route.page === "review") page = <Review onBack={() => go("")} />;
   else if (route.page === "teach" && PROFESSORS) page = <Teach courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} />;
-  else if (route.page === "doc") page = <Lesson key={route.id + ":" + route.section} documentId={route.id} startSection={route.section} onBack={() => backFromDoc(route.id)} />;
+  else if (route.page === "doc") page = <Lesson key={route.id + ":" + route.section} documentId={route.id} startSection={route.section} onBack={() => backFromDoc(route.id)} onUnlock={() => backFromDoc(route.id, true)} />;
   else if (route.page === "plan") page = <Plan key={route.id} assessmentId={route.id} onOpenLesson={(id, idx) => go(`#/doc/${id}/${idx}`)} onBack={() => history.back()} />;
-  else if (route.page === "subject") page = <Subject key={route.id} subjectId={route.id} onOpenDoc={(id) => go(`#/doc/${id}`)} onBack={() => go("")} onPlan={(id) => go(`#/plan/${id}`)} />;
+  else if (route.page === "subject") page = <Subject key={route.id + (route.pay ? ":pay" : "")} subjectId={route.id} focusPay={route.pay} onOpenDoc={(id) => go(`#/doc/${id}`)} onBack={() => go("")} onPlan={(id) => go(`#/plan/${id}`)} />;
   else page = <Library profile={profile} onOpenSubject={(id) => go(`#/subject/${id}`)} onReview={() => go("#/review")} onPlan={(id) => go(`#/plan/${id}`)} onOpenDoc={(id) => go(`#/doc/${id}`)} onSnap={() => go("#/snap")} />;
 
   return (

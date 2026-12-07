@@ -17,7 +17,7 @@ function groupByChapter(sections) {
 
 import { bg } from "../lib/bgupload.js";
 
-export default function Lesson({ documentId, startSection = 0, onBack }) {
+export default function Lesson({ documentId, startSection = 0, onBack, onUnlock }) {
   useLang();
   const [sections, setSections] = useState(null);
   const [sIdx, setSIdx] = useState(startSection);
@@ -145,7 +145,7 @@ export default function Lesson({ documentId, startSection = 0, onBack }) {
               <div role="alert">
                 <p>{error}</p>
                 {locked
-                  ? <button className="primary" onClick={onBack}>{t("lesson.unlock")}</button>
+                  ? <button className="primary" onClick={onUnlock ?? onBack}>{t("lesson.unlock")}</button>
                   : <button className="primary" onClick={loadLesson}>{t("lesson.retry")}</button>}
               </div>
             )}
