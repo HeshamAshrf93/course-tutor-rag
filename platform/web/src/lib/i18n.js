@@ -671,6 +671,9 @@ Object.assign(DICT.en, {"ev.errors": "⚠ {n} cases did not finish (model busy o
 Object.assign(DICT.ar, {"ev.run_all": "▶ شغّل الكل بالترتيب", "ev.one_at_a_time": "بيشتغل اختبار واحد في المرة عشان الموديل المجاني مايرفضش الطلبات. الكل بياخد حوالي 15 دقيقة."});
 Object.assign(DICT.en, {"ev.run_all": "▶ Run all in order", "ev.one_at_a_time": "One suite at a time so the free model tier doesn't reject requests. All takes about 15 minutes."});
 
+Object.assign(DICT.ar, {"disc.type": "النوع", "disc.type_amount": "مبلغ مرة واحدة (جنيه)", "disc.type_percent": "نسبة على كل المواد (%)", "disc.percent": "النسبة (%)", "disc.pct_every": "{n}% على كل مادة", "disc.k.percent": "نسبة دايمة", "disc.lead": "اكتب إيميل الطالب (اللي سجّل بيه في مُعيد). «مبلغ مرة واحدة» بيتخصم من أول مادة يدفعها، ولو المبلغ 500 المادة بتتفتح ببلاش. «نسبة على كل المواد» بتفضل شغالة على كل مادة لحد ما تلغيها."});
+Object.assign(DICT.en, {"disc.type": "Type", "disc.type_amount": "One-time amount (EGP)", "disc.type_percent": "Percent off every subject", "disc.percent": "Percent (%)", "disc.pct_every": "{n}% off every subject", "disc.k.percent": "Standing percent", "disc.lead": "Enter the student's Mo3ed email. A one-time amount comes off their next payment (500 = that subject free). A percent applies to every subject until you revoke it."});
+
 const KEY = "mo3ed.lang";
 let lang = "ar";
 try { const s = localStorage.getItem(KEY); if (s === "en" || s === "ar") lang = s; } catch { /* storage blocked */ }

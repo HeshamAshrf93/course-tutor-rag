@@ -53,16 +53,19 @@ Deno.serve(async (req) => {
 
   if (action === "info") {
     const { data: ds } = await svc.from("discounts").select("id, kind, amount, note").eq("user_id", uid).eq("status", "available");
+    const fixedAvail = (ds ?? []).filter((d: any) => d.kind !== "percent").reduce((n: number, d: any) => n + d.amount, 0);
+    const pctAvail = Math.max(0, ...(ds ?? []).filter((d: any) => d.kind === "percent").map((d: any) => d.amount));
     // If this subject already has an open request, show the price that request really asks for.
     const infoSubject = str(body?.subject_id, 40);
     const { data: openReq } = UUID.test(infoSubject)
       ? await svc.from("payment_requests").select("amount, original_amount").eq("user_id", uid).eq("subject_id", infoSubject).in("status", ["pending", "submitted"]).maybeSingle()
       : { data: null };
-    const availableOff = (ds ?? []).reduce((n: number, d: any) => n + d.amount, 0);
+    const restAfterFixed = Math.max(0, PRICE - fixedAvail);
+    const availableOff = Math.min(PRICE, fixedAvail) + Math.round((restAfterFixed * pctAvail) / 100);
     const { data: claim } = await svc.from("share_claims").select("status, reject_reason, created_at").eq("user_id", uid)
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     return json(req, { price: PRICE, access_days: ACCESS_DAYS, pay_to: PAY_TO, pay_links: PAY_LINKS,
-      discounts: ds ?? [], discount_total: Math.min(PRICE, (openReq ? (openReq.original_amount ?? PRICE) - openReq.amount : 0) + availableOff),
+      discounts: ds ?? [], discount_total: Math.min(PRICE, openReq ? (openReq.original_amount ?? PRICE) - openReq.amount : availableOff), discount_percent: pctAvail,
       share_discount: SHARE_DISCOUNT, share_post_url: httpsOnly(Deno.env.get("SHARE_POST_URL")), share_claim: claim ?? null });
   }
 
@@ -171,12 +174,14 @@ Deno.serve(async (req) => {
 
   if (action === "admin_discount_grant") {
     const email = str(body?.email, 200).toLowerCase();
-    const amount = Math.round(Number(body?.amount));
+    const percent = Math.round(Number(body?.percent));
+    const isPercent = percent >= 1 && percent <= 100;
+    const amount = isPercent ? percent : Math.round(Number(body?.amount));
     const note = str(body?.note, 200);
-    if (!email.includes("@") || !(amount >= 1 && amount <= PRICE)) return json(req, { error: "bad_request" }, 400);
+    if (!email.includes("@") || !(isPercent || (amount >= 1 && amount <= PRICE))) return json(req, { error: "bad_request" }, 400);
     const { data: target } = await svc.rpc("user_id_by_email", { p_email: email });
     if (!target) return json(req, { error: "student_not_found" }, 404);
-    const { data, error } = await svc.from("discounts").insert({ user_id: target, kind: "personal", amount, note, created_by: uid }).select("*").single();
+    const { data, error } = await svc.from("discounts").insert({ user_id: target, kind: isPercent ? "percent" : "personal", amount, note, created_by: uid }).select("*").single();
     if (error) return json(req, { error: "upstream" }, 500);
     return json(req, { discount: data });
   }
@@ -242,15 +247,20 @@ Deno.serve(async (req) => {
  */
 async function applyDiscounts(svc: any, uid: string, request: any): Promise<{ request: any; free: boolean }> {
   const price = request.original_amount ?? PRICE;
-  let off = price - request.amount;
-  const { data: ds } = await svc.from("discounts").select("id, amount").eq("user_id", uid).eq("status", "available").order("created_at");
-  for (const d of ds ?? []) {
-    if (off >= price) break;
+  // Fixed discounts (personal / share): used once. Reserved row by row so two requests can't share one.
+  const { data: mine } = await svc.from("discounts").select("amount").eq("request_id", request.id).eq("status", "reserved");
+  let fixed = (mine ?? []).reduce((n: number, d: any) => n + d.amount, 0);
+  const { data: ds } = await svc.from("discounts").select("id, kind, amount").eq("user_id", uid).eq("status", "available").order("created_at");
+  for (const d of (ds ?? []).filter((x: any) => x.kind !== "percent")) {
+    if (fixed >= price) break;
     const { data: got } = await svc.from("discounts").update({ status: "reserved", request_id: request.id })
       .eq("id", d.id).eq("status", "available").select("id").maybeSingle();
-    if (got) off += d.amount;
+    if (got) fixed += d.amount;
   }
-  const amount = Math.max(0, price - off);
+  // Percent discount: never used up, applies to every subject until the admin revokes it (the best one wins).
+  const pct = Math.max(0, ...(ds ?? []).filter((x: any) => x.kind === "percent").map((x: any) => x.amount));
+  const remaining = Math.max(0, price - fixed);
+  const amount = Math.max(0, remaining - Math.round((remaining * pct) / 100));
   if (amount === request.amount) return { request, free: false };
   if (amount > 0) {
     const { data } = await svc.from("payment_requests").update({ amount }).eq("id", request.id).eq("status", "pending").select("*").single();

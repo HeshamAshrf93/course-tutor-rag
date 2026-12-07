@@ -692,3 +692,6 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 .ev-results li.err { border-color: #f5b5b5; background: #fff7f7; }
 .ev-results summary { cursor: pointer; }
 .ev-json { max-height: 320px; overflow: auto; font-size: .8rem; background: var(--bg); padding: 8px; border-radius: 8px; white-space: pre-wrap; }
+
+.disc-form { grid-template-columns: 2fr 1.4fr 1fr 2fr auto; }
+@media (max-width: 760px) { .disc-form { grid-template-columns: 1fr; } }

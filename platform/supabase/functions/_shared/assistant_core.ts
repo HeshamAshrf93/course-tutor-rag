@@ -17,7 +17,7 @@ export const TOOLS = [
   { type: "function", function: { name: "list_pending_payments", description: "Payment requests waiting for review.", parameters: { type: "object", properties: {} } } },
   { type: "function", function: { name: "list_share_claims", description: "Share-discount screenshots waiting for review.", parameters: { type: "object", properties: {} } } },
   { type: "function", function: { name: "list_fraud_flags", description: "Recent payment receipts and share screenshots the fraud checker scored medium or high risk, with reasons.", parameters: { type: "object", properties: { days: { type: "integer" } } } } },
-  { type: "function", function: { name: "propose_discount", description: "Propose a personal discount (EGP) for a student by email. Needs the admin's confirmation.", parameters: { type: "object", required: ["email", "amount"], properties: { email: { type: "string" }, amount: { type: "integer" }, note: { type: "string" } } } } },
+  { type: "function", function: { name: "propose_discount", description: "Propose a discount for a student by email: either a one-time amount in EGP (amount) or a standing percent off every subject (percent, 1-100). Needs the admin's confirmation.", parameters: { type: "object", required: ["email"], properties: { email: { type: "string" }, amount: { type: "integer" }, percent: { type: "integer" }, note: { type: "string" } } } } },
   { type: "function", function: { name: "propose_payment_review", description: "Propose approving or rejecting a payment request. Needs confirmation.", parameters: { type: "object", required: ["request_id", "approve"], properties: { request_id: { type: "string" }, approve: { type: "boolean" }, reason: { type: "string" } } } } },
   { type: "function", function: { name: "propose_share_review", description: "Propose approving or rejecting a share-discount claim. Needs confirmation.", parameters: { type: "object", required: ["claim_id", "approve"], properties: { claim_id: { type: "string" }, approve: { type: "boolean" }, reason: { type: "string" } } } } },
 ];
@@ -50,8 +50,13 @@ export async function runAssistant(history: { role: string; content: string }[],
   const run = async (name: string, a: any) => {
     toolsUsed.push(name);
     if (name === "propose_discount") {
-      const email = str(a?.email, 200), amount = Math.round(Number(a?.amount));
-      if (!email.includes("@") || !(amount > 0)) return { error: "need email and a positive amount" };
+      const email = str(a?.email, 200), amount = Math.round(Number(a?.amount)), percent = Math.round(Number(a?.percent));
+      if (!email.includes("@")) return { error: "need an email" };
+      if (percent >= 1 && percent <= 100) {
+        proposals.push({ action: "admin_discount_grant", args: { email, percent, note: str(a?.note, 200) }, label: `خصم ${percent}% على كل المواد لـ ${email}` });
+        return { proposed: true, waiting_for_admin: true };
+      }
+      if (!(amount > 0)) return { error: "need a positive amount or a percent" };
       proposals.push({ action: "admin_discount_grant", args: { email, amount, note: str(a?.note, 200) }, label: `خصم ${amount} جنيه لـ ${email}` });
       return { proposed: true, waiting_for_admin: true };
     }
