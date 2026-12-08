@@ -1,6 +1,6 @@
 // Calendar feed: GET /functions/v1/calendar?t=<token> → the student's study plan and exams as .ics.
 // Calendar apps fetch it without signing in, so the long random token is the key (the student can reset it).
-import { serviceClient } from "../_shared/common.ts";
+import { cors, serviceClient } from "../_shared/common.ts";
 import { buildIcs, cairoTime, type IcsEvent } from "../_shared/ics.ts";
 
 const SITE = Deno.env.get("SITE_URL") ?? "https://mo3ed.abp-ai.org";
@@ -69,6 +69,6 @@ Deno.serve(async (req) => {
 
   const body = buildIcs("مُعيد: مذاكرتي", events);
   return new Response(req.method === "HEAD" ? null : body, {
-    headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "private, max-age=900", "Content-Disposition": 'inline; filename="mo3ed.ics"' },
+    headers: { ...cors(req), "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "private, max-age=900", "Content-Disposition": 'inline; filename="mo3ed.ics"' },
   });
 });
