@@ -362,6 +362,13 @@ export const api = {
     if (error) throw new Error("forbidden");
     return data;
   },
+  /** My calendar feed (study plan + exams). Returns the subscribe URL and the study hour. */
+  async calendarFeed({ reset = false, hour = null } = {}) {
+    if (DEMO) return { url: "https://example.com/functions/v1/calendar?t=" + "0".repeat(48), study_hour: hour ?? 19 };
+    const { data, error } = await sb.rpc("my_calendar_feed", { p_reset: reset, p_hour: hour });
+    if (error) throw new Error("upstream");
+    return { url: `${URL}/functions/v1/calendar?t=${data.token}`, study_hour: data.study_hour };
+  },
   async adminList(status) {
     if (DEMO) {
       return demo.payments.filter((p) => p.status === status).map((p) => ({

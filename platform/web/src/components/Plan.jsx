@@ -3,6 +3,7 @@ import { api, errorText } from "../lib/api.js";
 import { formatDate, t, useLang } from "../lib/i18n.js";
 import { daysLeft } from "./Assessments.jsx";
 import Icon from "./Icons.jsx";
+import CalendarSync, { googleExamLink } from "./CalendarSync.jsx";
 
 const KIND_ICON = { study: "book", practice: "target", review: "clock", weakness: "alert", mock: "funnel", rest: "spark" };
 const MINUTES = [30, 45, 60, 90, 120, 180];
@@ -47,7 +48,8 @@ export default function Plan({ assessmentId, onOpenLesson, onBack }) {
       <div className="dash-head">
         <div>
           <h1 className="h-underline" dir="auto">{t("coach.plan_title", { title: a.title })}</h1>
-          <p className="muted">{t(`coach.k.${a.kind}`)} · {formatDate(a.due_date)} · <b>{t("coach.days_left", { n: daysLeft(a.due_date) })}</b></p>
+          <p className="muted">{t(`coach.k.${a.kind}`)} · {formatDate(a.due_date)} · <b>{t("coach.days_left", { n: daysLeft(a.due_date) })}</b>
+            {" · "}<a href={googleExamLink(a)} target="_blank" rel="noopener">📅 {t("cal.add_exam")}</a></p>
         </div>
         <div className="dash-tools">
           <label className="inline">{t("coach.minutes")}
@@ -80,6 +82,8 @@ export default function Plan({ assessmentId, onOpenLesson, onBack }) {
           <p className="muted small-text">{s.mode === "agent" ? t("coach.by_agent", { steps: (s.steps || []).length }) : t("coach.by_fallback")}</p>
         </section>
       )}
+
+      {tasks.length > 0 && <CalendarSync />}
 
       {tasks.length === 0 ? <p className="muted">{t("coach.empty")}</p> : (
         <>
