@@ -29,3 +29,6 @@ begin
 end $$;
 revoke all on function public.my_calendar_feed(boolean, int) from public, anon;
 grant execute on function public.my_calendar_feed(boolean, int) to authenticated;
+
+-- this project doesn't grant table rights by default: the calendar function reads feeds with the service role
+grant select, insert, update, delete on public.calendar_feeds to service_role;
