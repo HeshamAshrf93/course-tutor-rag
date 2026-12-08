@@ -17,6 +17,7 @@ import SnapPage from "./components/SnapPage.jsx";
 import UploadStatus from "./components/UploadStatus.jsx";
 import { PROFESSORS } from "./lib/features.js";
 import { StudentPhoto } from "./components/ProfileForm.jsx";
+import { DASHBOARD, STUDENT_SITE } from "./lib/host.js";
 
 const parseHash = () => {
   const h = location.hash;
@@ -33,13 +34,18 @@ const parseHash = () => {
   if (h === "#/privacy" || h === "#/terms") return { page: h.slice(2) };
   return { page: "home" };
 };
+// The dashboard site only shows the admin panel (and the legal pages).
+const currentRoute = () => {
+  const r = parseHash();
+  return DASHBOARD && r.page !== "privacy" && r.page !== "terms" ? { page: "admin" } : r;
+};
 const go = (hash) => { location.hash = hash; };
 
 export default function App() {
   useLang();
   const [user, setUser] = useState(undefined);
   const [profile, setProfile] = useState(undefined);
-  const [route, setRoute] = useState(parseHash());
+  const [route, setRoute] = useState(currentRoute());
   const [admin, setAdmin] = useState(false);
   const [teacher, setTeacher] = useState(false);
   const [notice, setNotice] = useState(null);       // device rule that signed this device out
@@ -56,7 +62,7 @@ export default function App() {
       if (event === "PASSWORD_RECOVERY") setRecovery(true);
       setUser(u);
     });
-    const onHash = () => { setRoute(parseHash()); window.scrollTo(0, 0); };
+    const onHash = () => { setRoute(currentRoute()); window.scrollTo(0, 0); };
     addEventListener("hashchange", onHash);
     return () => { off(); removeEventListener("hashchange", onHash); };
   }, []);
@@ -105,7 +111,8 @@ export default function App() {
   }
 
   let page = null;
-  if (profile === undefined) page = null;
+  if (DASHBOARD) page = <Admin />;   // the admin panel needs no student profile; it checks admin rights itself
+  else if (profile === undefined) page = null;
   else if (!profile) page = <Onboarding onDone={setProfile} suggested={{ full_name: user?.user_metadata?.full_name || user?.user_metadata?.name || "" }} />;
   else if (route.page === "snap") page = <SnapPage onBack={() => go("")} />;
   else if (route.page === "profile") page = <Profile profile={profile} onSaved={setProfile} onBack={() => go("")} />;
@@ -121,17 +128,19 @@ export default function App() {
     <>
       {skip}
       <header className="top">
-        {route.page !== "home" && <button className="ghost small back-btn" onClick={() => (history.length > 1 ? history.back() : go(""))} aria-label={t("nav.back")}><span aria-hidden="true">{getLang() === "ar" ? "→" : "←"}</span> <span className="back-label">{t("nav.back")}</span></button>}
+        {!DASHBOARD && route.page !== "home" && <button className="ghost small back-btn" onClick={() => (history.length > 1 ? history.back() : go(""))} aria-label={t("nav.back")}><span aria-hidden="true">{getLang() === "ar" ? "→" : "←"}</span> <span className="back-label">{t("nav.back")}</span></button>}
         <a href="#" className="logo-link" aria-label="Mo3ed"><Logo small /></a>
+        {DASHBOARD && <span className="badge">{t("nav.admin")}</span>}
         {DEMO && <span className="badge">{t("nav.demo")}</span>}
         <span className="spacer" />
         <LangSwitch />
-        {teacher && PROFESSORS && <a href="#/teach" className="ghost small btn-link">{t("nav.teach")}</a>}
-        {admin && <a href="#/admin" className="ghost small btn-link">{t("nav.admin")}</a>}
-        {profile && <a href="#/profile" className="me-link" aria-label={t("prof.title")}><StudentPhoto profile={profile} size={36} /></a>}
+        {DASHBOARD && <a href={STUDENT_SITE} className="ghost small btn-link" target="_blank" rel="noopener">{t("nav.open_site")}</a>}
+        {!DASHBOARD && teacher && PROFESSORS && <a href="#/teach" className="ghost small btn-link">{t("nav.teach")}</a>}
+        {!DASHBOARD && admin && <a href="#/admin" className="ghost small btn-link">{t("nav.admin")}</a>}
+        {!DASHBOARD && profile && <a href="#/profile" className="me-link" aria-label={t("prof.title")}><StudentPhoto profile={profile} size={36} /></a>}
         <button className="ghost small" onClick={async () => { await api.signOut(); setUser(null); go(""); }}>{t("nav.signout")}</button>
       </header>
-      {profile && <UploadStatus onOpenDoc={(id) => go(`#/doc/${id}`)} />}
+      {!DASHBOARD && profile && <UploadStatus onOpenDoc={(id) => go(`#/doc/${id}`)} />}
       {page}
     </>
   );

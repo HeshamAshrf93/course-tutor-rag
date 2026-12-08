@@ -716,3 +716,6 @@ export function useLang() {
   useEffect(() => { listeners.add(setL); return () => listeners.delete(setL); }, []);
   return l;
 }
+
+Object.assign(DICT.ar, {"nav.open_site": "افتح المنصة"});
+Object.assign(DICT.en, {"nav.open_site": "Open Mo3ed"});
