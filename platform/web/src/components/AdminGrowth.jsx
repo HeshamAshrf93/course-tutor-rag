@@ -40,7 +40,7 @@ export function Discounts() {
     e.preventDefault();
     setBusy(true); setMsg(null);
     const value = f.type === "percent" ? { percent: Number(f.amount) } : { amount: Number(f.amount) };
-    try { await api.adminAction("admin_discount_grant", { email: f.email.trim(), ...value, note: f.note.trim() }); setMsg({ ok: true, text: t("disc.granted") }); setF({ ...f, email: "", note: "" }); load(); }
+    try { const r = await api.adminAction("admin_discount_grant", { email: f.email.trim(), ...value, note: f.note.trim() }); setMsg({ ok: true, text: r?.waiting_signup ? t("disc.granted_waiting") : t("disc.granted") }); setF({ ...f, email: "", note: "" }); load(); }
     catch (e2) { setMsg({ ok: false, text: errorText(e2) }); }
     finally { setBusy(false); }
   }
@@ -69,7 +69,7 @@ export function Discounts() {
                 <td dir="auto">{d.student?.full_name || "—"}<br /><span className="muted small-text" dir="ltr">{d.email}</span></td>
                 <td>{d.kind === "percent" ? t("disc.pct_every", { n: d.amount }) : `${d.amount} ${t("egp")}`}</td>
                 <td>{t(`disc.k.${d.kind}`)}{d.note && d.kind !== "share" ? <span className="muted small-text"> · {d.note}</span> : null}</td>
-                <td><span className={`chip ${d.status === "available" ? "ok" : ""}`}>{t(`disc.s.${d.status}`)}</span></td>
+                <td><span className={`chip ${d.status === "available" && !d.waiting_signup ? "ok" : ""}`}>{d.waiting_signup && d.status === "available" ? t("disc.s.waiting") : t(`disc.s.${d.status}`)}</span></td>
                 <td>{formatDate(d.created_at)}</td>
                 <td>{d.status === "available" && <button className="link" onClick={async () => { await api.adminAction("admin_discount_revoke", { id: d.id }).catch(() => {}); load(); }}>{t("disc.revoke")}</button>}</td>
               </tr>))}

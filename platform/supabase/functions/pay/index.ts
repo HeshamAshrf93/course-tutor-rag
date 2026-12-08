@@ -52,6 +52,7 @@ Deno.serve(async (req) => {
   if (expired?.length) await releaseDiscounts(svc, expired.map((r: any) => r.id));
 
   if (action === "info") {
+    await svc.rpc("claim_email_discounts", { p_user: uid });   // discounts given before this student signed up
     const { data: ds } = await svc.from("discounts").select("id, kind, amount, note").eq("user_id", uid).eq("status", "available");
     const fixedAvail = (ds ?? []).filter((d: any) => d.kind !== "percent").reduce((n: number, d: any) => n + d.amount, 0);
     const pctAvail = Math.max(0, ...(ds ?? []).filter((d: any) => d.kind === "percent").map((d: any) => d.amount));
@@ -179,20 +180,22 @@ Deno.serve(async (req) => {
     const amount = isPercent ? percent : Math.round(Number(body?.amount));
     const note = str(body?.note, 200);
     if (!email.includes("@") || !(isPercent || (amount >= 1 && amount <= PRICE))) return json(req, { error: "bad_request" }, 400);
+    // No account yet: keep the discount on the email; it moves to the account when they sign up.
     const { data: target } = await svc.rpc("user_id_by_email", { p_email: email });
-    if (!target) return json(req, { error: "student_not_found" }, 404);
-    const { data, error } = await svc.from("discounts").insert({ user_id: target, kind: isPercent ? "percent" : "personal", amount, note, created_by: uid }).select("*").single();
+    const { data, error } = await svc.from("discounts").insert({ user_id: target ?? null, email, kind: isPercent ? "percent" : "personal", amount, note, created_by: uid }).select("*").single();
     if (error) return json(req, { error: "upstream" }, 500);
-    return json(req, { discount: data });
+    if (target) await svc.rpc("claim_email_discounts", { p_user: target });   // already signed up but email confirmed later
+    return json(req, { discount: data, waiting_signup: !target });
   }
 
   if (action === "admin_discounts") {
-    const { data } = await svc.from("discounts").select("id, user_id, kind, amount, note, status, created_at, used_at")
+    const { data } = await svc.from("discounts").select("id, user_id, email, kind, amount, note, status, created_at, used_at")
       .order("created_at", { ascending: false }).limit(200);
     const rows = await Promise.all((data ?? []).map(async (d: any) => {
+      if (!d.user_id) return { ...d, student: null, waiting_signup: true };
       const { data: p } = await svc.from("profiles").select("full_name, university").eq("id", d.user_id).maybeSingle();
       const { data: e } = await svc.rpc("email_by_user_id", { p_user: d.user_id });
-      return { ...d, student: p, email: e };
+      return { ...d, student: p, email: e ?? d.email };
     }));
     return json(req, { discounts: rows });
   }
@@ -247,6 +250,7 @@ Deno.serve(async (req) => {
  */
 async function applyDiscounts(svc: any, uid: string, request: any): Promise<{ request: any; free: boolean }> {
   const price = request.original_amount ?? PRICE;
+  await svc.rpc("claim_email_discounts", { p_user: uid });
   // Fixed discounts (personal / share): used once. Reserved row by row so two requests can't share one.
   const { data: mine } = await svc.from("discounts").select("amount").eq("request_id", request.id).eq("status", "reserved");
   let fixed = (mine ?? []).reduce((n: number, d: any) => n + d.amount, 0);

@@ -719,3 +719,5 @@ export function useLang() {
 
 Object.assign(DICT.ar, {"nav.open_site": "افتح المنصة"});
 Object.assign(DICT.en, {"nav.open_site": "Open Mo3ed"});
+Object.assign(DICT.ar, {"disc.granted_waiting": "اتعمل الخصم. الإيميل ده لسه مش مسجّل، والخصم هيتفعّل لوحده أول ما يعمل حساب بيه.", "disc.s.waiting": "مستني يسجّل", "disc.lead": "اكتب إيميل الطالب، حتى لو لسه ما سجّلش. «مبلغ مرة واحدة» بيتخصم من أول مادة يدفعها، ولو المبلغ 500 المادة بتتفتح ببلاش. «نسبة على كل المواد» بتفضل شغالة على كل مادة لحد ما تلغيها. لو لسه ما سجّلش، الخصم بيستناه ويتفعّل أول ما يعمل حساب بنفس الإيميل."});
+Object.assign(DICT.en, {"disc.granted_waiting": "Discount created. This email isn't registered yet; the discount activates when they sign up with it.", "disc.s.waiting": "Waiting for sign-up", "disc.lead": "Enter the student's email, even if they haven't signed up yet. A one-time amount comes off the first subject they pay for (500 makes it free). A percent applies to every subject until you revoke it. If they haven't signed up, the discount waits and activates when they create an account with that email."});

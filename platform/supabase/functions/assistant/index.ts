@@ -27,7 +27,10 @@ Deno.serve(async (req) => {
     }
     if (name === "find_student") {
       const { data: id } = await svc.rpc("user_id_by_email", { p_email: str(a?.email, 200) });
-      if (!id) return { found: false };
+      if (!id) {
+        const { data: waiting } = await svc.from("discounts").select("kind, amount, status, note").is("user_id", null).eq("email", str(a?.email, 200).toLowerCase()).limit(30);
+        return { found: false, note: "Not signed up yet. Discounts can still be given to this email; they apply when the student signs up.", discounts_waiting_signup: waiting ?? [] };
+      }
       const [{ data: p }, { data: subs }, { data: ds }] = await Promise.all([
         svc.from("profiles").select("full_name, university, faculty, study_year, created_at").eq("id", id).maybeSingle(),
         svc.from("subjects").select("name, paid_until, created_at").eq("user_id", id).limit(30),
