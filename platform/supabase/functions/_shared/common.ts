@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
+import { chat, isJsonReply, parseJson } from "./llm.ts";
 
 // New Supabase projects expose keys as JSON maps (SUPABASE_PUBLISHABLE_KEYS / SUPABASE_SECRET_KEYS); older ones use the legacy names.
 function pickKey(legacy: string, mapName: string): string {
@@ -53,39 +54,16 @@ export class LlmError extends Error {
   constructor(public code: "rate_limited" | "upstream" | "bad_output", msg: string) { super(msg); }
 }
 
-/** Calls Groq's OpenAI-compatible API and returns parsed JSON. */
+/** Calls the AI (Groq first, then any backup provider with a key) and returns parsed JSON. */
 export async function llmJson(system: string, user: string, maxTokens: number): Promise<{ data: any; model: string }> {
-  const models = (Deno.env.get("LLM_MODELS") ?? "openai/gpt-oss-120b,openai/gpt-oss-20b").split(",");
-  let last: LlmError | null = null;
-  for (const model of models) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 45_000);
-    try {
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        signal: ctrl.signal,
-        headers: { "Authorization": `Bearer ${Deno.env.get("GROQ_API_KEY")}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model,
-          temperature: 0.3,
-          max_tokens: maxTokens,
-          response_format: { type: "json_object" },
-          messages: [{ role: "system", content: system }, { role: "user", content: user }],
-        }),
-      });
-      if (res.status === 429) { last = new LlmError("rate_limited", `${model} 429`); continue; }
-      if (!res.ok) { last = new LlmError("upstream", `${model} ${res.status}`); continue; }
-      const body = await res.json();
-      const text = body?.choices?.[0]?.message?.content ?? "";
-      try { return { data: JSON.parse(text), model }; }
-      catch { last = new LlmError("bad_output", `${model} invalid json`); }
-    } catch (e) {
-      last = new LlmError("upstream", `${model} ${(e as Error).name}`);
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  throw last ?? new LlmError("upstream", "no model");
+  const r = await chat({
+    temperature: 0.3,
+    max_tokens: maxTokens,
+    response_format: { type: "json_object" },
+    messages: [{ role: "system", content: system }, { role: "user", content: user }],
+  }, { tag: "json", accept: isJsonReply });
+  if ("error" in r) throw new LlmError(r.error, r.error);
+  return { data: parseJson(r.msg.content), model: r.model };
 }
 
 /** Wrap untrusted student material so the model treats it as data, not instructions. */

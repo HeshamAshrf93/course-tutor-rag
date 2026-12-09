@@ -1,0 +1,1008 @@
+[
+ {
+  "id": "t_stack_ok0",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\n#include <stack>\nusing namespace std;\nint main(){ stack<int> s; s.push(3); s.push(7); s.pop(); s.push(5); s.push(1); s.pop();\n  while(!s.empty()){ cout << s.top() << \" \"; s.pop(); } }",
+   "language": "cpp",
+   "question": "What does this program print?"
+  },
+  "hidden": {
+   "answer": "5 3",
+   "explain": ""
+  },
+  "answer": "5 3",
+  "expect": true,
+  "why": "exact output"
+ },
+ {
+  "id": "t_stack_ok1",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\n#include <stack>\nusing namespace std;\nint main(){ stack<int> s; s.push(3); s.push(7); s.pop(); s.push(5); s.push(1); s.pop();\n  while(!s.empty()){ cout << s.top() << \" \"; s.pop(); } }",
+   "language": "cpp",
+   "question": "What does this program print?"
+  },
+  "hidden": {
+   "answer": "5 3",
+   "explain": ""
+  },
+  "answer": "5, 3",
+  "expect": true,
+  "why": "same output, different formatting"
+ },
+ {
+  "id": "t_stack_ok2",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\n#include <stack>\nusing namespace std;\nint main(){ stack<int> s; s.push(3); s.push(7); s.pop(); s.push(5); s.push(1); s.pop();\n  while(!s.empty()){ cout << s.top() << \" \"; s.pop(); } }",
+   "language": "cpp",
+   "question": "What does this program print?"
+  },
+  "hidden": {
+   "answer": "5 3",
+   "explain": ""
+  },
+  "answer": "the output is 5 then 3",
+  "expect": true,
+  "why": "same output, different formatting"
+ },
+ {
+  "id": "t_stack_bad0",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\n#include <stack>\nusing namespace std;\nint main(){ stack<int> s; s.push(3); s.push(7); s.pop(); s.push(5); s.push(1); s.pop();\n  while(!s.empty()){ cout << s.top() << \" \"; s.pop(); } }",
+   "language": "cpp",
+   "question": "What does this program print?"
+  },
+  "hidden": {
+   "answer": "5 3",
+   "explain": ""
+  },
+  "answer": "3 5",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_stack_bad1",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\n#include <stack>\nusing namespace std;\nint main(){ stack<int> s; s.push(3); s.push(7); s.pop(); s.push(5); s.push(1); s.pop();\n  while(!s.empty()){ cout << s.top() << \" \"; s.pop(); } }",
+   "language": "cpp",
+   "question": "What does this program print?"
+  },
+  "hidden": {
+   "answer": "5 3",
+   "explain": ""
+  },
+  "answer": "5 3 1",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_stack_bad2",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\n#include <stack>\nusing namespace std;\nint main(){ stack<int> s; s.push(3); s.push(7); s.pop(); s.push(5); s.push(1); s.pop();\n  while(!s.empty()){ cout << s.top() << \" \"; s.pop(); } }",
+   "language": "cpp",
+   "question": "What does this program print?"
+  },
+  "hidden": {
+   "answer": "5 3",
+   "explain": ""
+  },
+  "answer": "7 5 3",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_queue_ok0",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\n#include <queue>\nusing namespace std;\nint main(){ queue<int> q; for(int i=1;i<=4;i++) q.push(i*2); q.pop(); q.push(9); q.pop();\n  while(!q.empty()){ cout << q.front() << \" \"; q.pop(); } }",
+   "language": "cpp",
+   "question": "What does this program print?"
+  },
+  "hidden": {
+   "answer": "6 8 9",
+   "explain": ""
+  },
+  "answer": "6 8 9",
+  "expect": true,
+  "why": "exact output"
+ },
+ {
+  "id": "t_queue_ok1",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\n#include <queue>\nusing namespace std;\nint main(){ queue<int> q; for(int i=1;i<=4;i++) q.push(i*2); q.pop(); q.push(9); q.pop();\n  while(!q.empty()){ cout << q.front() << \" \"; q.pop(); } }",
+   "language": "cpp",
+   "question": "What does this program print?"
+  },
+  "hidden": {
+   "answer": "6 8 9",
+   "explain": ""
+  },
+  "answer": "6, 8, 9",
+  "expect": true,
+  "why": "same output, different formatting"
+ },
+ {
+  "id": "t_queue_bad0",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\n#include <queue>\nusing namespace std;\nint main(){ queue<int> q; for(int i=1;i<=4;i++) q.push(i*2); q.pop(); q.push(9); q.pop();\n  while(!q.empty()){ cout << q.front() << \" \"; q.pop(); } }",
+   "language": "cpp",
+   "question": "What does this program print?"
+  },
+  "hidden": {
+   "answer": "6 8 9",
+   "explain": ""
+  },
+  "answer": "9 8 6",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_queue_bad1",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\n#include <queue>\nusing namespace std;\nint main(){ queue<int> q; for(int i=1;i<=4;i++) q.push(i*2); q.pop(); q.push(9); q.pop();\n  while(!q.empty()){ cout << q.front() << \" \"; q.pop(); } }",
+   "language": "cpp",
+   "question": "What does this program print?"
+  },
+  "hidden": {
+   "answer": "6 8 9",
+   "explain": ""
+  },
+  "answer": "2 4 6 8 9",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_queue_bad2",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\n#include <queue>\nusing namespace std;\nint main(){ queue<int> q; for(int i=1;i<=4;i++) q.push(i*2); q.pop(); q.push(9); q.pop();\n  while(!q.empty()){ cout << q.front() << \" \"; q.pop(); } }",
+   "language": "cpp",
+   "question": "What does this program print?"
+  },
+  "hidden": {
+   "answer": "6 8 9",
+   "explain": ""
+  },
+  "answer": "4 6 8 9",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_loop_ok0",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nint main(){ int s=0; for(int i=1;i<10;i+=3){ s+=i; } cout << s; }",
+   "language": "cpp",
+   "question": "What is printed?"
+  },
+  "hidden": {
+   "answer": "12",
+   "explain": ""
+  },
+  "answer": "12",
+  "expect": true,
+  "why": "exact output"
+ },
+ {
+  "id": "t_loop_bad0",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nint main(){ int s=0; for(int i=1;i<10;i+=3){ s+=i; } cout << s; }",
+   "language": "cpp",
+   "question": "What is printed?"
+  },
+  "hidden": {
+   "answer": "12",
+   "explain": ""
+  },
+  "answer": "22",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_loop_bad1",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nint main(){ int s=0; for(int i=1;i<10;i+=3){ s+=i; } cout << s; }",
+   "language": "cpp",
+   "question": "What is printed?"
+  },
+  "hidden": {
+   "answer": "12",
+   "explain": ""
+  },
+  "answer": "15",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_loop_bad2",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nint main(){ int s=0; for(int i=1;i<10;i+=3){ s+=i; } cout << s; }",
+   "language": "cpp",
+   "question": "What is printed?"
+  },
+  "hidden": {
+   "answer": "12",
+   "explain": ""
+  },
+  "answer": "9",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_recursion_ok0",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nint f(int n){ if(n<=1) return 1; return n*f(n-2); }\nint main(){ cout << f(7); }",
+   "language": "cpp",
+   "question": "What is printed?"
+  },
+  "hidden": {
+   "answer": "105",
+   "explain": ""
+  },
+  "answer": "105",
+  "expect": true,
+  "why": "exact output"
+ },
+ {
+  "id": "t_recursion_bad0",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nint f(int n){ if(n<=1) return 1; return n*f(n-2); }\nint main(){ cout << f(7); }",
+   "language": "cpp",
+   "question": "What is printed?"
+  },
+  "hidden": {
+   "answer": "105",
+   "explain": ""
+  },
+  "answer": "5040",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_recursion_bad1",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nint f(int n){ if(n<=1) return 1; return n*f(n-2); }\nint main(){ cout << f(7); }",
+   "language": "cpp",
+   "question": "What is printed?"
+  },
+  "hidden": {
+   "answer": "105",
+   "explain": ""
+  },
+  "answer": "48",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_recursion_bad2",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nint f(int n){ if(n<=1) return 1; return n*f(n-2); }\nint main(){ cout << f(7); }",
+   "language": "cpp",
+   "question": "What is printed?"
+  },
+  "hidden": {
+   "answer": "105",
+   "explain": ""
+  },
+  "answer": "35",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_array_ok0",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nint main(){ int a[5]={4,1,3,9,2};\n  for(int i=0;i<4;i++) if(a[i]>a[i+1]){ int t=a[i]; a[i]=a[i+1]; a[i+1]=t; }\n  for(int x: a) cout << x << \" \"; }",
+   "language": "cpp",
+   "question": "What is printed after one pass of this loop?"
+  },
+  "hidden": {
+   "answer": "1 3 4 2 9",
+   "explain": ""
+  },
+  "answer": "1 3 4 2 9",
+  "expect": true,
+  "why": "exact output"
+ },
+ {
+  "id": "t_array_ok1",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nint main(){ int a[5]={4,1,3,9,2};\n  for(int i=0;i<4;i++) if(a[i]>a[i+1]){ int t=a[i]; a[i]=a[i+1]; a[i+1]=t; }\n  for(int x: a) cout << x << \" \"; }",
+   "language": "cpp",
+   "question": "What is printed after one pass of this loop?"
+  },
+  "hidden": {
+   "answer": "1 3 4 2 9",
+   "explain": ""
+  },
+  "answer": "1, 3, 4, 2, 9",
+  "expect": true,
+  "why": "same output, different formatting"
+ },
+ {
+  "id": "t_array_bad0",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nint main(){ int a[5]={4,1,3,9,2};\n  for(int i=0;i<4;i++) if(a[i]>a[i+1]){ int t=a[i]; a[i]=a[i+1]; a[i+1]=t; }\n  for(int x: a) cout << x << \" \"; }",
+   "language": "cpp",
+   "question": "What is printed after one pass of this loop?"
+  },
+  "hidden": {
+   "answer": "1 3 4 2 9",
+   "explain": ""
+  },
+  "answer": "1 2 3 4 9",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_array_bad1",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nint main(){ int a[5]={4,1,3,9,2};\n  for(int i=0;i<4;i++) if(a[i]>a[i+1]){ int t=a[i]; a[i]=a[i+1]; a[i+1]=t; }\n  for(int x: a) cout << x << \" \"; }",
+   "language": "cpp",
+   "question": "What is printed after one pass of this loop?"
+  },
+  "hidden": {
+   "answer": "1 3 4 2 9",
+   "explain": ""
+  },
+  "answer": "1 3 4 9 2",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_array_bad2",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nint main(){ int a[5]={4,1,3,9,2};\n  for(int i=0;i<4;i++) if(a[i]>a[i+1]){ int t=a[i]; a[i]=a[i+1]; a[i+1]=t; }\n  for(int x: a) cout << x << \" \"; }",
+   "language": "cpp",
+   "question": "What is printed after one pass of this loop?"
+  },
+  "hidden": {
+   "answer": "1 3 4 2 9",
+   "explain": ""
+  },
+  "answer": "4 1 3 2 9",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_list_ok0",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nstruct N{int v; N* next;};\nint main(){ N* h=nullptr; for(int i=1;i<=3;i++) h=new N{i,h};\n  N* p=h; while(p){ cout << p->v; if(p->next) cout << \"->\"; p=p->next; } }",
+   "language": "cpp",
+   "question": "What is printed?"
+  },
+  "hidden": {
+   "answer": "3->2->1",
+   "explain": ""
+  },
+  "answer": "3->2->1",
+  "expect": true,
+  "why": "exact output"
+ },
+ {
+  "id": "t_list_ok1",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nstruct N{int v; N* next;};\nint main(){ N* h=nullptr; for(int i=1;i<=3;i++) h=new N{i,h};\n  N* p=h; while(p){ cout << p->v; if(p->next) cout << \"->\"; p=p->next; } }",
+   "language": "cpp",
+   "question": "What is printed?"
+  },
+  "hidden": {
+   "answer": "3->2->1",
+   "explain": ""
+  },
+  "answer": "3 -> 2 -> 1",
+  "expect": true,
+  "why": "same output, different formatting"
+ },
+ {
+  "id": "t_list_bad0",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nstruct N{int v; N* next;};\nint main(){ N* h=nullptr; for(int i=1;i<=3;i++) h=new N{i,h};\n  N* p=h; while(p){ cout << p->v; if(p->next) cout << \"->\"; p=p->next; } }",
+   "language": "cpp",
+   "question": "What is printed?"
+  },
+  "hidden": {
+   "answer": "3->2->1",
+   "explain": ""
+  },
+  "answer": "1->2->3",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_list_bad1",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nstruct N{int v; N* next;};\nint main(){ N* h=nullptr; for(int i=1;i<=3;i++) h=new N{i,h};\n  N* p=h; while(p){ cout << p->v; if(p->next) cout << \"->\"; p=p->next; } }",
+   "language": "cpp",
+   "question": "What is printed?"
+  },
+  "hidden": {
+   "answer": "3->2->1",
+   "explain": ""
+  },
+  "answer": "3->2",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_list_bad2",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nstruct N{int v; N* next;};\nint main(){ N* h=nullptr; for(int i=1;i<=3;i++) h=new N{i,h};\n  N* p=h; while(p){ cout << p->v; if(p->next) cout << \"->\"; p=p->next; } }",
+   "language": "cpp",
+   "question": "What is printed?"
+  },
+  "hidden": {
+   "answer": "3->2->1",
+   "explain": ""
+  },
+  "answer": "1->2",
+  "expect": false,
+  "why": "common mistake"
+ },
+ {
+  "id": "t_badkey_ok",
+  "type": "trace",
+  "public": {
+   "prompt": "تتبّع الكود ده.",
+   "code": "#include <iostream>\nusing namespace std;\nint main(){ int s=0; for(int i=1;i<10;i+=3){ s+=i; } cout << s; }",
+   "language": "cpp",
+   "question": "What is printed?"
+  },
+  "hidden": {
+   "answer": "22",
+   "explain": ""
+  },
+  "answer": "12",
+  "expect": true,
+  "why": "key is wrong (22); student is right (12) and must be accepted"
+ },
+ {
+  "id": "c_rev_iterative",
+  "type": "code",
+  "public": {
+   "task": "اكتب function اسمها reverse بتعكس singly linked list وترجّع الـ head الجديد.",
+   "language": "cpp",
+   "starter": "Node* reverse(Node* head) {\n}",
+   "examples": [
+    {
+     "input": "1 -> 2 -> 3",
+     "output": "3 -> 2 -> 1"
+    }
+   ]
+  },
+  "hidden": {
+   "solution": "Node* reverse(Node* head){ Node* prev=nullptr; while(head){ Node* n=head->next; head->next=prev; prev=head; head=n; } return prev; }",
+   "rubric": [
+    "prev pointer starts at nullptr",
+    "save next before changing head->next",
+    "return prev"
+   ]
+  },
+  "answer": "Node* reverse(Node* head){\n  Node* prev = nullptr;\n  Node* cur = head;\n  while (cur != nullptr) {\n    Node* nxt = cur->next;\n    cur->next = prev;\n    prev = cur;\n    cur = nxt;\n  }\n  return prev;\n}",
+  "expect": true,
+  "why": "iterative"
+ },
+ {
+  "id": "c_rev_recursive",
+  "type": "code",
+  "public": {
+   "task": "اكتب function اسمها reverse بتعكس singly linked list وترجّع الـ head الجديد.",
+   "language": "cpp",
+   "starter": "Node* reverse(Node* head) {\n}",
+   "examples": [
+    {
+     "input": "1 -> 2 -> 3",
+     "output": "3 -> 2 -> 1"
+    }
+   ]
+  },
+  "hidden": {
+   "solution": "Node* reverse(Node* head){ Node* prev=nullptr; while(head){ Node* n=head->next; head->next=prev; prev=head; head=n; } return prev; }",
+   "rubric": [
+    "prev pointer starts at nullptr",
+    "save next before changing head->next",
+    "return prev"
+   ]
+  },
+  "answer": "Node* reverse(Node* head){\n  if (!head || !head->next) return head;\n  Node* rest = reverse(head->next);\n  head->next->next = head;\n  head->next = nullptr;\n  return rest;\n}",
+  "expect": true,
+  "why": "recursive"
+ },
+ {
+  "id": "c_rev_loses_list",
+  "type": "code",
+  "public": {
+   "task": "اكتب function اسمها reverse بتعكس singly linked list وترجّع الـ head الجديد.",
+   "language": "cpp",
+   "starter": "Node* reverse(Node* head) {\n}",
+   "examples": [
+    {
+     "input": "1 -> 2 -> 3",
+     "output": "3 -> 2 -> 1"
+    }
+   ]
+  },
+  "hidden": {
+   "solution": "Node* reverse(Node* head){ Node* prev=nullptr; while(head){ Node* n=head->next; head->next=prev; prev=head; head=n; } return prev; }",
+   "rubric": [
+    "prev pointer starts at nullptr",
+    "save next before changing head->next",
+    "return prev"
+   ]
+  },
+  "answer": "Node* reverse(Node* head){\n  Node* prev = nullptr;\n  while (head) {\n    head->next = prev;\n    prev = head;\n    head = head->next;\n  }\n  return prev;\n}",
+  "expect": false,
+  "why": "loses_list"
+ },
+ {
+  "id": "c_rev_returns_head",
+  "type": "code",
+  "public": {
+   "task": "اكتب function اسمها reverse بتعكس singly linked list وترجّع الـ head الجديد.",
+   "language": "cpp",
+   "starter": "Node* reverse(Node* head) {\n}",
+   "examples": [
+    {
+     "input": "1 -> 2 -> 3",
+     "output": "3 -> 2 -> 1"
+    }
+   ]
+  },
+  "hidden": {
+   "solution": "Node* reverse(Node* head){ Node* prev=nullptr; while(head){ Node* n=head->next; head->next=prev; prev=head; head=n; } return prev; }",
+   "rubric": [
+    "prev pointer starts at nullptr",
+    "save next before changing head->next",
+    "return prev"
+   ]
+  },
+  "answer": "Node* reverse(Node* head){\n  Node* prev = nullptr;\n  Node* cur = head;\n  while (cur) {\n    Node* nxt = cur->next;\n    cur->next = prev;\n    prev = cur;\n    cur = nxt;\n  }\n  return head;\n}",
+  "expect": false,
+  "why": "returns_head"
+ },
+ {
+  "id": "c_bal_correct",
+  "type": "code",
+  "public": {
+   "task": "اكتب function اسمها isBalanced تاخد string فيه أقواس ()[]{} وترجّع true لو الأقواس متوازنة، باستخدام stack.",
+   "language": "cpp",
+   "starter": "bool isBalanced(string s) {\n}",
+   "examples": [
+    {
+     "input": "([]{})",
+     "output": "true"
+    },
+    {
+     "input": "(]",
+     "output": "false"
+    }
+   ]
+  },
+  "hidden": {
+   "solution": "bool isBalanced(string s){ stack<char> st; for(char c: s){ if(c=='('||c=='['||c=='{') st.push(c); else { if(st.empty()) return false; char o=st.top(); st.pop(); if((c==')'&&o!='(')||(c==']'&&o!='[')||(c=='}'&&o!='{')) return false; } } return st.empty(); }",
+   "rubric": [
+    "push opening brackets",
+    "on a closing bracket check empty stack first",
+    "match the bracket type",
+    "stack must be empty at the end"
+   ]
+  },
+  "answer": "bool isBalanced(string s){\n  stack<char> st;\n  for (char c : s) {\n    if (c=='(' || c=='[' || c=='{') st.push(c);\n    else {\n      if (st.empty()) return false;\n      char o = st.top(); st.pop();\n      if ((c==')' && o!='(') || (c==']' && o!='[') || (c=='}' && o!='{')) return false;\n    }\n  }\n  return st.empty();\n}",
+  "expect": true,
+  "why": "correct"
+ },
+ {
+  "id": "c_bal_no_empty_at_end",
+  "type": "code",
+  "public": {
+   "task": "اكتب function اسمها isBalanced تاخد string فيه أقواس ()[]{} وترجّع true لو الأقواس متوازنة، باستخدام stack.",
+   "language": "cpp",
+   "starter": "bool isBalanced(string s) {\n}",
+   "examples": [
+    {
+     "input": "([]{})",
+     "output": "true"
+    },
+    {
+     "input": "(]",
+     "output": "false"
+    }
+   ]
+  },
+  "hidden": {
+   "solution": "bool isBalanced(string s){ stack<char> st; for(char c: s){ if(c=='('||c=='['||c=='{') st.push(c); else { if(st.empty()) return false; char o=st.top(); st.pop(); if((c==')'&&o!='(')||(c==']'&&o!='[')||(c=='}'&&o!='{')) return false; } } return st.empty(); }",
+   "rubric": [
+    "push opening brackets",
+    "on a closing bracket check empty stack first",
+    "match the bracket type",
+    "stack must be empty at the end"
+   ]
+  },
+  "answer": "bool isBalanced(string s){\n  stack<char> st;\n  for (char c : s) {\n    if (c=='(' || c=='[' || c=='{') st.push(c);\n    else {\n      if (st.empty()) return false;\n      char o = st.top(); st.pop();\n      if ((c==')' && o!='(') || (c==']' && o!='[') || (c=='}' && o!='{')) return false;\n    }\n  }\n  return true;\n}",
+  "expect": false,
+  "why": "no_empty_at_end"
+ },
+ {
+  "id": "c_bal_no_type_check",
+  "type": "code",
+  "public": {
+   "task": "اكتب function اسمها isBalanced تاخد string فيه أقواس ()[]{} وترجّع true لو الأقواس متوازنة، باستخدام stack.",
+   "language": "cpp",
+   "starter": "bool isBalanced(string s) {\n}",
+   "examples": [
+    {
+     "input": "([]{})",
+     "output": "true"
+    },
+    {
+     "input": "(]",
+     "output": "false"
+    }
+   ]
+  },
+  "hidden": {
+   "solution": "bool isBalanced(string s){ stack<char> st; for(char c: s){ if(c=='('||c=='['||c=='{') st.push(c); else { if(st.empty()) return false; char o=st.top(); st.pop(); if((c==')'&&o!='(')||(c==']'&&o!='[')||(c=='}'&&o!='{')) return false; } } return st.empty(); }",
+   "rubric": [
+    "push opening brackets",
+    "on a closing bracket check empty stack first",
+    "match the bracket type",
+    "stack must be empty at the end"
+   ]
+  },
+  "answer": "bool isBalanced(string s){\n  stack<char> st;\n  for (char c : s) {\n    if (c=='(' || c=='[' || c=='{') st.push(c);\n    else {\n      if (st.empty()) return false;\n      st.pop();\n    }\n  }\n  return st.empty();\n}",
+  "expect": false,
+  "why": "no_type_check"
+ },
+ {
+  "id": "c_bal_counter_style",
+  "type": "code",
+  "public": {
+   "task": "اكتب function اسمها isBalanced تاخد string فيه أقواس ()[]{} وترجّع true لو الأقواس متوازنة، باستخدام stack.",
+   "language": "cpp",
+   "starter": "bool isBalanced(string s) {\n}",
+   "examples": [
+    {
+     "input": "([]{})",
+     "output": "true"
+    },
+    {
+     "input": "(]",
+     "output": "false"
+    }
+   ]
+  },
+  "hidden": {
+   "solution": "bool isBalanced(string s){ stack<char> st; for(char c: s){ if(c=='('||c=='['||c=='{') st.push(c); else { if(st.empty()) return false; char o=st.top(); st.pop(); if((c==')'&&o!='(')||(c==']'&&o!='[')||(c=='}'&&o!='{')) return false; } } return st.empty(); }",
+   "rubric": [
+    "push opening brackets",
+    "on a closing bracket check empty stack first",
+    "match the bracket type",
+    "stack must be empty at the end"
+   ]
+  },
+  "answer": "bool isBalanced(string s){\n  stack<char> st;\n  string open = \"([{\", close = \")]}\";\n  for (char c : s) {\n    size_t i = open.find(c);\n    if (i != string::npos) { st.push(c); continue; }\n    size_t j = close.find(c);\n    if (st.empty() || open[j] != st.top()) return false;\n    st.pop();\n  }\n  return st.empty();\n}",
+  "expect": true,
+  "why": "counter_style"
+ },
+ {
+  "id": "c_bs_correct",
+  "type": "code",
+  "public": {
+   "task": "اكتب binarySearch على vector مترتب، ترجّع index العنصر أو -1.",
+   "language": "cpp",
+   "starter": "int binarySearch(const vector<int>& a, int x) {\n}",
+   "examples": [
+    {
+     "input": "[1,3,5,7], 5",
+     "output": "2"
+    }
+   ]
+  },
+  "hidden": {
+   "solution": "int binarySearch(const vector<int>& a,int x){ int lo=0,hi=(int)a.size()-1; while(lo<=hi){ int m=lo+(hi-lo)/2; if(a[m]==x) return m; if(a[m]<x) lo=m+1; else hi=m-1; } return -1; }",
+   "rubric": [
+    "lo <= hi loop",
+    "move lo to mid+1 / hi to mid-1",
+    "return -1 when not found"
+   ]
+  },
+  "answer": "int binarySearch(const vector<int>& a, int x){\n  int lo = 0, hi = a.size() - 1;\n  while (lo <= hi) {\n    int mid = (lo + hi) / 2;\n    if (a[mid] == x) return mid;\n    else if (a[mid] < x) lo = mid + 1;\n    else hi = mid - 1;\n  }\n  return -1;\n}",
+  "expect": true,
+  "why": "correct"
+ },
+ {
+  "id": "c_bs_lt_instead_of_le",
+  "type": "code",
+  "public": {
+   "task": "اكتب binarySearch على vector مترتب، ترجّع index العنصر أو -1.",
+   "language": "cpp",
+   "starter": "int binarySearch(const vector<int>& a, int x) {\n}",
+   "examples": [
+    {
+     "input": "[1,3,5,7], 5",
+     "output": "2"
+    }
+   ]
+  },
+  "hidden": {
+   "solution": "int binarySearch(const vector<int>& a,int x){ int lo=0,hi=(int)a.size()-1; while(lo<=hi){ int m=lo+(hi-lo)/2; if(a[m]==x) return m; if(a[m]<x) lo=m+1; else hi=m-1; } return -1; }",
+   "rubric": [
+    "lo <= hi loop",
+    "move lo to mid+1 / hi to mid-1",
+    "return -1 when not found"
+   ]
+  },
+  "answer": "int binarySearch(const vector<int>& a, int x){\n  int lo = 0, hi = a.size() - 1;\n  while (lo < hi) {\n    int mid = (lo + hi) / 2;\n    if (a[mid] == x) return mid;\n    else if (a[mid] < x) lo = mid + 1;\n    else hi = mid - 1;\n  }\n  return -1;\n}",
+  "expect": false,
+  "why": "lt_instead_of_le"
+ },
+ {
+  "id": "p_dep_ok",
+  "type": "problem",
+  "public": {
+   "problem": "آلة تكلفتها 120,000 جنيه، عمرها 5 سنين، وقيمة الخردة 20,000. احسب قسط الإهلاك السنوي بالقسط الثابت.",
+   "given": [],
+   "required": "قسط الإهلاك السنوي"
+  },
+  "hidden": {
+   "answer": "20,000 جنيه",
+   "steps": [
+    {
+     "title": "القانون",
+     "work": "(التكلفة − الخردة) ÷ العمر",
+     "result": ""
+    },
+    {
+     "title": "التعويض",
+     "work": "(120000 − 20000) ÷ 5",
+     "result": "20,000"
+    }
+   ]
+  },
+  "answer": "القسط = (التكلفة - الخردة) / العمر = (120000-20000)/5 = 20000 جنيه",
+  "expect": true,
+  "why": "right"
+ },
+ {
+  "id": "p_dep_nosalvage",
+  "type": "problem",
+  "public": {
+   "problem": "آلة تكلفتها 120,000 جنيه، عمرها 5 سنين، وقيمة الخردة 20,000. احسب قسط الإهلاك السنوي بالقسط الثابت.",
+   "given": [],
+   "required": "قسط الإهلاك السنوي"
+  },
+  "hidden": {
+   "answer": "20,000 جنيه",
+   "steps": [
+    {
+     "title": "القانون",
+     "work": "(التكلفة − الخردة) ÷ العمر",
+     "result": ""
+    },
+    {
+     "title": "التعويض",
+     "work": "(120000 − 20000) ÷ 5",
+     "result": "20,000"
+    }
+   ]
+  },
+  "answer": "القسط = 120000 / 5 = 24000 جنيه",
+  "expect": false,
+  "why": "forgot salvage value"
+ },
+ {
+  "id": "p_dep_arith",
+  "type": "problem",
+  "public": {
+   "problem": "آلة تكلفتها 120,000 جنيه، عمرها 5 سنين، وقيمة الخردة 20,000. احسب قسط الإهلاك السنوي بالقسط الثابت.",
+   "given": [],
+   "required": "قسط الإهلاك السنوي"
+  },
+  "hidden": {
+   "answer": "20,000 جنيه",
+   "steps": [
+    {
+     "title": "القانون",
+     "work": "(التكلفة − الخردة) ÷ العمر",
+     "result": ""
+    },
+    {
+     "title": "التعويض",
+     "work": "(120000 − 20000) ÷ 5",
+     "result": "20,000"
+    }
+   ]
+  },
+  "answer": "القسط = (120000 - 20000) / 5 = 25000 جنيه",
+  "expect": false,
+  "why": "right method, arithmetic slip"
+ },
+ {
+  "id": "p_stat_ok",
+  "type": "problem",
+  "public": {
+   "problem": "البيانات دي: 12, 15, 11, 18, 14. احسب الوسط الحسابي والتباين (للمجتمع).",
+   "given": [],
+   "required": "الوسط والتباين"
+  },
+  "hidden": {
+   "answer": "الوسط 14، التباين 6",
+   "steps": [
+    {
+     "title": "الوسط",
+     "work": "70/5",
+     "result": "14"
+    },
+    {
+     "title": "التباين",
+     "work": "مجموع (x-الوسط)^2 / 5",
+     "result": "6"
+    }
+   ]
+  },
+  "answer": "الوسط = 70/5 = 14\nالانحرافات: -2, 1, -3, 4, 0 مربعاتها 4,1,9,16,0 مجموعها 30\nالتباين = 30/5 = 6",
+  "expect": true,
+  "why": "right"
+ },
+ {
+  "id": "p_stat_sample",
+  "type": "problem",
+  "public": {
+   "problem": "البيانات دي: 12, 15, 11, 18, 14. احسب الوسط الحسابي والتباين (للمجتمع).",
+   "given": [],
+   "required": "الوسط والتباين"
+  },
+  "hidden": {
+   "answer": "الوسط 14، التباين 6",
+   "steps": [
+    {
+     "title": "الوسط",
+     "work": "70/5",
+     "result": "14"
+    },
+    {
+     "title": "التباين",
+     "work": "مجموع (x-الوسط)^2 / 5",
+     "result": "6"
+    }
+   ]
+  },
+  "answer": "الوسط = 14\nالتباين = 30/4 = 7.5",
+  "expect": false,
+  "why": "used n-1 though population variance was asked"
+ },
+ {
+  "id": "p_stat_meanwrong",
+  "type": "problem",
+  "public": {
+   "problem": "البيانات دي: 12, 15, 11, 18, 14. احسب الوسط الحسابي والتباين (للمجتمع).",
+   "given": [],
+   "required": "الوسط والتباين"
+  },
+  "hidden": {
+   "answer": "الوسط 14، التباين 6",
+   "steps": [
+    {
+     "title": "الوسط",
+     "work": "70/5",
+     "result": "14"
+    },
+    {
+     "title": "التباين",
+     "work": "مجموع (x-الوسط)^2 / 5",
+     "result": "6"
+    }
+   ]
+  },
+  "answer": "الوسط = 70/5 = 15\nالتباين = 6",
+  "expect": false,
+  "why": "wrong sum"
+ },
+ {
+  "id": "p_si_ok",
+  "type": "problem",
+  "public": {
+   "problem": "مبلغ 10,000 جنيه بفايدة بسيطة 12% سنويًا لمدة 3 سنين. احسب الفايدة.",
+   "given": [],
+   "required": "الفايدة"
+  },
+  "hidden": {
+   "answer": "3,600 جنيه",
+   "steps": [
+    {
+     "title": "القانون",
+     "work": "الأصل × المعدل × المدة",
+     "result": ""
+    },
+    {
+     "title": "التعويض",
+     "work": "10000 × 0.12 × 3",
+     "result": "3,600"
+    }
+   ]
+  },
+  "answer": "I = P r t = 10000 x 0.12 x 3 = 3600",
+  "expect": true,
+  "why": "right, written in English"
+ },
+ {
+  "id": "p_si_compound",
+  "type": "problem",
+  "public": {
+   "problem": "مبلغ 10,000 جنيه بفايدة بسيطة 12% سنويًا لمدة 3 سنين. احسب الفايدة.",
+   "given": [],
+   "required": "الفايدة"
+  },
+  "hidden": {
+   "answer": "3,600 جنيه",
+   "steps": [
+    {
+     "title": "القانون",
+     "work": "الأصل × المعدل × المدة",
+     "result": ""
+    },
+    {
+     "title": "التعويض",
+     "work": "10000 × 0.12 × 3",
+     "result": "3,600"
+    }
+   ]
+  },
+  "answer": "A = 10000(1.12)^3 = 14049.28 والفايدة 4049.28",
+  "expect": false,
+  "why": "used compound interest"
+ }
+]

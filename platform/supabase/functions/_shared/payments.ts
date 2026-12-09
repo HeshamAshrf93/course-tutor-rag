@@ -1,6 +1,14 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 
-export const ACCESS_DAYS = Number(Deno.env.get("SUBJECT_ACCESS_DAYS") ?? "180");
+import { ACCESS_OF, accessUntil, cleanTerms, isPlan, type PlanId, PLANS, type TermSettings } from "./plans.ts";
+
+const PLAN_AR: Record<string, string> = { term: "مادة الترم", summer: "كورس صيفي (5 أسابيع)", review: "المراجعة النهائية", upgrade: "ترقية من المراجعة للترم", bundle3: "باقة 3 مواد" };
+
+/** Term end dates set by the admin (falls back to the defaults). */
+export async function termSettings(svc: SupabaseClient): Promise<TermSettings> {
+  const { data } = await svc.from("app_settings").select("value").eq("key", "term_ends").maybeSingle();
+  return cleanTerms(data?.value);
+}
 export const METHOD_AR: Record<string, string> = { vodafone_cash: "فودافون كاش", instapay: "إنستا باي" };
 
 /**
@@ -12,11 +20,18 @@ export async function reviewPayment(svc: SupabaseClient, requestId: string, appr
     .update({ status: approve ? "approved" : "rejected", reject_reason: approve ? null : reason, reviewed_at: new Date().toISOString(), reviewed_by: reviewerId })
     .eq("id", requestId).eq("status", "submitted").select("*").maybeSingle();
   if (!r) return null;
+  // Discounts reserved for this request: used when approved, back to the student when rejected.
+  if (approve) await svc.from("discounts").update({ status: "used", used_at: new Date().toISOString() }).eq("request_id", r.id).eq("status", "reserved");
+  else await svc.from("discounts").update({ status: "available", request_id: null }).eq("request_id", r.id).eq("status", "reserved");
   if (approve) {
+    const plan: PlanId = isPlan(r.plan) ? r.plan : "term";
     const { data: s } = await svc.from("subjects").select("paid_until").eq("id", r.subject_id).single();
-    const base = s?.paid_until && new Date(s.paid_until) > new Date() ? new Date(s.paid_until) : new Date();
-    const until = new Date(base.getTime() + ACCESS_DAYS * 86400e3).toISOString();
-    await svc.from("subjects").update({ paid_until: until }).eq("id", r.subject_id);
+    const until = accessUntil(plan, new Date(), s?.paid_until ? new Date(s.paid_until) : null, await termSettings(svc));
+    await svc.from("subjects").update({ paid_until: until.toISOString(), access_plan: ACCESS_OF[plan] }).eq("id", r.subject_id);
+    // A bundle opens this subject and leaves credits for the others, valid until the same term ends.
+    if (plan === "bundle3") {
+      await svc.from("subject_credits").insert({ user_id: r.user_id, request_id: r.id, total: PLANS.bundle3.credits ?? 3, used: 1, expires_at: until.toISOString() });
+    }
   }
   return r;
 }
@@ -44,12 +59,13 @@ export function requestText(r: any, studentName?: string, subjectName?: string) 
     `💳 طلب دفع ${r.ref}`,
     studentName ? `الطالب: ${studentName}` : "",
     subjectName ? `المادة: ${subjectName}` : "",
+    `النوع: ${PLAN_AR[r.plan] ?? "مادة الترم"}`,
     `المبلغ: ${r.amount} جنيه عن طريق ${METHOD_AR[r.method] ?? r.method}`,
     `من: ${r.sender}`,
     `رقم العملية: ${r.txn_ref}`,
     "",
     "اتأكد من رسالة المحفظة إن المبلغ ورقم العملية والرقم مطابقين، وبعدين دوس.",
-  ].filter((l, i) => l || i === 6).join("\n");
+  ].filter((l, i) => l || i === 7).join("\n");
 }
 
 export const reviewButtons = (id: string) => ({

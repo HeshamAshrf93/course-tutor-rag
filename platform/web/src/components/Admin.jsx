@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Assistant, Discounts, ExamBank, FraudBadge, ShareClaims, TermDates } from "./AdminGrowth.jsx";
+import Evals from "./Evals.jsx";
 import { api, errorText } from "../lib/api.js";
 import { getLang, t, useLang } from "../lib/i18n.js";
 import { Funnel, LineChart, Meter } from "./Charts.jsx";
@@ -31,6 +33,7 @@ function Kpi({ icon, label, value, delta, note }) {
 export default function Admin() {
   useLang();
   const [allowed, setAllowed] = useState(null);
+  const [tick, setTick] = useState(0);   // bumped after the assistant changes something, so the lists below reload
   const [days, setDays] = useState(30);
   const [ov, setOv] = useState(null);
   const [name, setName] = useState("");
@@ -98,7 +101,7 @@ export default function Admin() {
         </>
       )}
 
-      <Payments onReviewed={loadOv} />
+      <Payments key={`p${tick}`} onReviewed={loadOv} />
 
       {ov && (
         <>
@@ -106,7 +109,7 @@ export default function Admin() {
             <section className="card" id="universities" aria-labelledby="uni-h">
               <h2 id="uni-h" className="card-title"><Icon name="bank" /> {t("owner.universities")}</h2>
               {ov.universities.length === 0 ? <p className="muted">{t("owner.none")}</p> : (
-                <div className="table-wrap"><table className="data-table">
+                <div className="table-wrap" tabIndex={0} role="region" aria-label={`${t("admin.table")} 1`}><table className="data-table">
                   <thead><tr><th scope="col">{t("teach.university")}</th><th scope="col">{t("teach.faculty")}</th><th scope="col">{t("teach.members")}</th><th scope="col">{t("teach.paid")}</th><th scope="col">{t("owner.due")}</th><th scope="col">{t("owner.status")}</th></tr></thead>
                   <tbody>{ov.universities.map((u, i) => (
                     <tr key={i}><td dir="auto">{u.university}</td><td dir="auto">{u.faculty}</td><td>{n(u.students)}</td><td>{n(u.paid)}</td><td>{egp(u.due)}</td>
@@ -117,7 +120,7 @@ export default function Admin() {
             <section className="card" aria-labelledby="top-h">
               <h2 id="top-h" className="card-title"><Icon name="bars" /> {t("owner.top_subjects")}</h2>
               {ov.top_subjects.length === 0 ? <p className="muted">{t("owner.none")}</p> : (
-                <div className="table-wrap"><table className="data-table">
+                <div className="table-wrap" tabIndex={0} role="region" aria-label={`${t("admin.table")} 2`}><table className="data-table">
                   <thead><tr><th scope="col">#</th><th scope="col">{t("owner.subject")}</th><th scope="col">{t("teach.members")}</th><th scope="col">{t("owner.lessons_week")}</th><th scope="col">{t("teach.col_acc")}</th></tr></thead>
                   <tbody>{ov.top_subjects.map((s, i) => (
                     <tr key={i}><td>{i + 1}</td><td dir="auto">{s.name}</td><td>{n(s.students)}</td><td>{n(s.lessons)}</td>
@@ -150,6 +153,12 @@ export default function Admin() {
         </>
       )}
 
+      <Evals />
+      <Assistant onChanged={() => { setTick((n) => n + 1); loadOv(); }} />
+      <Discounts key={`d${tick}`} />
+      <TermDates />
+      <ExamBank />
+      <ShareClaims key={`s${tick}`} />
       <StudentTools />
     </main>
   );
@@ -185,22 +194,23 @@ function Payments({ onReviewed }) {
       </div>
       <p role="status" className="ok">{msg}</p>
       {rows === null ? <p className="muted">{t("loading")}</p> : rows.length === 0 ? <p className="muted">{t("admin.empty")}</p> : (
-        <div className="table-wrap"><table className="data-table pay-table">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label={`${t("admin.table")} 3`}><table className="data-table pay-table">
           <thead><tr><th scope="col">{t("admin.student")}</th><th scope="col">{t("owner.subject")}</th><th scope="col">{t("admin.amount")}</th><th scope="col">{t("owner.method")}</th>
             <th scope="col">{t("admin.txn")}</th><th scope="col">{t("owner.receipt")}</th><th scope="col">{tab === "submitted" ? t("owner.action") : t("admin.sent")}</th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.id}>
               <td dir="auto"><strong>{r.student?.full_name || "—"}</strong><br /><span className="muted small-text">{r.student?.university}</span></td>
               <td dir="auto">{r.subject?.name}</td>
-              <td>{egp(r.amount)}</td>
+              <td>{egp(r.amount)}{r.plan && r.plan !== "term" && <><br /><span className="chip">{t(`plan.${r.plan}`)}</span></>}</td>
               <td>{t(`pay.${r.method}`)}<br /><span className="muted small-text" dir="ltr">{r.sender}</span></td>
               <td dir="ltr">{r.txn_ref}<br /><span className="muted small-text">{r.ref}</span></td>
               <td>{r.receipt_url ? <a href={r.receipt_url} target="_blank" rel="noopener noreferrer" className="receipt-thumb"><img src={r.receipt_url} alt={`${t("owner.receipt")} ${r.ref}`} /></a> : <span className="muted">—</span>}</td>
-              <td>{tab === "submitted" ? (
+              <td>{tab === "submitted" ? (<>
+                <FraudBadge kind="payment" id={r.id} fraud={r.fraud} />
                 <div className="admin-actions">
                   <button className="primary small" onClick={() => review(r, true)}>{t("admin.approve")}</button>
                   <button className="ghost small danger-outline" onClick={() => review(r, false)}>{t("admin.reject")}</button>
-                </div>
+                </div></>
               ) : <span className="small-text">{r.submitted_at ? new Date(r.submitted_at).toLocaleString(locale) : "—"}{r.reject_reason ? ` · ${r.reject_reason}` : ""}</span>}</td>
             </tr>))}
           </tbody></table></div>
@@ -241,7 +251,11 @@ function StudentTools() {
       {st === null && <p className="muted">{t("admin.no_student")}</p>}
       {st && (
         <div className="student-box">
-          <p><strong>{st.name || "—"}</strong> · <span dir="ltr">{st.email}</span></p>
+          <p><strong>{st.name || "—"}</strong> · <span dir="ltr">{st.email}</span>
+            {" · "}<span className="chip">{st.provider === "google" ? "Google" : t("admin.via_email")}</span></p>
+          {st.profile_done
+            ? <p className="muted" dir="auto">🎓 {st.university} · {st.faculty} · {t("home.year", { year: st.study_year })}</p>
+            : <p className="err">{t("admin.no_profile")}</p>}
           {st.blocked && <p className="err">{t("admin.blocked", { r: st.blocked })}</p>}
           <h3>{t("admin.devices")}</h3>
           <ul className="device-list">

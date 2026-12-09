@@ -1,0 +1,43 @@
+# Mo3ed front end: every push to main that touches platform/web builds the site and publishes it to
+# Cloudflare Pages (project "mo3ed", production branch) — mo3ed.abp-ai.org and mo3ed-dashboard.abp-ai.org.
+# Needs two repo secrets: CLOUDFLARE_API_TOKEN (Pages: Edit) and CLOUDFLARE_ACCOUNT_ID.
+name: mo3ed-web-deploy
+on:
+  push:
+    branches: [main]
+    paths: ["platform/web/**", ".github/workflows/mo3ed-web.yml"]
+  workflow_dispatch:
+concurrency: { group: mo3ed-web, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: platform/web } }
+    env:
+      # Public values (they ship inside the site's JavaScript anyway). Repo variables override them.
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://ijtxpyvxzcyxpslflrie.supabase.co' }}
+      VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_B1kBlQH31wG-DueaqN0dEw_cFyQj9eY' }}
+      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: platform/web/package-lock.json }
+      - run: npm ci
+      - name: Bring the voice clips from the live site (they are not in the public repo)
+        run: node scripts/fetch-voice.mjs
+      - run: npm run build
+      - name: Make sure the build talks to the real backend (not demo mode)
+        run: |
+          grep -q "ijtxpyvxzcyxpslflrie.supabase.co" dist/assets/*.js
+          test "$(ls dist/voice/*.mp3 | wc -l)" -eq "$(wc -w < scripts/voice-files.txt)"
+      - name: Publish to Cloudflare Pages
+        if: env.HAS_CF == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: platform/web
+          command: pages deploy dist --project-name mo3ed --branch production --commit-dirty=true
+      - name: Secrets missing
+        if: env.HAS_CF != 'true'
+        run: echo "::warning::CLOUDFLARE_API_TOKEN is not set, so the site was built but not published."

@@ -6,17 +6,22 @@ import { t, useLang } from "../lib/i18n.js";
 export default function Exams({ subjectId }) {
   useLang();
   const [list, setList] = useState([]);
-  const [f, setF] = useState({ title: "", body: "" });
+  const [f, setF] = useState({ title: "", body: "", share: true, year: "" });
+  const [bank, setBank] = useState([]);
   const [open, setOpen] = useState(false);
   const [quiz, setQuiz] = useState(null);     // { examId, questions, picks } | "loading"
   const [err, setErr] = useState("");
-  const load = () => api.exams(subjectId).then(setList);
+  const load = () => { api.exams(subjectId).then(setList); api.bankExams(subjectId).then(setBank).catch(() => setBank([])); };
   useEffect(() => { load(); }, [subjectId]);
 
   async function save(e) {
     e.preventDefault();
     setErr("");
-    try { await api.addExam(subjectId, f.title.trim(), f.body.trim()); setF({ title: "", body: "" }); setOpen(false); load(); }
+    try {
+      const id = await api.addExam(subjectId, f.title.trim(), f.body.trim());
+      if (f.share) await api.shareExam(id, Number(f.year) || null).catch(() => {});   // reviewed by the admin before anyone sees it
+      setF({ title: "", body: "", share: true, year: "" }); setOpen(false); load();
+    }
     catch (e2) { setErr(errorText(e2)); }
   }
   async function practice(examId) {
@@ -44,10 +49,31 @@ export default function Exams({ subjectId }) {
         ))}
       </ul>
 
+      {bank.length > 0 && (
+        <div className="bank">
+          <h3>🗂 {t("bank.title")}</h3>
+          <p className="muted small-text">{t("bank.lead")}</p>
+          <ul className="lecture-list">
+            {bank.map((b) => (
+              <li key={b.id} className="lecture">
+                <span className="lecture-open"><strong dir="auto">{b.title}</strong>
+                  <span className="muted small-text"> · {b.university}{b.year ? ` · ${b.year}` : ""}</span>
+                  {b.same_university && <span className="chip ok">{t("bank.same_uni")}</span>}</span>
+                <button className="ghost small" disabled={quiz === "loading"} onClick={async () => {
+                  try { const id = await api.takeBankExam(b.id, subjectId); load(); practice(id); } catch (e2) { setErr(errorText(e2)); }
+                }}>{t("bank.use")}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {open ? (
         <form className="auth-form" onSubmit={save}>
           <label>{t("exam.name")}<input required maxLength={200} placeholder={t("exam.name_ph")} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} dir="auto" /></label>
           <label>{t("exam.body")}<textarea required minLength={20} maxLength={20000} rows={7} placeholder={t("exam.body_ph")} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} dir="auto" /></label>
+          <label className="inline">{t("bank.year")}<input type="number" min={2000} max={2100} value={f.year} onChange={(e) => setF({ ...f, year: e.target.value })} placeholder="2025" /></label>
+          <label className="check-line"><input type="checkbox" checked={f.share} onChange={(e) => setF({ ...f, share: e.target.checked })} /> {t("bank.share")}</label>
           <button className="primary" disabled={f.title.trim().length < 1 || f.body.trim().length < 20}>{t("exam.save")}</button>
         </form>
       ) : <button className="ghost" onClick={() => setOpen(true)}>＋ {t("exam.save")}</button>}

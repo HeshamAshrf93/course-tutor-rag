@@ -3,11 +3,27 @@ import { api, errorText } from "../lib/api.js";
 import { getLang, t, useLang } from "../lib/i18n.js";
 import { voice } from "../lib/voice.js";
 import Avatar from "./Avatar.jsx";
+import Lab from "./Lab.jsx";
+import Viz from "./Viz.jsx";
 
-export default function Lesson({ documentId, onBack }) {
+/** Consecutive parts of the same chapter (books with a table of contents) are grouped in the part picker. */
+function groupByChapter(sections) {
+  const groups = [];
+  sections.forEach((s, i) => {
+    const last = groups[groups.length - 1];
+    if (last && last.chapter === (s.chapter ?? null)) last.items.push({ s, i });
+    else groups.push({ key: `${i}`, chapter: s.chapter ?? null, items: [{ s, i }] });
+  });
+  return groups;
+}
+
+import { bg } from "../lib/bgupload.js";
+
+export default function Lesson({ documentId, startSection = 0, onBack, onUnlock }) {
   useLang();
   const [sections, setSections] = useState(null);
-  const [sIdx, setSIdx] = useState(0);
+  const [sIdx, setSIdx] = useState(startSection);
+  const [bgJob, setBgJob] = useState(null);
   const [lesson, setLesson] = useState(null);
   const [error, setError] = useState("");
   const [locked, setLocked] = useState(false);
@@ -21,10 +37,22 @@ export default function Lesson({ documentId, onBack }) {
   const [muted, setMuted] = useState(voice.muted);
   const [reported, setReported] = useState(false);
   const stage = useRef(null);
+  const [kind, setKind] = useState(null);
+  useEffect(() => {
+    api.document(documentId).then((d) => (d?.subject_id ? api.subject(d.subject_id) : null)).then((s) => setKind(s?.kind ?? null)).catch(() => {});
+  }, [documentId]);
 
   useEffect(() => {
     api.sections(documentId).then(setSections).catch(() => setError(errorText("upstream")));
-    return () => voice.stop();
+    // A book still being read in the background: pick up the new parts when it finishes.
+    let wasRunning = false;
+    const off = bg.subscribe((jobs) => {
+      const j = [...jobs.values()].find((x) => x.docId === documentId);
+      setBgJob(j ? { done: j.state !== "reading", n: j.n, total: j.total, error: j.state === "error" } : null);
+      if (j && j.state === "reading") wasRunning = true;
+      if (j && j.state !== "reading" && wasRunning) { wasRunning = false; api.sections(documentId).then(setSections).catch(() => {}); }
+    });
+    return () => { off(); voice.stop(); };
   }, [documentId]);
 
   const section = sections?.[sIdx];
@@ -36,10 +64,10 @@ export default function Lesson({ documentId, onBack }) {
     try {
       const l = await api.lesson(section.id);
       setLesson(l);
-      if (l.check) setPhase("predict");
+      if (l.check && !l._readOnly) setPhase("predict");
       voice.play("lessonStart");
       stage.current?.focus();
-    } catch (e) { setError(errorText(e)); setLocked(e?.message === "payment_required"); }
+    } catch (e) { setError(errorText(e)); setLocked(e?.message === "payment_required" || e?.message === "upgrade_required"); }
   }
   useEffect(() => { loadLesson(); }, [section?.id]);
 
@@ -57,7 +85,7 @@ export default function Lesson({ documentId, onBack }) {
   function predict(i) {
     setPredicted(i);
     api.recordLearning(section.id, i === lesson.check.answer_index ? "predict_right" : "predict_wrong");
-    setTimeout(() => setPhase("steps"), 900);
+    setTimeout(() => setPhase((p) => (p === "predict" ? "steps" : p)), 1500);
   }
   async function sendExplain(e) {
     e.preventDefault();
@@ -91,16 +119,22 @@ export default function Lesson({ documentId, onBack }) {
 
   return (
     <main className="wide lesson" onKeyDown={onKey} id="main" tabIndex={-1}>
+      {bgJob && !bgJob.done && <p className="banner ok" role="status">📚 {t("up.bg_reading", { n: bgJob.n, total: bgJob.total })}</p>}
+      {bgJob?.error && <p className="banner warn" role="alert">{t("up.bg_failed")}</p>}
+      <h1 className="sr">{t("lesson.part")} {sIdx + 1} / {sections.length}</h1>
       <div className="lesson-bar">
         <button className="ghost" onClick={onBack}>‹ {t("lesson.back")}</button>
         <label className="inline select-wrap">
           <span className="sr">{t("lesson.part")}</span>
           <select value={sIdx} onChange={(e) => setSIdx(Number(e.target.value))}>
-            {sections.map((s, i) => (
-              <option key={s.id} value={i}>
-                {t("lesson.part_opt", { n: i + 1, pages: s.page_to !== s.page_from ? `${s.page_from}–${s.page_to}` : s.page_from })}
-              </option>
-            ))}
+            {groupByChapter(sections).map((g) => {
+              const opts = g.items.map(({ s, i }) => (
+                <option key={s.id} value={i}>
+                  {t("lesson.part_opt", { n: i + 1, pages: s.page_to !== s.page_from ? `${s.page_from}–${s.page_to}` : s.page_from })}
+                </option>
+              ));
+              return g.chapter ? <optgroup key={g.key} label={g.chapter}>{opts}</optgroup> : opts;
+            })}
           </select>
         </label>
         <button className="toggle" role="switch" aria-checked={!muted} onClick={() => { voice.setMuted(!muted); setMuted(!muted); }}>
@@ -109,6 +143,9 @@ export default function Lesson({ documentId, onBack }) {
         </button>
       </div>
 
+      {lesson?._readOnly && (
+        <p className="banner warn">📖 {t("lesson.read_only")} <button className="primary small" onClick={onUnlock ?? onBack}>{t("lesson.unlock")}</button></p>
+      )}
       <section className="stage" ref={stage} tabIndex={-1} aria-label={t("lesson.nav")}>
         <div className="board-frame">
           <div className="board" aria-live="polite">
@@ -117,12 +154,17 @@ export default function Lesson({ documentId, onBack }) {
               <div role="alert">
                 <p>{error}</p>
                 {locked
-                  ? <button className="primary" onClick={onBack}>{t("lesson.unlock")}</button>
+                  ? <button className="primary" onClick={onUnlock ?? onBack}>{t("lesson.unlock")}</button>
                   : <button className="primary" onClick={loadLesson}>{t("lesson.retry")}</button>}
               </div>
             )}
             {lesson && phase === "predict" && (
-              <fieldset className="check">
+              <>
+              <ol className="lesson-flow" aria-label={t("lesson.flow_label")}>
+                <li className="now" aria-current="step">{t("lesson.flow1")}</li><li>{t("lesson.flow2")}</li><li>{t("lesson.flow3")}</li><li>{t("lesson.flow4")}</li>
+              </ol>
+              <p className="predict-tag">{t("lesson.predict_tag")}</p>
+              <fieldset className="check predict">
                 <legend className="board-h">🤔 {t("lesson.predict_title")}</legend>
                 <p className="muted">{t("lesson.predict_lead")}</p>
                 <p className="board-h" dir="auto">{lesson.check.question}</p>
@@ -131,15 +173,17 @@ export default function Lesson({ documentId, onBack }) {
                     <span className="radio" aria-hidden="true" />{o}
                   </button>
                 ))}
-                {predicted !== null ? <p className="ok" role="status">{t("lesson.predict_after")}</p>
-                  : <button className="link" onClick={() => setPhase("steps")}>{t("lesson.predict_skip")}</button>}
+                {predicted !== null && <p className="ok" role="status">{t("lesson.predict_after")}</p>}
+                <button className="primary start-explain" onClick={() => setPhase("steps")}>{t("lesson.start_explain")}</button>
               </fieldset>
+              </>
             )}
             {lesson && phase === "steps" && cur && (
               <>
                 <h2 className="board-h" dir="auto">{cur.board.heading}</h2>
                 <ul className="board-points">{cur.board.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
                 {cur.board.code && <pre className="board-code" dir="ltr"><code>{cur.board.code}</code></pre>}
+                {cur.viz && <Viz viz={cur.viz} />}
                 <span className="source-tag">📖 {t("lesson.source", { page: cur.page })}</span>
               </>
             )}
@@ -147,13 +191,15 @@ export default function Lesson({ documentId, onBack }) {
               <fieldset className="check">
                 <legend className="board-h" dir="auto">{lesson.check.question}</legend>
                 {lesson.check.options.map((o, i) => {
-                  const state = picked === null ? "" : i === lesson.check.answer_index ? "right" : i === picked ? "wrong" : "";
+                  // After answering: the right option turns green, every other option red; the student's pick is labelled.
+                  const state = picked === null ? "" : i === lesson.check.answer_index ? "right" : "wrong";
                   return (
-                    <button key={i} className={`opt ${state}`} onClick={() => choose(i)} aria-pressed={picked === i}
-                      disabled={picked !== null && picked !== i && state !== "right"}>
+                    <button key={i} className={`opt ${state} ${picked === i ? "picked" : ""}`} onClick={() => choose(i)} aria-pressed={picked === i}
+                      disabled={picked !== null}>
                       <span className="radio" aria-hidden="true" />{o}
-                      {state === "right" && <span className="opt-tag ok">✓</span>}
-                      {state === "wrong" && <span className="opt-tag bad">✕</span>}
+                      {picked === i && <span className="opt-mine">{t("lesson.your_pick")}</span>}
+                      {state === "right" && <span className="opt-tag ok" aria-label={t("lesson.correct")}>✓</span>}
+                      {state === "wrong" && <span className="opt-tag bad" aria-label={t("lesson.incorrect")}>✕</span>}
                     </button>
                   );
                 })}
@@ -238,7 +284,8 @@ export default function Lesson({ documentId, onBack }) {
         </div>
       </section>
 
-      <Ask documentId={documentId} sectionId={section?.id} />
+      {lesson && section && !lesson._readOnly && <Lab key={section.id} sectionId={section.id} kind={kind} />}
+      {!lesson?._readOnly && <Ask documentId={documentId} sectionId={section?.id} />}
     </main>
   );
 }

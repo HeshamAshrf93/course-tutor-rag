@@ -3,6 +3,7 @@ import { api, errorText } from "../lib/api.js";
 import { formatDate, t, useLang } from "../lib/i18n.js";
 import { BarChart, LineChart } from "./Charts.jsx";
 import Icon from "./Icons.jsx";
+import Assessments from "./Assessments.jsx";
 
 /** Professor dashboard: course cards, join code, KPIs, activity + accuracy charts, lectures table, upload, AI insight. */
 export default function Teach({ courseId, onOpen }) {
@@ -156,7 +157,7 @@ function Course({ course, onChanged }) {
           <section className="card" aria-labelledby="lec-h">
             <h2 id="lec-h" className="card-title"><Icon name="play" /> {t("teach.lectures")}</h2>
             {lectures.length === 0 ? <p className="muted">{t("subj.no_lectures")}</p> : (
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0} role="region" aria-label={t("admin.table")}>
                 <table className="data-table">
                   <thead><tr>
                     <th scope="col">{t("teach.col_title")}</th><th scope="col">{t("teach.col_pages")}</th><th scope="col">{t("teach.lessons")}</th>
@@ -198,6 +199,8 @@ function Course({ course, onChanged }) {
         )}
         <p role="status" className={msg ? (msg.ok ? "ok" : "err") : "sr"}>{msg?.text}</p>
       </section>
+
+      <Assessments courseId={course.id} docs={lectures.map((l) => ({ id: l.id, title: l.title }))} professor />
 
       {weakest && (
         <section className="card insight" aria-labelledby="ins-h">

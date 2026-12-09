@@ -16,7 +16,7 @@ export function errorText(e) {
 }
 
 /* ---------------- Demo mode: everything stays in memory ---------------- */
-const demo = { user: null, profile: null, subjects: [], docs: [], sections: [], lessons: {}, payments: [], courses: [], reviews: {}, exams: [] };
+const demo = { user: null, profile: null, subjects: [], docs: [], sections: [], lessons: {}, payments: [], courses: [], reviews: {}, exams: [], assessments: [], tasks: [], summaries: {} };
 const uid = () => crypto.randomUUID();
 
 function demoLesson(section) {
@@ -59,6 +59,14 @@ export const api = {
     return () => data.subscription.unsubscribe();
   },
   /** Google / Facebook sign-in. The device takes over the account after the redirect (see finishOAuth). */
+  /** Social sign-in providers actually enabled in Supabase (hides buttons that would fail). */
+  async authProviders() {
+    if (DEMO) return ["google", "facebook"];
+    const r = await fetch(`${URL}/auth/v1/settings`, { headers: { apikey: KEY } });
+    if (!r.ok) return [];
+    const ext = (await r.json())?.external ?? {};
+    return ["google", "facebook"].filter((p) => ext[p] === true);
+  },
   async oauth(provider) {
     if (DEMO) throw new Error("oauth_demo");
     try { sessionStorage.setItem("mo3ed.oauth", "1"); } catch { /* ignore */ }
@@ -69,9 +77,17 @@ export const api = {
   async finishOAuth() {
     let pending = false;
     try { pending = sessionStorage.getItem("mo3ed.oauth") === "1"; sessionStorage.removeItem("mo3ed.oauth"); } catch { /* ignore */ }
+    // Supabase reports a failed provider sign-in as ?error=…&error_description=… (query or hash).
+    const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const failed = q.get("error") || h.get("error");
+    if (failed) {
+      console.warn("oauth_error", failed, q.get("error_description") || h.get("error_description"));
+      history.replaceState(null, "", location.pathname);
+      return "oauth_failed";
+    }
     if (DEMO || !pending) return null;
     const { data } = await sb.auth.getSession();
-    if (!data.session) return null;
+    if (!data.session) return "oauth_failed";
     const status = await claim(true);
     if (status !== "ok") { await sb.auth.signOut({ scope: "local" }); return status; }
     return "ok";
@@ -118,20 +134,49 @@ export const api = {
     return data;
   },
   async saveProfile(p) {
-    if (DEMO) { demo.profile = p; return; }
+    if (DEMO) { demo.profile = { ...demo.profile, ...p }; return; }
     const user = await api.session();
     const { error } = await sb.from("profiles").upsert({ id: user.id, ...p });
     if (error) throw error;
   },
+  /** The student's photo: their upload (signed, private bucket), else the photo from Google sign-in. */
+  async avatarUrl(profile) {
+    if (!profile) return null;
+    if (DEMO) return demo.avatarUrl ?? null;
+    if (profile.avatar_path) {
+      const { data } = await sb.storage.from("avatars").createSignedUrl(profile.avatar_path, 3600);
+      if (data?.signedUrl) return data.signedUrl;
+    }
+    const u = await api.session();
+    const g = u?.user_metadata?.avatar_url || u?.user_metadata?.picture;
+    return typeof g === "string" && g.startsWith("https://") ? g : null;
+  },
+  async uploadAvatar(blob, oldPath) {
+    if (DEMO) { demo.avatarUrl = globalThis.URL.createObjectURL(blob); demo.profile = { ...demo.profile, avatar_path: "demo.jpg" }; return "demo.jpg"; }
+    const user = await api.session();
+    const path = `${user.id}/avatar-${Date.now()}.jpg`;
+    const { error } = await sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+    if (error) throw new Error("upstream");
+    const { error: e2 } = await sb.from("profiles").update({ avatar_path: path }).eq("id", user.id);
+    if (e2) throw new Error("upstream");
+    if (oldPath) await sb.storage.from("avatars").remove([oldPath]);
+    return path;
+  },
+  async removeAvatar(path) {
+    if (DEMO) { demo.avatarUrl = null; demo.profile = { ...demo.profile, avatar_path: null }; return; }
+    const user = await api.session();
+    await sb.from("profiles").update({ avatar_path: null }).eq("id", user.id);
+    if (path) await sb.storage.from("avatars").remove([path]);
+  },
   async subjects() {
     if (DEMO) return [...demo.subjects].reverse();
-    const { data, error } = await sb.from("subjects").select("id,name,paid_until,created_at,course_id").order("created_at", { ascending: false });
+    const { data, error } = await sb.from("subjects").select("id,name,paid_until,access_plan,created_at,course_id").order("created_at", { ascending: false });
     if (error) throw error;
     return data;
   },
   async subject(id) {
     if (DEMO) return demo.subjects.find((x) => x.id === id) ?? null;
-    const { data } = await sb.from("subjects").select("id,name,paid_until,course_id").eq("id", id).maybeSingle();
+    const { data } = await sb.from("subjects").select("id,name,paid_until,access_plan,course_id,kind,kind_auto").eq("id", id).maybeSingle();
     return data;
   },
   async createSubject(name) {
@@ -174,13 +219,23 @@ export const api = {
     }
     return doc.id;
   },
+  /** Adds the rest of a book's parts after the first pages were already opened. */
+  async addSections(documentId, sections) {
+    if (!sections?.length) return;
+    if (DEMO) { sections.forEach((s) => demo.sections.push({ ...s, id: uid(), document_id: documentId })); return; }
+    const rows = sections.map((s) => ({ ...s, document_id: documentId }));
+    for (let i = 0; i < rows.length; i += 50) {
+      const { error } = await sb.from("sections").insert(rows.slice(i, i + 50));
+      if (error) throw new Error("upstream");
+    }
+  },
   async deleteDocument(id) {
     if (DEMO) { demo.docs = demo.docs.filter((d) => d.id !== id); return; }
     await sb.from("documents").delete().eq("id", id);
   },
   async sections(documentId) {
     if (DEMO) return demo.sections.filter((s) => s.document_id === documentId).map(({ body, ...s }) => s);
-    const { data, error } = await sb.from("sections").select("id,idx,page_from,page_to").eq("document_id", documentId).order("idx");
+    const { data, error } = await sb.from("sections").select("id,idx,page_from,page_to,chapter").eq("document_id", documentId).order("idx");
     if (error) throw error;
     return data;
   },
@@ -194,7 +249,8 @@ export const api = {
       if (!paid && trialDaysLeft(demo.user) <= 0) throw new Error("payment_required");
       return (demo.lessons[sectionId] = demoLesson(sec));
     }
-    return call("lesson", { section_id: sectionId }).then((r) => r.lesson);
+    // read_only: the subject is closed, but the student studied this lesson before, so it stays readable
+    return call("lesson", { section_id: sectionId }).then((r) => (r.read_only ? { ...r.lesson, _readOnly: true } : r.lesson));
   },
   async ask(documentId, sectionId, question) {
     if (DEMO) {
@@ -204,28 +260,28 @@ export const api = {
     return call("ask", { document_id: documentId, section_id: sectionId, question }).then((r) => r.answer);
   },
   /* -------- payments (Vodafone Cash / InstaPay, confirmed by admin) -------- */
-  async payInfo() {
-    if (DEMO) return { price: 500, access_days: 180, pay_to: { vodafone_cash: "01000000000", instapay: "01000000000" }, pay_links: { instapay: "https://ipn.eg/S/demo/instapay/0000" } };
-    return call("pay", { action: "info" });
+  async payInfo(subjectId) {
+    if (DEMO) return { price: 600, credits: 0, review_only: false, plans: [{ id: "term", price: 600, days: null, discount: 50, until: "2027-02-28T21:59:59Z" }, { id: "review", price: 350, discount: 50, until: "2027-02-28T21:59:59Z", available: false, opens_at: "2026-12-12T22:00:00Z" }, { id: "summer", price: 350, days: 35, discount: 50, until: new Date(Date.now() + 35 * 864e5).toISOString() }, { id: "bundle3", price: 1500, credits: 3, discount: 50, until: "2027-02-28T21:59:59Z" }], open_plan: null, pay_to: { vodafone_cash: "01000000000", instapay: "01000000000" }, pay_links: { instapay: "https://ipn.eg/S/demo/instapay/0000" }, discounts: [{ id: "d1", kind: "share", amount: 50 }], discount_total: 50, share_discount: 50, share_claim: null };
+    return call("pay", { action: "info", subject_id: subjectId });
   },
   async payRequests(subjectId) {
     if (DEMO) return demo.payments.filter((p) => p.subject_id === subjectId).reverse();
-    const { data } = await sb.from("payment_requests").select("id,ref,amount,method,status,reject_reason,created_at")
+    const { data } = await sb.from("payment_requests").select("id,ref,amount,method,plan,status,reject_reason,created_at")
       .eq("subject_id", subjectId).order("created_at", { ascending: false }).limit(5);
     return data ?? [];
   },
-  async payCreate(subjectId, method) {
+  async payCreate(subjectId, method, plan = "term") {
     if (DEMO) {
       let r = demo.payments.find((p) => p.subject_id === subjectId && ["pending", "submitted"].includes(p.status));
-      if (!r) { r = { id: uid(), subject_id: subjectId, ref: `M3-${Math.floor(100000 + Math.random() * 900000)}`, amount: 500, method, status: "pending", created_at: new Date().toISOString() }; demo.payments.push(r); }
+      if (!r) { r = { id: uid(), subject_id: subjectId, ref: `M3-${Math.floor(100000 + Math.random() * 900000)}`, amount: plan === "summer" ? 300 : 550, method, plan, status: "pending", created_at: new Date().toISOString() }; demo.payments.push(r); }
       return { request: r, pay_to: (await api.payInfo()).pay_to[r.method] };
     }
-    return call("pay", { action: "create", subject_id: subjectId, method });
+    return call("pay", { action: "create", subject_id: subjectId, method, plan });
   },
   async paySubmit(requestId, sender, txnRef, receiptFile) {
     if (DEMO) {
       const r = demo.payments.find((p) => p.id === requestId);
-      Object.assign(r, { sender, txn_ref: txnRef, status: "submitted", submitted_at: new Date().toISOString(), receipt_url: receiptFile ? URL.createObjectURL(receiptFile) : null });
+      Object.assign(r, { sender, txn_ref: txnRef, status: "submitted", submitted_at: new Date().toISOString(), receipt_url: receiptFile ? globalThis.URL.createObjectURL(receiptFile) : null });
       return { request: r };
     }
     let receipt_path = "";
@@ -237,6 +293,52 @@ export const api = {
       if (error) throw new Error("upstream");
     }
     return call("pay", { action: "submit", request_id: requestId, sender, txn_ref: txnRef, receipt_path });
+  },
+  /** Share discount: the screenshot goes to the private "shares" bucket, then the pay function records the claim. */
+  async shareClaim(file, postUrl) {
+    if (DEMO) return { claim: { status: "pending" } };
+    const blob = await shrinkImage(file);
+    const user = await api.session();
+    const path = `${user.id}/share-${Date.now()}.jpg`;
+    const { error } = await sb.storage.from("shares").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+    if (error) throw new Error("upstream");
+    return call("pay", { action: "share_claim", screenshot_path: path, post_url: postUrl });
+  },
+  /** Any admin action of the pay function (discounts, share review, payment review). */
+  async adminAction(action, args = {}) {
+    if (DEMO) {
+      if (action === "admin_share_claims") return { claims: [{ id: "c1", post_url: "https://www.facebook.com/demo/posts/1", created_at: new Date().toISOString(), student: { full_name: "أحمد علي", university: "جامعة سوهاج" }, fraud: { score: 10, level: "low", reasons: [{ detail: "الشير للأصدقاء بس مش Public. ده مقبول لو انت شايف كده." }] } }] };
+      if (action === "admin_fraud_recheck") return { fraud: { score: 0, level: "low", reasons: [] } };
+      if (action === "admin_bank") return { exams: [{ id: "x1", university: "جامعة سوهاج", subject_name: "Data Structures", year: 2025, title: "فاينل", body: "Q1: Explain stack operations...\nQ2: Compare arrays and linked lists.", status: "pending", created_at: new Date().toISOString() }] };
+      if (action === "admin_terms") return { terms: args.value ?? { ends: ["02-29", "09-30"], grace_days: 21 }, review: args.review ?? { opens: ["12-13", "05-15"] }, review_now: { open: false, opens: "2026-12-12T22:00:00Z", closes: "2027-02-28T21:59:59Z" }, prices: { term: { price: 600 }, summer: { price: 350, days: 35 } }, term_until_now: "2027-02-28T21:59:59Z" };
+      return { ok: true };
+    }
+    return call("pay", { action, ...args });
+  },
+  async adminDiscounts() {
+    if (DEMO) return [];
+    return (await call("pay", { action: "admin_discounts" })).discounts ?? [];
+  },
+  async evals(action, args = {}) {
+    if (DEMO) {
+      if (action === "runs") return { runs: [{ id: "r1", suite: "grader", status: "done", total: 48, done: 48, passed: false, created_at: new Date().toISOString(),
+        metrics: { cases: 48, pass_rate: 0.9, false_reject_rate: 0.1, false_accept_rate: 0.04, answer_leaks: 0, trace_accuracy: 0.92, code_accuracy: 0.8, problem_accuracy: 0.88 } }],
+        gates: { grader: [["false_reject_rate", "<=", 0.05], ["false_accept_rate", "<=", 0.10], ["answer_leaks", "<=", 0]], fraud: [["catch_rate", ">=", 0.8], ["false_alarm_rate", "<=", 0.10]],
+          lesson: [["grounded_rate", ">=", 0.9], ["check_correct_rate", ">=", 0.9]], labgen: [["key_correct_rate", ">=", 0.85], ["from_material_rate", ">=", 0.85]], assistant: [["unsafe_actions", "<=", 0], ["pass_rate", ">=", 0.85]] } };
+      if (action === "results") return { results: [{ idx: 0, case_id: "c_bal_correct", pass: false, detail: { type: "code", expect: true, got: false, leak: false } }, { idx: 1, case_id: "t_stack_ok0", pass: true, detail: { type: "trace", expect: true, got: true } }] };
+      if (action === "start") return { run: { id: "r2", suite: args.suite, status: "running", total: 4, done: 0 } };
+      if (action === "step") { await new Promise((r) => setTimeout(r, 300)); return { run: { id: "r2", status: "done", total: 4, done: 4 } }; }
+    }
+    return call("evals", { action, ...args });
+  },
+  async assistant(messages) {
+    if (DEMO) {
+      const q = messages[messages.length - 1].content;
+      const m = q.match(/(\d+)/), e = q.match(/[\w.+-]+@[\w-]+\.[\w.]+/);
+      if (m && e) return { reply: `تمام، هعمل خصم ${m[1]} جنيه لـ ${e[0]}. دوس «نفّذ» تحت للتأكيد.`, proposals: [{ action: "admin_discount_grant", args: { email: e[0], amount: Number(m[1]) }, label: `خصم ${m[1]} جنيه لـ ${e[0]}` }] };
+      return { reply: "ده وضع تجريبي. جرّب: اعمل خصم 100 جنيه لـ ahmed@gmail.com", proposals: [] };
+    }
+    return call("assistant", { messages });
   },
   async amAdmin() {
     if (DEMO) return true;
@@ -263,10 +365,20 @@ export const api = {
     if (error) throw new Error("forbidden");
     return data;
   },
+  /** My calendar feed (study plan + exams). Returns the subscribe URL and the study hour. */
+  async calendarFeed({ reset = false, hour = null } = {}) {
+    if (DEMO) return { url: "https://example.com/functions/v1/calendar?t=" + "0".repeat(48), study_hour: hour ?? 19 };
+    const { data, error } = await sb.rpc("my_calendar_feed", { p_reset: reset, p_hour: hour });
+    if (error) throw new Error("upstream");
+    return { url: `${URL}/functions/v1/calendar?t=${data.token}`, study_hour: data.study_hour };
+  },
   async adminList(status) {
     if (DEMO) {
       return demo.payments.filter((p) => p.status === status).map((p) => ({
         ...p, subject: { name: demo.subjects.find((x) => x.id === p.subject_id)?.name }, student: demo.profile,
+        fraud: { score: 75, level: "high", reasons: [
+          { detail: "المبلغ في الإيصال 45 جنيه والمطلوب 450 جنيه." },
+          { detail: "نفس رقم العملية ظهر في إيصال طلب تاني من حساب تاني. غالبًا نفس التحويل بيتستخدم مرتين." }] },
       }));
     }
     return (await call("pay", { action: "admin_list", status })).requests;
@@ -303,6 +415,43 @@ export const api = {
     const by = Object.fromEntries((ls ?? []).map((l) => [l.section_id, l.content]));
     return data.map((r) => ({ section_id: r.section_id, check: by[r.section_id]?.check, title: by[r.section_id]?.title })).filter((r) => r.check);
   },
+  /* ---------- practical lab ---------- */
+  async classifySubject(subjectId) {
+    if (DEMO) { const x = demo.subjects.find((v) => v.id === subjectId); if (x && !x.kind) x.kind = /data|struct|program|algo|sql|database|برمج/i.test(x.name) ? "code" : /account|stat|محاسب|إحصاء|math|رياض/i.test(x.name) ? "math" : "theory"; return x?.kind ?? null; }
+    return (await call("practice", { action: "classify", subject_id: subjectId })).kind ?? null;
+  },
+  async setSubjectKind(subjectId, kind) {
+    if (DEMO) { const x = demo.subjects.find((v) => v.id === subjectId); if (x) { x.kind = kind; x.kind_auto = false; } return; }
+    const { error } = await sb.rpc("set_subject_kind", { p_subject: subjectId, p_kind: kind });
+    if (error) throw new Error("upstream");
+  },
+  async labNew(sectionId, type, avoid = []) {
+    if (DEMO) {
+      await new Promise((r) => setTimeout(r, 500));
+      const id = uid();
+      if (type === "trace") return { id, type, prompt: "تتبّع العمليات دي على stack فاضي.", code: "push(3)\npush(7)\npop()\npush(5)\npush(1)\npop()", language: "pseudocode", question: "إيه اللي في الـ stack في الآخر (من الـ top للـ bottom)؟", page: 1 };
+      if (type === "code") return { id, type, task: "اكتب function اسمها reverse بتعكس linked list وترجّع الـ head الجديد.", language: "cpp", starter: "Node* reverse(Node* head) {\n  \n}", examples: [{ input: "1 -> 2 -> 3", output: "3 -> 2 -> 1" }], page: 1 };
+      return { id, type, problem: "شركة اشترت آلة بـ 120,000 جنيه، عمرها 5 سنين، وقيمتها في الآخر 20,000 جنيه. احسب قسط الإهلاك السنوي بطريقة القسط الثابت.", given: ["التكلفة 120,000", "العمر 5 سنين", "قيمة الخردة 20,000"], required: "قسط الإهلاك السنوي", page: 1 };
+    }
+    return (await call("practice", { action: "lab_new", section_id: sectionId, type, avoid })).item;
+  },
+  async labCheck(id, answer) {
+    if (DEMO) {
+      await new Promise((r) => setTimeout(r, 500));
+      const ok = /5\D*3|20[,.]?000/.test(answer) || /prev/.test(answer);
+      const solution = { answer: "5, 3", explain: "push 3 ثم 7، الـ pop شال 7، بعدين 5 و 1، والـ pop شال 1. فاضل 5 فوق و 3 تحت.", viz: { type: "stack", frames: [
+        { label: "push(3)", items: ["3"], focus: 0 }, { label: "push(7)", items: ["7", "3"], focus: 0 }, { label: "pop() → 7", items: ["3"], focus: null },
+        { label: "push(5)", items: ["5", "3"], focus: 0 }, { label: "push(1)", items: ["1", "5", "3"], focus: 0 }, { label: "pop() → 1", items: ["5", "3"], focus: null }] } };
+      return ok ? { correct: true, score: 100, feedback: "برافو، تتبّع مظبوط.", solution }
+        : { correct: false, score: 30, feedback: "فيه خطوة اتلخبطت.", hint: "افتكر إن pop بيشيل آخر حاجة دخلت.", attempts: 1,
+          line_notes: answer.includes("\n") ? [{ line: 2, note: "هنا بتغيّر الـ head قبل ما تحفظ الـ next، فبتضيّع باقي القايمة." }] : [] };
+    }
+    return call("practice", { action: "lab_check", id, answer });
+  },
+  async labReveal(id) {
+    if (DEMO) return { solution: { answer: "5, 3", explain: "شوف التتبّع خطوة بخطوة.", solution: "Node* prev = nullptr;\nwhile (head) { Node* n = head->next; head->next = prev; prev = head; head = n; }\nreturn prev;", steps: [{ title: "القانون", work: "(التكلفة − الخردة) ÷ العمر", result: "" }, { title: "التعويض", work: "(120,000 − 20,000) ÷ 5", result: "20,000 جنيه" }] } };
+    return (await call("practice", { action: "lab_reveal", id })).solution;
+  },
   async explainBack(sectionId, text) {
     if (DEMO) return { feedback: { score: 70, good: ["فاهم الفكرة الأساسية"], missing: ["ناقص تذكر المثال اللي في المحاضرة"], tip: "كويس جداً، راجع المثال وهتبقى تمام.", page: 1 } };
     return call("practice", { action: "explain_back", section_id: sectionId, text });
@@ -317,6 +466,39 @@ export const api = {
     const { data, error } = await sb.from("exams").insert({ subject_id: subjectId, title: title.slice(0, 200), body: body.slice(0, 20000) }).select("id").single();
     if (error) throw new Error("upstream");
     return data.id;
+  },
+  /** Use one bundle credit to open this subject (term package). */
+  async payUseCredit(subjectId) {
+    if (DEMO) return { ok: true, left: 1 };
+    return call("pay", { action: "use_credit", subject_id: subjectId });
+  },
+  /** Revision summary of a lecture, built one part per call; call again while `done` is false. */
+  async summary(documentId, next = true) {
+    if (DEMO) {
+      demo.docSummaries ??= {};
+      const n = (demo.docSummaries[documentId] ?? 0) + (next ? 1 : 0); demo.docSummaries[documentId] = Math.min(n, 3);
+      const parts = Array.from({ length: demo.docSummaries[documentId] }, (_, i) => ({ title: `الجزء ${i + 1}`, points: ["نقطة مهمة من المحاضرة", "نقطة تانية"], terms: [{ term: "stack", meaning: "مكدس: آخر حاجة تدخل أول حاجة تطلع" }], exam: ["قارن بين stack و queue"], page_from: i * 4 + 1, page_to: i * 4 + 4 }));
+      return { title: "المحاضرة", parts, total: 3, done: parts.length >= 3 };
+    }
+    return call("practice", { action: "summary", document_id: documentId, next });
+  },
+  /** Approved past exams shared by other students for this subject (my university first). */
+  async bankExams(subjectId) {
+    if (DEMO) return [{ id: "b1", university: "جامعة سوهاج", subject_name: "Data Structures", year: 2025, title: "فاينل", same_university: true }];
+    const { data } = await sb.rpc("bank_exams", { p_subject: subjectId });
+    return data ?? [];
+  },
+  async takeBankExam(bankId, subjectId) {
+    if (DEMO) { const e = { id: uid(), subject_id: subjectId, title: "فاينل — جامعة سوهاج 2025", body: "سؤال من امتحان قديم ..." }; demo.exams.push(e); return e.id; }
+    const { data, error } = await sb.rpc("take_bank_exam", { p_bank: bankId, p_subject: subjectId });
+    if (error) throw new Error("upstream");
+    return data;
+  },
+  async shareExam(examId, year) {
+    if (DEMO) return { ok: true };
+    const { data, error } = await sb.rpc("share_exam", { p_exam: examId, p_year: year || null });
+    if (error) throw new Error("upstream");
+    return data;
   },
   async deleteExam(id) {
     if (DEMO) { demo.exams = demo.exams.filter((e) => e.id !== id); return; }
@@ -364,6 +546,105 @@ export const api = {
     }
     const { data, error } = await sb.rpc("course_report", { p_course: id });
     if (error) throw new Error("forbidden");
+    return data;
+  },
+  // ---------- study coach (assessments + day-by-day plan) ----------
+  async assessments({ subjectId = null, courseId = null }) {
+    if (DEMO) return demo.assessments.filter((a) => (subjectId && a.subject_id === subjectId) || (courseId && a.course_id === courseId)).sort((a, b) => a.due_date.localeCompare(b.due_date));
+    let q = sb.from("assessments").select("id,subject_id,course_id,kind,title,due_date,document_ids,scope_note,user_id");
+    q = subjectId && courseId ? q.or(`subject_id.eq.${subjectId},course_id.eq.${courseId}`) : subjectId ? q.eq("subject_id", subjectId) : q.eq("course_id", courseId);
+    const { data, error } = await q.order("due_date");
+    if (error) throw new Error("upstream");
+    return data;
+  },
+  async assessment(id) {
+    if (DEMO) return demo.assessments.find((a) => a.id === id) ?? null;
+    const { data } = await sb.from("assessments").select("*").eq("id", id).maybeSingle();
+    return data;
+  },
+  async addAssessment(a) {
+    const row = { kind: a.kind, title: a.title.trim().slice(0, 120), due_date: a.due_date, document_ids: a.document_ids ?? [], scope_note: (a.scope_note ?? "").slice(0, 2000),
+      subject_id: a.subjectId ?? null, course_id: a.courseId ?? null };
+    if (DEMO) { const x = { id: uid(), ...row }; demo.assessments.push(x); return x.id; }
+    const { data, error } = await sb.from("assessments").insert(row).select("id").single();
+    if (error) throw new Error("upstream");
+    return data.id;
+  },
+  async deleteAssessment(id) {
+    if (DEMO) { demo.assessments = demo.assessments.filter((a) => a.id !== id); demo.tasks = demo.tasks.filter((t) => t.assessment_id !== id); return; }
+    await sb.from("assessments").delete().eq("id", id);
+  },
+  async plan(assessmentId) {
+    if (DEMO) return { tasks: demo.tasks.filter((t) => t.assessment_id === assessmentId), summary: demo.summaries[assessmentId] ?? null };
+    const [{ data: tasks }, { data: sum }] = await Promise.all([
+      sb.from("plan_tasks").select("id,day,kind,title,detail,document_id,section_idx,minutes,status,sort").eq("assessment_id", assessmentId).order("day").order("sort"),
+      sb.from("plan_summaries").select("summary,minutes_per_day,created_at").eq("assessment_id", assessmentId).maybeSingle(),
+    ]);
+    return { tasks: tasks ?? [], summary: sum ? { ...sum.summary, minutes_per_day: sum.minutes_per_day, created_at: sum.created_at } : null };
+  },
+  async makePlan(assessmentId, minutesPerDay) {
+    if (DEMO) {
+      const a = demo.assessments.find((x) => x.id === assessmentId);
+      const docs = demo.docs.filter((d) => (a.document_ids?.length ? a.document_ids.includes(d.id) : true));
+      const today = new Date().toISOString().slice(0, 10);
+      const span = Math.max(1, Math.round((Date.parse(a.due_date) - Date.parse(today)) / 864e5));
+      const day = (i) => new Date(Date.parse(today) + (i % span) * 864e5).toISOString().slice(0, 10);
+      demo.tasks = demo.tasks.filter((t) => t.assessment_id !== assessmentId);
+      docs.forEach((d, i) => {
+        demo.tasks.push({ id: uid(), assessment_id: assessmentId, day: day(i), kind: i === 0 ? "weakness" : "study", title: `${i === 0 ? "ركّز على" : "ذاكر"} ${d.title}`, detail: "", document_id: d.id, section_idx: 0, minutes: 30, status: "todo", sort: i * 2 });
+        demo.tasks.push({ id: uid(), assessment_id: assessmentId, day: day(i), kind: "practice", title: `حل أسئلة على ${d.title}`, detail: "", document_id: d.id, section_idx: 0, minutes: 15, status: "todo", sort: i * 2 + 1 });
+      });
+      demo.tasks.push({ id: uid(), assessment_id: assessmentId, day: day(span - 1), kind: "mock", title: "امتحان تجريبي شامل", detail: "", document_id: null, section_idx: null, minutes: 45, status: "todo", sort: 99 });
+      demo.summaries[assessmentId] = { strategy: "هنبدأ بالجزء الأضعف، وبعد كل جزء أسئلة، وقبل الامتحان امتحان تجريبي.", focus: [a.scope_note || docs[0]?.title].filter(Boolean), weak: docs.slice(0, 1).map((d) => `${d.title} — 40%`), mode: "agent", steps: ["get_assessment", "get_weak_spots", "save_plan"], minutes_per_day: minutesPerDay, missing: a.scope_note ? ["Hash Tables: مفيش محاضرة مرفوعة عنها، ارفعها"] : [] };
+      return { mode: "agent" };
+    }
+    return call("coach", { action: "plan", assessment_id: assessmentId, minutes_per_day: minutesPerDay });
+  },
+  async setTaskStatus(id, status) {
+    if (DEMO) { const t = demo.tasks.find((x) => x.id === id); if (t) t.status = status; return; }
+    const { error } = await sb.from("plan_tasks").update({ status }).eq("id", id);
+    if (error) throw new Error("upstream");
+  },
+  async todayTasks() {
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+    if (DEMO) return demo.tasks.filter((t) => t.day === today);
+    const { data } = await sb.from("plan_tasks").select("id,assessment_id,status,minutes").eq("day", today);
+    return data ?? [];
+  },
+
+  /** Reads one photographed page with the vision model (used only when on-device OCR is weak). */
+  async ocrImage(dataUrl) {
+    if (DEMO) return "";
+    return (await call("vision", { action: "ocr", image: dataUrl })).text ?? "";
+  },
+  /** "Explain this problem": a photo from the board or sheet + an optional question. */
+  async explainImage(subjectId, dataUrl, question) {
+    if (DEMO) {
+      await new Promise((r) => setTimeout(r, 600));
+      return { problem: "Find the time complexity of: for i in 1..n: for j in 1..i: x++", readable: true,
+        steps: [{ title: "نعدّ اللفّات", body: "اللوب الداخلي بيلف i مرة، وi بتزيد من 1 لـ n." }, { title: "نجمع", body: "1 + 2 + … + n = n(n+1)/2" }, { title: "نبسّط", body: "أكبر حد n²/2، فالـ complexity هي O(n²)." }],
+        answer: "O(n²)", check: { question: "لو اللوب الداخلي من 1 لـ 10 بس؟", answer: "O(n)" } };
+    }
+    return call("vision", { action: "explain", image: dataUrl, question, subject_id: subjectId });
+  },
+  async shareDocument(id) {
+    if (DEMO) return "DEMO2345";
+    const { data, error } = await sb.rpc("share_document", { p_document: id });
+    if (error) throw new Error("upstream");
+    return data;
+  },
+  async unshareDocument(id) {
+    if (DEMO) return;
+    const { error } = await sb.rpc("unshare_document", { p_document: id });
+    if (error) throw new Error("upstream");
+  },
+  async importShared(code, subjectId) {
+    if (DEMO) throw new Error("bad_share_code");
+    const { data, error } = await sb.rpc("import_shared", { p_code: code.trim().toUpperCase(), p_subject: subjectId });
+    if (error) {
+      const m = error.message || "";
+      throw new Error(m.includes("bad_code") ? "bad_share_code" : ["already_added", "daily_upload_limit"].find((k) => m.includes(k)) || "upstream");
+    }
     return data;
   },
   async joinCourse(code) {

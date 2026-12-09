@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, DEMO } from "./lib/api.js";
-import { t, useLang } from "./lib/i18n.js";
+import { getLang, t, useLang } from "./lib/i18n.js";
 import Auth from "./components/Auth.jsx";
 import { LangSwitch, Logo } from "./components/Brand.jsx";
 import Onboarding from "./components/Onboarding.jsx";
@@ -11,18 +11,33 @@ import Admin from "./components/Admin.jsx";
 import Legal from "./components/Legal.jsx";
 import Teach from "./components/Teach.jsx";
 import Review from "./components/Review.jsx";
+import Plan from "./components/Plan.jsx";
+import Profile from "./components/Profile.jsx";
+import SnapPage from "./components/SnapPage.jsx";
+import UploadStatus from "./components/UploadStatus.jsx";
+import { PROFESSORS } from "./lib/features.js";
+import { StudentPhoto } from "./components/ProfileForm.jsx";
+import { DASHBOARD, STUDENT_SITE } from "./lib/host.js";
 
 const parseHash = () => {
   const h = location.hash;
   let m;
-  if ((m = h.match(/^#\/doc\/([0-9a-f-]{36})$/))) return { page: "doc", id: m[1] };
-  if ((m = h.match(/^#\/subject\/([0-9a-f-]{36})$/))) return { page: "subject", id: m[1] };
+  if ((m = h.match(/^#\/doc\/([0-9a-f-]{36})(?:\/(\d{1,3}))?$/))) return { page: "doc", id: m[1], section: Number(m[2] || 0) };
+  if ((m = h.match(/^#\/plan\/([0-9a-f-]{36})$/))) return { page: "plan", id: m[1] };
+  if ((m = h.match(/^#\/subject\/([0-9a-f-]{36})(\/pay)?$/))) return { page: "subject", id: m[1], pay: !!m[2] };
   if (h === "#/admin") return { page: "admin" };
   if (h === "#/review") return { page: "review" };
+  if (h === "#/profile") return { page: "profile" };
+  if (h === "#/snap") return { page: "snap" };
   if (h === "#/teach") return { page: "teach" };
   if ((m = h.match(/^#\/teach\/([0-9a-f-]{36})$/))) return { page: "teach", id: m[1] };
   if (h === "#/privacy" || h === "#/terms") return { page: h.slice(2) };
   return { page: "home" };
+};
+// The dashboard site only shows the admin panel (and the legal pages).
+const currentRoute = () => {
+  const r = parseHash();
+  return DASHBOARD && r.page !== "privacy" && r.page !== "terms" ? { page: "admin" } : r;
 };
 const go = (hash) => { location.hash = hash; };
 
@@ -30,7 +45,7 @@ export default function App() {
   useLang();
   const [user, setUser] = useState(undefined);
   const [profile, setProfile] = useState(undefined);
-  const [route, setRoute] = useState(parseHash());
+  const [route, setRoute] = useState(currentRoute());
   const [admin, setAdmin] = useState(false);
   const [teacher, setTeacher] = useState(false);
   const [notice, setNotice] = useState(null);       // device rule that signed this device out
@@ -47,7 +62,7 @@ export default function App() {
       if (event === "PASSWORD_RECOVERY") setRecovery(true);
       setUser(u);
     });
-    const onHash = () => { setRoute(parseHash()); window.scrollTo(0, 0); };
+    const onHash = () => { setRoute(currentRoute()); window.scrollTo(0, 0); };
     addEventListener("hashchange", onHash);
     return () => { off(); removeEventListener("hashchange", onHash); };
   }, []);
@@ -81,7 +96,7 @@ export default function App() {
   }, [user?.id, recovery]);
 
   const refreshUser = () => api.session().then(setUser);
-  const backFromDoc = (docId) => api.document(docId).then((d) => go(d ? `#/subject/${d.subject_id}` : ""));
+  const backFromDoc = (docId, pay = false) => api.document(docId).then((d) => go(d ? `#/subject/${d.subject_id}${pay ? "/pay" : ""}` : ""));
   const skip = <a href="#main" className="skip" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>{t("nav.skip")}</a>;
 
   if (route.page === "privacy" || route.page === "terms") return <>{skip}<Legal page={route.page} onBack={() => go("")} /></>;
@@ -96,27 +111,36 @@ export default function App() {
   }
 
   let page = null;
-  if (profile === undefined) page = null;
-  else if (!profile) page = <Onboarding onDone={setProfile} />;
+  if (DASHBOARD) page = <Admin />;   // the admin panel needs no student profile; it checks admin rights itself
+  else if (profile === undefined) page = null;
+  else if (!profile) page = <Onboarding onDone={setProfile} suggested={{ full_name: user?.user_metadata?.full_name || user?.user_metadata?.name || "" }} />;
+  else if (route.page === "snap") page = <SnapPage onBack={() => go("")} />;
+  else if (route.page === "profile") page = <Profile profile={profile} onSaved={setProfile} onBack={() => go("")} />;
   else if (route.page === "admin") page = <Admin />;
   else if (route.page === "review") page = <Review onBack={() => go("")} />;
-  else if (route.page === "teach") page = <Teach courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} />;
-  else if (route.page === "doc") page = <Lesson key={route.id} documentId={route.id} onBack={() => backFromDoc(route.id)} />;
-  else if (route.page === "subject") page = <Subject key={route.id} subjectId={route.id} onOpenDoc={(id) => go(`#/doc/${id}`)} onBack={() => go("")} />;
-  else page = <Library profile={profile} onOpenSubject={(id) => go(`#/subject/${id}`)} onReview={() => go("#/review")} />;
+  else if (route.page === "teach" && PROFESSORS) page = <Teach courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} />;
+  else if (route.page === "doc") page = <Lesson key={route.id + ":" + route.section} documentId={route.id} startSection={route.section} onBack={() => backFromDoc(route.id)} onUnlock={() => backFromDoc(route.id, true)} />;
+  else if (route.page === "plan") page = <Plan key={route.id} assessmentId={route.id} onOpenLesson={(id, idx) => go(`#/doc/${id}/${idx}`)} onBack={() => history.back()} />;
+  else if (route.page === "subject") page = <Subject key={route.id + (route.pay ? ":pay" : "")} subjectId={route.id} focusPay={route.pay} onOpenDoc={(id) => go(`#/doc/${id}`)} onBack={() => go("")} onPlan={(id) => go(`#/plan/${id}`)} />;
+  else page = <Library profile={profile} onOpenSubject={(id) => go(`#/subject/${id}`)} onReview={() => go("#/review")} onPlan={(id) => go(`#/plan/${id}`)} onOpenDoc={(id) => go(`#/doc/${id}`)} onSnap={() => go("#/snap")} />;
 
   return (
     <>
       {skip}
       <header className="top">
+        {!DASHBOARD && route.page !== "home" && <button className="ghost small back-btn" onClick={() => (history.length > 1 ? history.back() : go(""))} aria-label={t("nav.back")}><span aria-hidden="true">{getLang() === "ar" ? "→" : "←"}</span> <span className="back-label">{t("nav.back")}</span></button>}
         <a href="#" className="logo-link" aria-label="Mo3ed"><Logo small /></a>
+        {DASHBOARD && <span className="badge">{t("nav.admin")}</span>}
         {DEMO && <span className="badge">{t("nav.demo")}</span>}
         <span className="spacer" />
         <LangSwitch />
-        {teacher && <a href="#/teach" className="ghost small btn-link">{t("nav.teach")}</a>}
-        {admin && <a href="#/admin" className="ghost small btn-link">{t("nav.admin")}</a>}
+        {DASHBOARD && <a href={STUDENT_SITE} className="ghost small btn-link" target="_blank" rel="noopener">{t("nav.open_site")}</a>}
+        {!DASHBOARD && teacher && PROFESSORS && <a href="#/teach" className="ghost small btn-link">{t("nav.teach")}</a>}
+        {!DASHBOARD && admin && <a href="#/admin" className="ghost small btn-link">{t("nav.admin")}</a>}
+        {!DASHBOARD && profile && <a href="#/profile" className="me-link" aria-label={t("prof.title")}><StudentPhoto profile={profile} size={36} /></a>}
         <button className="ghost small" onClick={async () => { await api.signOut(); setUser(null); go(""); }}>{t("nav.signout")}</button>
       </header>
+      {!DASHBOARD && profile && <UploadStatus onOpenDoc={(id) => go(`#/doc/${id}`)} />}
       {page}
     </>
   );

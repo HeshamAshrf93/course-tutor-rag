@@ -17,3 +17,20 @@ verify_jwt = false
 
 [functions.practice]
 verify_jwt = false
+
+# Same as practice/lesson: these check the user themselves (or a secret token in the URL for calendar).
+[functions.coach]
+verify_jwt = false
+
+[functions.vision]
+verify_jwt = false
+
+[functions.assistant]
+verify_jwt = false
+
+[functions.evals]
+verify_jwt = false
+
+# Google Calendar fetches this with no login; the feed token in ?t= is the secret.
+[functions.calendar]
+verify_jwt = false
