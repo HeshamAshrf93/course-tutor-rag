@@ -14,7 +14,6 @@ export default function UploadMenu({ subjects, onOpenDoc, onSnap, onJoin, onSubj
   const [target, setTarget] = useState("");
   const [newName, setNewName] = useState("");
   const [progress, setProgress] = useState(null);
-  const [pageInfo, setPageInfo] = useState("");
   const [err, setErr] = useState("");
   const wrap = useRef(null), dlg = useRef(null), pick = useRef(null), cam = useRef(null), firstItem = useRef(null);
   const own = (subjects ?? []).filter((s) => !s.course_id);
@@ -87,7 +86,6 @@ export default function UploadMenu({ subjects, onOpenDoc, onSnap, onJoin, onSubj
             {target === "new" && <input autoFocus aria-label={t("up.new_name")} placeholder={t("home.add.ph")} maxLength={120} value={newName} onChange={(e) => setNewName(e.target.value)} dir="auto" />}
           </fieldset>
           {progress !== null && <div className="progress" role="progressbar" aria-label={t("subj.upload.progress")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}><span style={{ width: `${Math.round(progress * 100)}%` }} /></div>}
-          {progress !== null && pageInfo && <p className="muted small-text" role="status">{pageInfo}</p>}
           {err && <p role="alert" className="err">{err}</p>}
           <div className="up-actions">
             <button type="button" className="ghost" onClick={cancel} disabled={progress !== null}>{t("up.cancel")}</button>

@@ -176,7 +176,8 @@ Deno.serve(async (req) => {
         const terms = (Array.isArray(data?.terms) ? data.terms : []).slice(0, 10)
           .map((t: any) => ({ term: str(t?.term, 80), meaning: str(t?.meaning, 240) })).filter((t: any) => t.term && t.meaning);
         parts.push({ title: str(data?.title, 120) || `صفحات ${c.from}-${c.to}`, points, terms, exam: list(data?.exam, 3, 240), page_from: c.from, page_to: c.to });
-        await svc.from("doc_summaries").upsert({ document_id: documentId, summary: { total: chunks.length, parts }, model, created_at: new Date().toISOString() });
+        const { error: saveErr } = await svc.from("doc_summaries").upsert({ document_id: documentId, summary: { total: chunks.length, parts }, model, created_at: new Date().toISOString() });
+        if (saveErr) throw new LlmError("upstream", "summary save failed");   // never report progress that wasn't saved
       }
       return json(req, { title: doc.title, parts, total: chunks.length, done: parts.length >= chunks.length });
     }

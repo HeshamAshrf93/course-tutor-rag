@@ -19,8 +19,10 @@ export default function Summary({ docs }) {
       let r = await api.summary(id, true);
       setData((d) => ({ ...d, [id]: r }));
       while (!r.done) {   // one part per call, so the free model keeps up
+        const before = r.parts.length;
         r = await api.summary(id, true);
         setData((d) => ({ ...d, [id]: r }));
+        if (r.parts.length <= before) break;   // no progress: stop instead of calling forever
       }
     } catch (e) { setErr(errorText(e)); }
     setBusy(false);
