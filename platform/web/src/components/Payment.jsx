@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../lib/api.js";
-import { t, useLang } from "../lib/i18n.js";
+import { formatDate, t, useLang } from "../lib/i18n.js";
 import ShareDiscount from "./ShareDiscount.jsx";
 
 const METHODS = ["instapay", "vodafone_cash"];
@@ -14,8 +14,9 @@ export default function Payment({ subjectId, onPaid }) {
   const [f, setF] = useState({ sender: "", txn: "", file: null });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [plan, setPlan] = useState("term");   // "term" = until the end of the term, "summer" = summer course (5 weeks)
 
-  const loadInfo = () => api.payInfo(subjectId).then(setInfo).catch(() => setInfo(null));
+  const loadInfo = () => api.payInfo(subjectId).then((i) => { setInfo(i); if (i?.open_plan) setPlan(i.open_plan); }).catch(() => setInfo(null));
   useEffect(() => {
     loadInfo();
     api.payRequests(subjectId).then((rs) => {
@@ -24,14 +25,14 @@ export default function Payment({ subjectId, onPaid }) {
       if (last?.status === "approved") onPaid();
       // An open request picks up any discount that arrived after it was made (the server recomputes the amount).
       if (last?.status === "pending") {
-        api.payCreate(subjectId, last.method).then((r) => { if (r.free) onPaid(); else { setReq(r.request); setPayTo(r.pay_to); } }).catch(() => {});
+        api.payCreate(subjectId, last.method, last.plan ?? "term").then((r) => { if (r.free) onPaid(); else { setReq(r.request); setPayTo(r.pay_to); } }).catch(() => {});
       }
     });
   }, [subjectId]);
 
   async function start(method) {
     setBusy(true); setErr("");
-    try { const r = await api.payCreate(subjectId, method); if (r.free) { onPaid(); return; } setReq(r.request); setPayTo(r.pay_to); }
+    try { const r = await api.payCreate(subjectId, method, plan); if (r.free) { onPaid(); return; } setReq(r.request); setPayTo(r.pay_to); }
     catch (e) { setErr(errorText(e)); }
     finally { setBusy(false); }
   }
@@ -95,12 +96,24 @@ export default function Payment({ subjectId, onPaid }) {
     <section className="card pay unlock">
       <span className="lock" aria-hidden="true">🔒</span>
       <h2>{t("pay.unlock")}</h2>
-      {info.discount_total > 0 ? (
-        <p className="price"><s className="muted">{t("pay.price", { price: info.price })}</s> {t("pay.price", { price: Math.max(0, info.price - info.discount_total) })}{" "}
-          <span className="chip ok">{t("pay.discount", { n: info.discount_total })}</span></p>
-      ) : <p className="price">{t("pay.price", { price: info.price })}</p>}
-      {info.discount_total >= info.price && <p className="ok">{t("pay.free")}</p>}
-      <p className="muted">{t("pay.once", { months: Math.round(info.access_days / 30) })}</p>
+      <fieldset className="plans">
+        <legend className="sr">{t("plan.choose")}</legend>
+        {(info.plans ?? []).map((p) => {
+          const final = Math.max(0, p.price - (p.discount || 0));
+          return (
+            <label key={p.id} className={`plan-opt ${plan === p.id ? "on" : ""}`}>
+              <input type="radio" name="plan" value={p.id} checked={plan === p.id} onChange={() => setPlan(p.id)} />
+              <span className="plan-name">{t(`plan.${p.id}`)}</span>
+              <span className="price">
+                {p.discount > 0 && <s className="muted">{t("pay.price", { price: p.price })}</s>} {t("pay.price", { price: final })}
+                {p.discount > 0 && <span className="chip ok">{t("pay.discount", { n: Math.min(p.discount, p.price) })}</span>}
+              </span>
+              <span className="muted small-text">{p.id === "summer" ? t("plan.summer_until", { n: Math.round((p.days || 35) / 7) }) : t("plan.term_until", { date: formatDate(p.until.slice(0, 10)) })}</span>
+              {final === 0 && <span className="ok small-text">{t("pay.free")}</span>}
+            </label>
+          );
+        })}
+      </fieldset>
       {req?.status === "rejected" && <p className="err">{t("pay.rejected", { reason: req.reject_reason ? `: ${req.reject_reason}` : "" })}</p>}
       {req?.status === "expired" && <p className="muted">{t("pay.expired")}</p>}
       <p className="pay-choose">{t("pay.choose")}</p>

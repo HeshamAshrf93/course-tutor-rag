@@ -700,3 +700,14 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 .cal-sync .admin-actions { flex-wrap: wrap; }
 .cal-sync a.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; padding: 8px 16px; }
 .cal-notes { margin: 8px 0 0; padding-inline-start: 18px; display: grid; gap: 4px; }
+
+/* term / summer plan choice */
+.plans { border: 0; padding: 0; margin: 12px 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.plan-opt { position: relative; display: grid; gap: 4px; border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 14px; cursor: pointer; text-align: start; }
+.plan-opt.on { border-color: var(--primary); background: var(--mint); }
+.plan-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.plan-opt:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }
+.plan-name { font-weight: 700; }
+.plan-opt .price { margin: 0; font-size: 1.15rem; }
+.terms-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.inline-fields { display: flex; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }

@@ -1,6 +1,12 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 
-export const ACCESS_DAYS = Number(Deno.env.get("SUBJECT_ACCESS_DAYS") ?? "180");
+import { accessUntil, cleanTerms, isPlan, type TermSettings } from "./plans.ts";
+
+/** Term end dates set by the admin (falls back to the defaults). */
+export async function termSettings(svc: SupabaseClient): Promise<TermSettings> {
+  const { data } = await svc.from("app_settings").select("value").eq("key", "term_ends").maybeSingle();
+  return cleanTerms(data?.value);
+}
 export const METHOD_AR: Record<string, string> = { vodafone_cash: "فودافون كاش", instapay: "إنستا باي" };
 
 /**
@@ -17,9 +23,8 @@ export async function reviewPayment(svc: SupabaseClient, requestId: string, appr
   else await svc.from("discounts").update({ status: "available", request_id: null }).eq("request_id", r.id).eq("status", "reserved");
   if (approve) {
     const { data: s } = await svc.from("subjects").select("paid_until").eq("id", r.subject_id).single();
-    const base = s?.paid_until && new Date(s.paid_until) > new Date() ? new Date(s.paid_until) : new Date();
-    const until = new Date(base.getTime() + ACCESS_DAYS * 86400e3).toISOString();
-    await svc.from("subjects").update({ paid_until: until }).eq("id", r.subject_id);
+    const until = accessUntil(isPlan(r.plan) ? r.plan : "term", new Date(), s?.paid_until ? new Date(s.paid_until) : null, await termSettings(svc));
+    await svc.from("subjects").update({ paid_until: until.toISOString() }).eq("id", r.subject_id);
   }
   return r;
 }
@@ -47,12 +52,13 @@ export function requestText(r: any, studentName?: string, subjectName?: string) 
     `💳 طلب دفع ${r.ref}`,
     studentName ? `الطالب: ${studentName}` : "",
     subjectName ? `المادة: ${subjectName}` : "",
+    `النوع: ${r.plan === "summer" ? "كورس صيفي (5 أسابيع)" : "مادة الترم"}`,
     `المبلغ: ${r.amount} جنيه عن طريق ${METHOD_AR[r.method] ?? r.method}`,
     `من: ${r.sender}`,
     `رقم العملية: ${r.txn_ref}`,
     "",
     "اتأكد من رسالة المحفظة إن المبلغ ورقم العملية والرقم مطابقين، وبعدين دوس.",
-  ].filter((l, i) => l || i === 6).join("\n");
+  ].filter((l, i) => l || i === 7).join("\n");
 }
 
 export const reviewButtons = (id: string) => ({

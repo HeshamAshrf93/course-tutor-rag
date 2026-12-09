@@ -260,22 +260,22 @@ export const api = {
   },
   /* -------- payments (Vodafone Cash / InstaPay, confirmed by admin) -------- */
   async payInfo(subjectId) {
-    if (DEMO) return { price: 500, access_days: 180, pay_to: { vodafone_cash: "01000000000", instapay: "01000000000" }, pay_links: { instapay: "https://ipn.eg/S/demo/instapay/0000" }, discounts: [{ id: "d1", kind: "share", amount: 50 }], discount_total: 50, share_discount: 50, share_claim: null };
+    if (DEMO) return { price: 600, plans: [{ id: "term", price: 600, days: null, discount: 50, until: "2027-02-28T21:59:59Z" }, { id: "summer", price: 350, days: 35, discount: 50, until: new Date(Date.now() + 35 * 864e5).toISOString() }], open_plan: null, pay_to: { vodafone_cash: "01000000000", instapay: "01000000000" }, pay_links: { instapay: "https://ipn.eg/S/demo/instapay/0000" }, discounts: [{ id: "d1", kind: "share", amount: 50 }], discount_total: 50, share_discount: 50, share_claim: null };
     return call("pay", { action: "info", subject_id: subjectId });
   },
   async payRequests(subjectId) {
     if (DEMO) return demo.payments.filter((p) => p.subject_id === subjectId).reverse();
-    const { data } = await sb.from("payment_requests").select("id,ref,amount,method,status,reject_reason,created_at")
+    const { data } = await sb.from("payment_requests").select("id,ref,amount,method,plan,status,reject_reason,created_at")
       .eq("subject_id", subjectId).order("created_at", { ascending: false }).limit(5);
     return data ?? [];
   },
-  async payCreate(subjectId, method) {
+  async payCreate(subjectId, method, plan = "term") {
     if (DEMO) {
       let r = demo.payments.find((p) => p.subject_id === subjectId && ["pending", "submitted"].includes(p.status));
-      if (!r) { r = { id: uid(), subject_id: subjectId, ref: `M3-${Math.floor(100000 + Math.random() * 900000)}`, amount: 500, method, status: "pending", created_at: new Date().toISOString() }; demo.payments.push(r); }
+      if (!r) { r = { id: uid(), subject_id: subjectId, ref: `M3-${Math.floor(100000 + Math.random() * 900000)}`, amount: plan === "summer" ? 300 : 550, method, plan, status: "pending", created_at: new Date().toISOString() }; demo.payments.push(r); }
       return { request: r, pay_to: (await api.payInfo()).pay_to[r.method] };
     }
-    return call("pay", { action: "create", subject_id: subjectId, method });
+    return call("pay", { action: "create", subject_id: subjectId, method, plan });
   },
   async paySubmit(requestId, sender, txnRef, receiptFile) {
     if (DEMO) {
@@ -308,6 +308,7 @@ export const api = {
     if (DEMO) {
       if (action === "admin_share_claims") return { claims: [{ id: "c1", post_url: "https://www.facebook.com/demo/posts/1", created_at: new Date().toISOString(), student: { full_name: "أحمد علي", university: "جامعة سوهاج" }, fraud: { score: 10, level: "low", reasons: [{ detail: "الشير للأصدقاء بس مش Public. ده مقبول لو انت شايف كده." }] } }] };
       if (action === "admin_fraud_recheck") return { fraud: { score: 0, level: "low", reasons: [] } };
+      if (action === "admin_terms") return { terms: args.value ?? { ends: ["02-29", "09-30"], grace_days: 21 }, prices: { term: { price: 600 }, summer: { price: 350, days: 35 } }, term_until_now: "2027-02-28T21:59:59Z" };
       return { ok: true };
     }
     return call("pay", { action, ...args });

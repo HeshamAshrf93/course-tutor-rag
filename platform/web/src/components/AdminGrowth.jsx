@@ -177,3 +177,55 @@ export function Assistant({ onChanged }) {
     </section>
   );
 }
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0"));
+const DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, "0"));
+const monthName = (m) => new Date(2001, Number(m) - 1, 1).toLocaleDateString("ar-EG", { month: "long" });
+
+/** When subjects bought "for the term" close. Same dates every year; a late payer always keeps access a few weeks. */
+export function TermDates() {
+  useLang();
+  const [d, setD] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.adminAction("admin_terms").then(setD).catch(() => setD(false)); }, []);
+  if (d === null) return null;
+  if (d === false) return null;
+  const ends = d.terms.ends;
+  const setEnd = (i, part, v) => {
+    const [m, day] = ends[i].split("-");
+    const next = [...ends]; next[i] = part === "m" ? `${v}-${day}` : `${m}-${v}`;
+    setD({ ...d, terms: { ...d.terms, ends: next } });
+  };
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true); setMsg(null);
+    try { setD(await api.adminAction("admin_terms", { value: d.terms })); setMsg({ ok: true, text: t("terms.saved") }); }
+    catch (e2) { setMsg({ ok: false, text: errorText(e2) }); }
+    finally { setBusy(false); }
+  }
+  return (
+    <section className="card" aria-labelledby="terms-h">
+      <h2 id="terms-h" className="card-title"><Icon name="clock" /> {t("terms.title")}</h2>
+      <p className="muted">{t("terms.lead", { term: d.prices.term.price, summer: d.prices.summer.price, weeks: Math.round(d.prices.summer.days / 7) })}</p>
+      <form className="terms-form" onSubmit={save}>
+        {ends.map((md, i) => {
+          const [m, day] = md.split("-");
+          return (
+            <fieldset key={i} className="inline-fields">
+              <legend>{t(i === 0 ? "terms.t1" : "terms.t2")}</legend>
+              <label>{t("terms.day")}<select value={day} onChange={(e) => setEnd(i, "d", e.target.value)}>{DAYS.map((x) => <option key={x} value={x}>{Number(x)}</option>)}</select></label>
+              <label>{t("terms.month")}<select value={m} onChange={(e) => setEnd(i, "m", e.target.value)}>{MONTHS.map((x) => <option key={x} value={x}>{monthName(x)}</option>)}</select></label>
+            </fieldset>
+          );
+        })}
+        <label>{t("terms.grace")}
+          <input type="number" min={0} max={60} value={d.terms.grace_days} onChange={(e) => setD({ ...d, terms: { ...d.terms, grace_days: Number(e.target.value) } })} />
+        </label>
+        <button className="primary" disabled={busy}>{t("terms.save")}</button>
+      </form>
+      <p className="muted small-text">{t("terms.now", { date: formatDate(d.term_until_now.slice(0, 10)) })}</p>
+      {msg && <p className={msg.ok ? "ok" : "err"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+    </section>
+  );
+}

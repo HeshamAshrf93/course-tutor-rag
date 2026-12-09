@@ -2,7 +2,8 @@
 // Price, reference codes and activation are decided here on the server only. A receipt never activates anything:
 // a subject opens only after an admin compares the request with the money that actually arrived and approves it.
 import { json, serviceClient, str, studentClient } from "../_shared/common.ts";
-import { ACCESS_DAYS, ADMIN_CHAT, notifyAdminForReview, reviewPayment, tg } from "../_shared/payments.ts";
+import { ADMIN_CHAT, notifyAdminForReview, reviewPayment, termSettings, tg } from "../_shared/payments.ts";
+import { accessUntil, cleanTerms, isPlan, PLANS, type PlanId } from "../_shared/plans.ts";
 import { fraudText, runFraudCheck, withFraud, type FraudKind } from "../_shared/fraud.ts";
 
 /** Fraud check after the response is sent; the result goes next to the request and to Telegram. */
@@ -15,7 +16,7 @@ function checkLater(kind: FraudKind, id: string, label: string) {
   if (rt?.waitUntil) rt.waitUntil(job);
 }
 
-const PRICE = Number(Deno.env.get("SUBJECT_PRICE_EGP") ?? "500");
+const PRICE = PLANS.term.price;   // the regular (term) price; the summer course has its own
 const SHARE_DISCOUNT = Number(Deno.env.get("SHARE_DISCOUNT_EGP") ?? "50");
 const EXPIRE_HOURS = 48;
 const MAX_OPEN = 3;
@@ -59,13 +60,21 @@ Deno.serve(async (req) => {
     // If this subject already has an open request, show the price that request really asks for.
     const infoSubject = str(body?.subject_id, 40);
     const { data: openReq } = UUID.test(infoSubject)
-      ? await svc.from("payment_requests").select("amount, original_amount").eq("user_id", uid).eq("subject_id", infoSubject).in("status", ["pending", "submitted"]).maybeSingle()
+      ? await svc.from("payment_requests").select("amount, original_amount, plan").eq("user_id", uid).eq("subject_id", infoSubject).in("status", ["pending", "submitted"]).maybeSingle()
       : { data: null };
-    const restAfterFixed = Math.max(0, PRICE - fixedAvail);
-    const availableOff = Math.min(PRICE, fixedAvail) + Math.round((restAfterFixed * pctAvail) / 100);
+    const offFor = (price: number) => Math.min(price, fixedAvail) + Math.round((Math.max(0, price - fixedAvail) * pctAvail) / 100);
+    const availableOff = offFor(PRICE);
+    // Both ways to open the subject, each with its price, its discount and the date it would stay open until.
+    const terms = await termSettings(svc);
+    const now = new Date();
+    const plans = (Object.keys(PLANS) as PlanId[]).map((id) => ({
+      id, price: PLANS[id].price, days: PLANS[id].days ?? null,
+      discount: openReq?.plan === id ? (openReq.original_amount ?? PLANS[id].price) - openReq.amount : offFor(PLANS[id].price),
+      until: accessUntil(id, now, null, terms).toISOString(),
+    }));
     const { data: claim } = await svc.from("share_claims").select("status, reject_reason, created_at").eq("user_id", uid)
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
-    return json(req, { price: PRICE, access_days: ACCESS_DAYS, pay_to: PAY_TO, pay_links: PAY_LINKS,
+    return json(req, { price: PRICE, plans, open_plan: openReq?.plan ?? null, pay_to: PAY_TO, pay_links: PAY_LINKS,
       discounts: ds ?? [], discount_total: Math.min(PRICE, openReq ? (openReq.original_amount ?? PRICE) - openReq.amount : availableOff), discount_percent: pctAvail,
       share_discount: SHARE_DISCOUNT, share_post_url: httpsOnly(Deno.env.get("SHARE_POST_URL")), share_claim: claim ?? null });
   }
@@ -84,6 +93,8 @@ Deno.serve(async (req) => {
   if (action === "create") {
     const subjectId = str(body?.subject_id, 40);
     const method = str(body?.method, 20);
+    const plan: PlanId = isPlan(body?.plan) ? body.plan : "term";
+    const price = PLANS[plan].price;
     if (!UUID.test(subjectId) || !(method in PAY_TO) || !PAY_TO[method as keyof typeof PAY_TO]) return json(req, { error: "bad_request" }, 400);
     const { data: subject } = await student.db.from("subjects").select("id, paid_until").eq("id", subjectId).maybeSingle();
     if (!subject) return json(req, { error: "not_found" }, 404);
@@ -96,7 +107,11 @@ Deno.serve(async (req) => {
     // Reuse an open request for the same subject instead of piling up new ones.
     const { data: open } = await svc.from("payment_requests").select("*")
       .eq("user_id", uid).eq("subject_id", subjectId).in("status", ["pending", "submitted"]).maybeSingle();
-    if (open) {
+    if (open && open.status === "pending" && (open.plan ?? "term") !== plan) {
+      // The student switched between term and summer before paying: drop the old request and start a new one.
+      await svc.from("payment_requests").update({ status: "expired" }).eq("id", open.id).eq("status", "pending");
+      await releaseDiscounts(svc, [open.id]);
+    } else if (open) {
       // A discount that arrived after the request was opened still applies, as long as nothing was sent yet.
       if (open.status === "pending") {
         const r = await applyDiscounts(svc, uid, open);
@@ -108,7 +123,7 @@ Deno.serve(async (req) => {
 
     for (let i = 0; i < 5; i++) {
       const { data, error } = await svc.from("payment_requests")
-        .insert({ user_id: uid, subject_id: subjectId, ref: newRef(), amount: PRICE, original_amount: PRICE, method }).select("*").single();
+        .insert({ user_id: uid, subject_id: subjectId, ref: newRef(), amount: price, original_amount: price, method, plan }).select("*").single();
       if (error) continue;
       const r = await applyDiscounts(svc, uid, data);
       if (r.free) return json(req, { request: r.request, free: true });
@@ -148,7 +163,7 @@ Deno.serve(async (req) => {
   if (action === "admin_list") {
     const status = ["submitted", "approved", "rejected"].includes(body?.status) ? body.status : "submitted";
     const { data } = await svc.from("payment_requests")
-      .select("id, ref, amount, method, sender, txn_ref, receipt_path, status, reject_reason, created_at, submitted_at, subject:subjects(name), user_id")
+      .select("id, ref, amount, method, plan, sender, txn_ref, receipt_path, status, reject_reason, created_at, submitted_at, subject:subjects(name), user_id")
       .eq("status", status).order("submitted_at", { ascending: status === "submitted" }).limit(100);
     const rows = await Promise.all((data ?? []).map(async (r: any) => {
       let receipt_url = null;
@@ -171,6 +186,17 @@ Deno.serve(async (req) => {
     const r = await reviewPayment(svc, requestId, approve, reason, uid);
     if (!r) return json(req, { error: "bad_state" }, 409);   // already reviewed: approving twice does nothing
     return json(req, { request: r });
+  }
+
+  // Term end dates (month-day, every year) and the minimum days a late payer keeps access.
+  if (action === "admin_terms") {
+    if (body?.value) {
+      const v = cleanTerms(body.value);
+      const { error } = await svc.from("app_settings").upsert({ key: "term_ends", value: v, updated_at: new Date().toISOString() });
+      if (error) return json(req, { error: "upstream" }, 500);
+    }
+    const terms = await termSettings(svc);
+    return json(req, { terms, prices: PLANS, term_until_now: accessUntil("term", new Date(), null, terms).toISOString() });
   }
 
   if (action === "admin_discount_grant") {
