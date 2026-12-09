@@ -1,0 +1,31 @@
+# Mo3ed server: every push to main that touches the edge functions deploys all of them with the Supabase CLI
+# (JWT settings come from platform/supabase/config.toml). Needs the repo secret SUPABASE_ACCESS_TOKEN.
+# Database migrations are NOT applied here on purpose: run `npx supabase db push` yourself after reading them.
+name: mo3ed-functions-deploy
+on:
+  push:
+    branches: [main]
+    paths: ["platform/supabase/functions/**", "platform/supabase/config.toml", ".github/workflows/mo3ed-functions.yml"]
+  workflow_dispatch:
+concurrency: { group: mo3ed-functions, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'ijtxpyvxzcyxpslflrie' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - name: Type-check the functions
+        run: deno check --no-lock platform/supabase/functions/*/index.ts
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - name: Deploy all functions
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        run: supabase functions deploy --project-ref "$PROJECT_REF" --workdir platform --use-api
+      - name: Secrets missing
+        if: env.SUPABASE_ACCESS_TOKEN == ''
+        run: echo "::warning::SUPABASE_ACCESS_TOKEN is not set, so the functions were checked but not deployed."

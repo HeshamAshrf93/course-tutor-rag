@@ -1,0 +1,57 @@
+# النشر والتغييرات في مُعيد
+
+## الفكرة
+- **الواجهة** (mo3ed.abp-ai.org و mo3ed-dashboard.abp-ai.org) بتتنشر لوحدها على Cloudflare Pages
+  مع كل push على `main` يلمس `platform/web` (ملف `.github/workflows/mo3ed-web.yml`).
+- **السيرفر (Edge Functions)** بيتنشر لوحده مع كل push على `main` يلمس `platform/supabase/functions`
+  (ملف `.github/workflows/mo3ed-functions.yml`). إعداد الـ JWT لكل function في `platform/supabase/config.toml`.
+- **قاعدة البيانات** مش بتتغير أوتوماتيك عن قصد: إنت بتطبّق الـ migrations بنفسك بـ Supabase CLI بعد ما تقراها.
+- رابط workers.dev القديم اتقفل، ومش محتاج `npx wrangler deploy` تاني.
+
+## مرة واحدة: المفاتيح في GitHub
+من GitHub: الريبو > Settings > Secrets and variables > Actions > New repository secret:
+
+| الاسم | منين |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | Cloudflare > My Profile > API Tokens > Create Token > Custom token: الصلاحية Account > Cloudflare Pages > Edit، والحساب Protective Loaf بس |
+| `CLOUDFLARE_ACCOUNT_ID` | Account ID بتاع حساب Protective Loaf (في Cloudflare > Account home > على اليمين) |
+| `SUPABASE_ACCESS_TOKEN` | supabase.com > Account > Access Tokens > Generate new token |
+
+من غير المفاتيح دي الـ workflows بتبني وتفحص بس، ومش بتنشر.
+
+## مرة واحدة: Supabase CLI على جهازك (VS Code)
+افتح ترمينال VS Code (Ctrl + `) جوه فولدر الريبو، وبعدين:
+
+```
+cd platform
+npx supabase login
+npx supabase link --project-ref ijtxpyvxzcyxpslflrie
+npx supabase migration repair --status applied 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016 0017 0018 0019 0020 0021 0022 0023 0024
+npx supabase migration list
+```
+- `link` هيطلب كلمة سر قاعدة البيانات: اكتبها إنت في الترمينال.
+- `repair` بيعرّف الـ CLI إن الـ 24 migration اتطبقوا قبل كده من المحرر، عشان ما يحاولش يطبقهم تاني.
+- `migration list` لازم يطلّع كل الأرقام في العمودين Local و Remote.
+
+## كل مرة فيها migration جديدة
+1. الملف يتحط في `platform/supabase/migrations/` برقم بعد آخر رقم (مثلًا `0025_xxx.sql`).
+2. من ترمينال VS Code:
+   ```
+   cd platform
+   npx supabase db push --dry-run
+   npx supabase db push
+   ```
+   `--dry-run` بيوريك هيطبّق إيه من غير ما يطبّق.
+
+## مزوّد AI احتياطي
+الكود بيجرب Groq الأول. لو كل موديلات Groq وقعت، بيبعت نفس الطلب للاحتياطي اللي له مفتاح:
+- **Gemini:** `npx supabase secrets set GEMINI_API_KEY=...` (المفتاح من aistudio.google.com).
+  الموديل الافتراضي `gemini-3.8-flash`، وتقدر تغيّره بـ `GEMINI_MODEL`.
+- **Cloudflare Workers AI (اختياري):** `CF_ACCOUNT_ID` و`CF_AI_TOKEN` (توكن فيه صلاحية Workers AI)، والموديل بـ `CF_AI_MODEL`.
+
+لو مفيش مفتاح احتياطي، كل حاجة بتشتغل زي ما هي على Groq بس. كل مرة الاحتياطي يشتغل بيتكتب في اللوج `llm_fallback`.
+
+## صوت مُعيد
+ملفات الصوت (`public/voice/*.mp3`) مش في الريبو العام عن قصد. الـ workflow بيجيبها من الموقع اللايف قبل كل نشر
+(`scripts/fetch-voice.mjs` وقايمة الأسماء في `scripts/voice-files.txt`)، ولو ملف ناقص النشر بيقف.
+لو سجّلت جملة جديدة: ضيف اسمها في `voice-files.txt`، وانشر الواجهة مرة يدوي من جهازك وفيها الملف الجديد.

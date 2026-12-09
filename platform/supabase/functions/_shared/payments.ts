@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 
-import { ACCESS_OF, accessUntil, cleanTerms, isPlan, PLANS, type TermSettings } from "./plans.ts";
+import { ACCESS_OF, accessUntil, cleanTerms, isPlan, type PlanId, PLANS, type TermSettings } from "./plans.ts";
 
 const PLAN_AR: Record<string, string> = { term: "مادة الترم", summer: "كورس صيفي (5 أسابيع)", review: "المراجعة النهائية", upgrade: "ترقية من المراجعة للترم", bundle3: "باقة 3 مواد" };
 
@@ -24,7 +24,7 @@ export async function reviewPayment(svc: SupabaseClient, requestId: string, appr
   if (approve) await svc.from("discounts").update({ status: "used", used_at: new Date().toISOString() }).eq("request_id", r.id).eq("status", "reserved");
   else await svc.from("discounts").update({ status: "available", request_id: null }).eq("request_id", r.id).eq("status", "reserved");
   if (approve) {
-    const plan = isPlan(r.plan) ? r.plan : "term";
+    const plan: PlanId = isPlan(r.plan) ? r.plan : "term";
     const { data: s } = await svc.from("subjects").select("paid_until").eq("id", r.subject_id).single();
     const until = accessUntil(plan, new Date(), s?.paid_until ? new Date(s.paid_until) : null, await termSettings(svc));
     await svc.from("subjects").update({ paid_until: until.toISOString(), access_plan: ACCESS_OF[plan] }).eq("id", r.subject_id);

@@ -1,0 +1,98 @@
+// One place that talks to the AI providers. Groq is the main provider; when every Groq model fails
+// (rate limit, outage, timeout) the same request goes to the backup providers that have keys set:
+//   GEMINI_API_KEY                      -> Google Gemini (OpenAI-compatible endpoint), model GEMINI_MODEL
+//   CF_ACCOUNT_ID + CF_AI_TOKEN          -> Cloudflare Workers AI, model CF_AI_MODEL
+// A backup with no key is skipped, so nothing changes until a key is added in Supabase secrets.
+
+export type Kind = "text" | "vision";
+
+type Target = { provider: string; url: string; key: string; model: string; extra?: Record<string, unknown> };
+
+const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+
+const list = (v: string | undefined, d: string) => (v ?? d).split(",").map((s) => s.trim()).filter(Boolean);
+
+export function targets(kind: Kind): Target[] {
+  const env = (k: string) => Deno.env.get(k) ?? "";
+  const out: Target[] = [];
+  const groq = env("GROQ_API_KEY");
+  const groqModels = kind === "vision"
+    ? list(Deno.env.get("VISION_MODELS"), "qwen/qwen3.8-27b")
+    : list(Deno.env.get("LLM_MODELS"), "openai/gpt-oss-120b,openai/gpt-oss-20b");
+  if (groq) for (const model of groqModels) out.push({ provider: "groq", url: GROQ_URL, key: groq, model });
+
+  const gemini = env("GEMINI_API_KEY");
+  if (gemini) {
+    for (const model of list(Deno.env.get("GEMINI_MODEL"), "gemini-3.8-flash")) {
+      // Gemini "thinks" by default and that eats max_tokens; keep it short so the answer fits.
+      out.push({ provider: "gemini", url: GEMINI_URL, key: gemini, model, extra: { reasoning_effort: "low" } });
+    }
+  }
+
+  const cfAccount = env("CF_ACCOUNT_ID"), cfToken = env("CF_AI_TOKEN");
+  if (cfAccount && cfToken) {
+    const model = env("CF_AI_MODEL") || "@cf/meta/llama-4-scout-17b-16e-instruct";
+    out.push({ provider: "cloudflare", url: `https://api.cloudflare.com/client/v4/accounts/${cfAccount}/ai/v1/chat/completions`, key: cfToken, model });
+  }
+  return out;
+}
+
+export type ChatOk = { msg: any; model: string; provider: string; usage: unknown };
+export type ChatFail = { error: "rate_limited" | "upstream" };
+
+/**
+ * Sends an OpenAI-style chat body (messages, max_tokens, tools, response_format...) to each target in turn
+ * and returns the first message that came back. `accept` can reject a reply (e.g. invalid JSON) so the next
+ * target is tried. Fails with "rate_limited" only when every target that answered said 429.
+ */
+export async function chat(
+  body: Record<string, unknown>,
+  opts: { kind?: Kind; timeoutMs?: number; tag?: string; accept?: (msg: any) => boolean } = {},
+): Promise<ChatOk | ChatFail> {
+  const all = targets(opts.kind ?? "text");
+  let limited = 0, failed = 0;
+  for (const t of all) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 45_000);
+    try {
+      const payload: Record<string, unknown> = { ...body, ...t.extra, model: t.model };
+      if (t.provider !== "groq") delete payload.response_format; // not every backup supports JSON mode; prompts already ask for JSON
+      const res = await fetch(t.url, {
+        method: "POST", signal: ctrl.signal,
+        headers: { "Authorization": `Bearer ${t.key}`, "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.status === 429) { limited++; console.warn("llm_429", opts.tag ?? "", t.provider, t.model); continue; }
+      if (!res.ok) {
+        failed++;
+        console.error("llm_http", opts.tag ?? "", t.provider, t.model, res.status, (await res.text()).slice(0, 300));
+        continue;
+      }
+      const data = await res.json();
+      const msg = data?.choices?.[0]?.message;
+      if (!msg || (opts.accept && !opts.accept(msg))) { failed++; console.warn("llm_reject", opts.tag ?? "", t.provider, t.model); continue; }
+      if (t.provider !== "groq") console.log(JSON.stringify({ event: "llm_fallback", tag: opts.tag ?? "", provider: t.provider, model: t.model }));
+      return { msg, model: t.provider === "groq" ? t.model : `${t.provider}:${t.model}`, provider: t.provider, usage: data.usage };
+    } catch (e) {
+      failed++;
+      console.error("llm_err", opts.tag ?? "", t.provider, t.model, (e as Error).name);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return { error: limited > 0 && failed === 0 ? "rate_limited" : "upstream" };
+}
+
+/** Parses a model's JSON reply even when it is wrapped in ``` fences or has text around it. */
+export function parseJson(text: unknown): any {
+  const s = String(text ?? "").replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "").trim();
+  try { return JSON.parse(s); } catch { /* fall through */ }
+  const a = s.indexOf("{"), b = s.lastIndexOf("}");
+  if (a >= 0 && b > a) return JSON.parse(s.slice(a, b + 1));
+  throw new Error("invalid json");
+}
+
+export function isJsonReply(msg: any): boolean {
+  try { const v = parseJson(msg?.content); return v !== null && typeof v === "object"; } catch { return false; }
+}

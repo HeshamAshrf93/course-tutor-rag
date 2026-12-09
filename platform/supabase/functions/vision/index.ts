@@ -2,6 +2,7 @@
 // (2) "explain this problem": a student photographs a problem from the board/sheet and Mo3ed explains it step by step.
 // Images arrive as small JPEG data URLs (resized in the browser) and are never stored.
 import { json, serviceClient, str, studentClient } from "../_shared/common.ts";
+import { chat, isJsonReply, parseJson } from "../_shared/llm.ts";
 
 const DAILY_VISION = Number(Deno.env.get("DAILY_VISION_LIMIT") ?? "60");
 const MAX_IMAGE = 2_800_000;                                  // chars of base64 (~2 MB image)
@@ -22,24 +23,13 @@ const EXPLAIN_SYSTEM = `انت "مُعيد"، معيد مصري بيشرح لط�
 {"problem":"نص المسألة زي ما قريتها","readable":true,"steps":[{"title":"...","body":"..."}],"answer":"...","check":{"question":"...","answer":"..."}}`;
 
 async function vision(messages: any[], maxTokens: number, jsonMode: boolean) {
-  const models = (Deno.env.get("VISION_MODELS") ?? "qwen/qwen3.8-27b").split(",");
-  for (const model of models) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 50_000);
-    try {
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST", signal: ctrl.signal,
-        headers: { "Authorization": `Bearer ${Deno.env.get("GROQ_API_KEY")}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model, temperature: 0.1, max_tokens: maxTokens, messages, ...(jsonMode ? { response_format: { type: "json_object" } } : {}) }),
-      });
-      if (res.status === 429) return { error: "rate_limited" as const };
-      if (!res.ok) { console.error("vision_http", model, res.status, (await res.text()).slice(0, 300)); continue; }
-      const body = await res.json();
-      const text = body?.choices?.[0]?.message?.content;
-      if (typeof text === "string" && text.trim()) return { text, model, usage: body.usage };
-    } catch (e) { console.error("vision_err", model, String(e)); } finally { clearTimeout(timer); }
-  }
-  return { error: "upstream" as const };
+  const hasText = (m: any) => typeof m?.content === "string" && m.content.trim() !== "";
+  const r = await chat(
+    { temperature: 0.1, max_tokens: maxTokens, messages, ...(jsonMode ? { response_format: { type: "json_object" } } : {}) },
+    { kind: "vision", timeoutMs: 50_000, tag: "vision", accept: jsonMode ? isJsonReply : hasText },
+  );
+  if ("error" in r) return r;
+  return { text: String(r.msg.content), model: r.model, usage: r.usage };
 }
 
 const image = (url: string) => ({ type: "image_url", image_url: { url } });
@@ -83,7 +73,7 @@ Deno.serve(async (req) => {
     ], 3000, true);
     if ("error" in r) return json(req, { error: r.error }, r.error === "rate_limited" ? 429 : 502);
     let out: any;
-    try { out = JSON.parse(r.text.replace(/^```(?:json)?|```$/g, "").trim()); } catch { return json(req, { error: "bad_output" }, 502); }
+    try { out = parseJson(r.text); } catch { return json(req, { error: "bad_output" }, 502); }
     const clean = {
       problem: str(out?.problem, 2000),
       readable: out?.readable !== false,

@@ -32,7 +32,11 @@ npm run dev
 5. **الواجهة:** انسخ `web/.env.example` لـ `web/.env`، وحط فيه الـ URL والـ anon key من Supabase > Project Settings > API.
 6. شغّل `npm run dev` تاني، وهتلاقي الوضع التجريبي اختفى.
 
-## النشر على Cloudflare Pages (لما نكون جاهزين)
+## النشر
+
+النشر بقى أوتوماتيك من GitHub: شوف [DEPLOY.md](DEPLOY.md).
+
+## النشر على Cloudflare Pages (الطريقة القديمة)
 
 - Build command: `npm run build`، والـ Output: `dist`، والـ Root: `web`.
 - حط نفس متغيرات `.env` في إعدادات Pages.

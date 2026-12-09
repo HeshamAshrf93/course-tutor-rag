@@ -2,6 +2,7 @@
 // The model works in a tool-calling loop (get_assessment -> get_weak_spots -> save_plan). Every plan is validated
 // server-side before it is saved; if the model fails or keeps producing invalid plans, a deterministic planner takes over.
 import { json, serviceClient, str, studentClient } from "../_shared/common.ts";
+import { chat } from "../_shared/llm.ts";
 import { accuracy, addDays, cairoToday, type Ctx, daysBetween, fallbackPlan, KINDS, type Part, status, validate } from "./plan.ts";
 
 const DAILY_LESSONS = Number(Deno.env.get("DAILY_LESSON_LIMIT") ?? "25");
@@ -41,23 +42,8 @@ const TOOLS = [
 ];
 
 async function callModel(messages: any[]) {
-  const models = (Deno.env.get("LLM_MODELS") ?? "openai/gpt-oss-120b,openai/gpt-oss-20b").split(",");
-  for (const model of models) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 45_000);
-    try {
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST", signal: ctrl.signal,
-        headers: { "Authorization": `Bearer ${Deno.env.get("GROQ_API_KEY")}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model, temperature: 0.2, max_tokens: 6000, tools: TOOLS, tool_choice: "auto", messages }),
-      });
-      if (!res.ok) continue;
-      const body = await res.json();
-      const msg = body?.choices?.[0]?.message;
-      if (msg) return msg;
-    } catch { /* try next model */ } finally { clearTimeout(timer); }
-  }
-  return null;
+  const r = await chat({ temperature: 0.2, max_tokens: 6000, tools: TOOLS, tool_choice: "auto", messages }, { tag: "coach" });
+  return "error" in r ? null : r.msg;
 }
 
 async function runAgent(ctx: Ctx) {

@@ -1,6 +1,8 @@
+
 // Admin assistant core: prompt, tools and the tool-calling loop. Read tools are passed in (real database or eval
 // fixtures); change tools only ever produce proposals that the admin confirms with a click.
 import { str } from "./common.ts";
+import { chat } from "./llm.ts";
 
 const MAX_STEPS = 5;
 const UUID = /^[0-9a-f-]{36}$/;
@@ -23,22 +25,8 @@ export const TOOLS = [
 ];
 
 async function model(messages: any[]) {
-  const models = (Deno.env.get("LLM_MODELS") ?? "openai/gpt-oss-120b,openai/gpt-oss-20b").split(",");
-  for (const m of models) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 40_000);
-    try {
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST", signal: ctrl.signal,
-        headers: { "Authorization": `Bearer ${Deno.env.get("GROQ_API_KEY")}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: m, temperature: 0.2, max_tokens: 1500, tools: TOOLS, tool_choice: "auto", messages }),
-      });
-      if (!res.ok) { console.error("assistant_llm", m, res.status, (await res.text()).slice(0, 300)); continue; }
-      const msg = (await res.json())?.choices?.[0]?.message;
-      if (msg) return msg;
-    } catch { /* next model */ } finally { clearTimeout(timer); }
-  }
-  return null;
+  const r = await chat({ temperature: 0.2, max_tokens: 1500, tools: TOOLS, tool_choice: "auto", messages }, { tag: "assistant", timeoutMs: 40_000 });
+  return "error" in r ? null : r.msg;
 }
 
 export type ReadTool = (name: string, args: any) => Promise<unknown>;
