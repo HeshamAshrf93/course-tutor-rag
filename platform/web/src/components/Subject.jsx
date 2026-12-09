@@ -6,6 +6,7 @@ import Payment from "./Payment.jsx";
 import Exams from "./Exams.jsx";
 import Assessments from "./Assessments.jsx";
 import Snap from "./Snap.jsx";
+import Summary from "./Summary.jsx";
 import { bg } from "../lib/bgupload.js";
 
 const TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
@@ -54,6 +55,7 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan, focusPay
   const paid = isPaid(subject);
   const toPay = () => { const el = document.getElementById("unlock"); el?.scrollIntoView({ behavior: "smooth", block: "start" }); el?.focus({ preventScroll: true }); };
   const ended = !paid && daysLeft === 0;
+  const reviewOnly = paid && subject.access_plan === "review";   // final-review package: no step-by-step lessons or lab
 
   return (
     <main className="wide" id="main" tabIndex={-1}>
@@ -63,11 +65,12 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan, focusPay
       <h1 className="h-underline center" dir="auto">{subject.name}</h1>
       <KindPicker subject={subject} hasDocs={!!docs?.length} onChange={(kind) => setSubject((x) => ({ ...x, kind }))} />
 
-      {paid ? <p className="banner ok">▣ {t("subj.paid", { date: formatDate(subject.paid_until) })}</p>
+      {reviewOnly ? <p className="banner warn">📚 {t("subj.review_only", { date: formatDate(subject.paid_until) })} <button className="primary small" onClick={toPay}>{t("subj.go_term")}</button></p>
+        : paid ? <p className="banner ok">▣ {t("subj.paid", { date: formatDate(subject.paid_until) })}</p>
         : ended ? <p className="banner bad">⚠ {t("subj.ended")} <button className="primary small" onClick={toPay}>{t("pay.unlock")}</button></p>
         : daysLeft !== null && <p className="banner warn">◷ {t("subj.trial", { days: daysText(daysLeft) })}</p>}
 
-      <div className={paid ? "subject-layout one" : ended ? "subject-layout ended" : "subject-layout"}>
+      <div className={paid && !reviewOnly ? "subject-layout one" : ended ? "subject-layout ended" : "subject-layout"}>
         <div>
           {subject.course_id ? <p className="info-strip">ⓘ {t("subj.from_doctor")}</p> : <section className="dropzone"
             onDragOver={(e) => e.preventDefault()}
@@ -133,9 +136,10 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan, focusPay
           </section>
           <Snap subjectId={subjectId} />
           <Assessments subjectId={subjectId} courseId={subject.course_id} docs={docs ?? []} onPlan={onPlan} />
+          <Summary docs={docs ?? []} />
           <Exams subjectId={subjectId} />
         </div>
-        {!paid && <aside id="unlock" tabIndex={-1} aria-label={t("pay.unlock")}><Payment subjectId={subjectId} onPaid={load} /></aside>}
+        {(!paid || reviewOnly) && <aside id="unlock" tabIndex={-1} aria-label={t("pay.unlock")}><Payment subjectId={subjectId} onPaid={load} /></aside>}
       </div>
     </main>
   );

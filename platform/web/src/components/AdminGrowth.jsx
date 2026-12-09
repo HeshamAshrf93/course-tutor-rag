@@ -200,7 +200,7 @@ export function TermDates() {
   async function save(e) {
     e.preventDefault();
     setBusy(true); setMsg(null);
-    try { setD(await api.adminAction("admin_terms", { value: d.terms })); setMsg({ ok: true, text: t("terms.saved") }); }
+    try { setD(await api.adminAction("admin_terms", { value: d.terms, review: d.review })); setMsg({ ok: true, text: t("terms.saved") }); }
     catch (e2) { setMsg({ ok: false, text: errorText(e2) }); }
     finally { setBusy(false); }
   }
@@ -219,13 +219,60 @@ export function TermDates() {
             </fieldset>
           );
         })}
+        {(d.review?.opens ?? []).map((md, i) => {
+          const [m, day] = md.split("-");
+          const setR = (part, v) => { const next = [...d.review.opens]; next[i] = part === "m" ? `${v}-${day}` : `${m}-${v}`; setD({ ...d, review: { opens: next } }); };
+          return (
+            <fieldset key={`r${i}`} className="inline-fields">
+              <legend>{t(i === 0 ? "terms.review_t1" : "terms.review_t2")}</legend>
+              <label>{t("terms.day")}<select value={day} onChange={(e) => setR("d", e.target.value)}>{DAYS.map((x) => <option key={x} value={x}>{Number(x)}</option>)}</select></label>
+              <label>{t("terms.month")}<select value={m} onChange={(e) => setR("m", e.target.value)}>{MONTHS.map((x) => <option key={x} value={x}>{monthName(x)}</option>)}</select></label>
+            </fieldset>
+          );
+        })}
         <label>{t("terms.grace")}
           <input type="number" min={0} max={60} value={d.terms.grace_days} onChange={(e) => setD({ ...d, terms: { ...d.terms, grace_days: Number(e.target.value) } })} />
         </label>
         <button className="primary" disabled={busy}>{t("terms.save")}</button>
       </form>
-      <p className="muted small-text">{t("terms.now", { date: formatDate(d.term_until_now.slice(0, 10)) })}</p>
+      <p className="muted small-text">{t("terms.now", { date: formatDate(d.term_until_now.slice(0, 10)) })}
+        {d.review_now && <> {t("terms.review_now", { state: t(d.review_now.open ? "terms.review_open" : "terms.review_closed"), opens: formatDate(d.review_now.opens), closes: formatDate(d.review_now.closes) })}</>}</p>
       {msg && <p className={msg.ok ? "ok" : "err"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+    </section>
+  );
+}
+
+/** Past exams students shared: the admin approves (optionally fixing subject name/year) or rejects. */
+export function ExamBank() {
+  useLang();
+  const [rows, setRows] = useState(null);
+  const [edit, setEdit] = useState({});
+  const load = () => api.adminAction("admin_bank").then((r) => setRows(r.exams)).catch(() => setRows([]));
+  useEffect(() => { load(); }, []);
+  async function decide(x, decide) {
+    const e = edit[x.id] ?? {};
+    const r = await api.adminAction("admin_bank", { id: x.id, decide, subject_name: e.subject_name ?? x.subject_name, year: e.year ?? x.year });
+    setRows(r.exams);
+  }
+  if (rows === null) return null;
+  return (
+    <section className="card" aria-labelledby="bank-h">
+      <h2 id="bank-h" className="card-title"><Icon name="book" /> {t("admin.bank_title")}</h2>
+      <p className="muted">{t("admin.bank_lead")}</p>
+      {rows.length === 0 ? <p className="muted">{t("admin.bank_none")}</p> : rows.map((x) => (
+        <article key={x.id} className="bank-item">
+          <p><strong dir="auto">{x.title}</strong> · <span dir="auto">{x.university}</span></p>
+          <div className="inline-fields">
+            <label>{t("owner.subject")}<input dir="auto" defaultValue={x.subject_name} onChange={(e) => setEdit({ ...edit, [x.id]: { ...edit[x.id], subject_name: e.target.value } })} /></label>
+            <label>{t("bank.year")}<input type="number" min={2000} max={2100} defaultValue={x.year ?? ""} onChange={(e) => setEdit({ ...edit, [x.id]: { ...edit[x.id], year: Number(e.target.value) || null } })} /></label>
+          </div>
+          <details><summary>{t("admin.bank_text")}</summary><pre className="bank-body" dir="auto">{x.body}</pre></details>
+          <div className="admin-actions">
+            <button className="primary small" onClick={() => decide(x, "approve")}>{t("admin.bank_approve")}</button>
+            <button className="ghost small" onClick={() => decide(x, "reject")}>{t("admin.bank_reject")}</button>
+          </div>
+        </article>
+      ))}
     </section>
   );
 }

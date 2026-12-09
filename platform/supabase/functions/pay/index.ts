@@ -3,7 +3,7 @@
 // a subject opens only after an admin compares the request with the money that actually arrived and approves it.
 import { json, serviceClient, str, studentClient } from "../_shared/common.ts";
 import { ADMIN_CHAT, notifyAdminForReview, reviewPayment, termSettings, tg } from "../_shared/payments.ts";
-import { accessUntil, cleanTerms, isPlan, PLANS, type PlanId } from "../_shared/plans.ts";
+import { accessUntil, cleanReview, cleanTerms, isPlan, PLANS, reviewWindow, type PlanId } from "../_shared/plans.ts";
 import { fraudText, runFraudCheck, withFraud, type FraudKind } from "../_shared/fraud.ts";
 
 /** Fraud check after the response is sent; the result goes next to the request and to Telegram. */
@@ -52,6 +52,20 @@ Deno.serve(async (req) => {
     .eq("status", "pending").lt("created_at", new Date(Date.now() - EXPIRE_HOURS * 3600e3).toISOString()).select("id");
   if (expired?.length) await releaseDiscounts(svc, expired.map((r: any) => r.id));
 
+  const reviewSettings = async () => {
+    const { data } = await svc.from("app_settings").select("value").eq("key", "review_windows").maybeSingle();
+    return cleanReview(data?.value);
+  };
+
+  if (action === "use_credit") {
+    const subjectId = str(body?.subject_id, 40);
+    if (!UUID.test(subjectId)) return json(req, { error: "bad_request" }, 400);
+    const { data, error } = await student.db.rpc("use_subject_credit", { p_subject: subjectId });
+    if (error) return json(req, { error: "upstream" }, 500);
+    if (!data?.ok) return json(req, { error: data?.error ?? "upstream" }, 409);
+    return json(req, data);
+  }
+
   if (action === "info") {
     await svc.rpc("claim_email_discounts", { p_user: uid });   // discounts given before this student signed up
     const { data: ds } = await svc.from("discounts").select("id, kind, amount, note").eq("user_id", uid).eq("status", "available");
@@ -67,14 +81,25 @@ Deno.serve(async (req) => {
     // Both ways to open the subject, each with its price, its discount and the date it would stay open until.
     const terms = await termSettings(svc);
     const now = new Date();
-    const plans = (Object.keys(PLANS) as PlanId[]).map((id) => ({
-      id, price: PLANS[id].price, days: PLANS[id].days ?? null,
+    const review = reviewWindow(now, terms, await reviewSettings());
+    const { data: subj } = UUID.test(infoSubject)
+      ? await svc.from("subjects").select("paid_until, access_plan").eq("id", infoSubject).eq("user_id", uid).maybeSingle()
+      : { data: null };
+    const isReview = subj?.access_plan === "review" && subj.paid_until && new Date(subj.paid_until) > now;
+    // A review-only subject can only move up (the difference, or with a bundle); otherwise every way to open it.
+    const ids: PlanId[] = isReview ? ["upgrade", "bundle3"] : ["term", "review", "summer", "bundle3"];
+    const plans = ids.map((id) => ({
+      id, price: PLANS[id].price, days: PLANS[id].days ?? null, credits: PLANS[id].credits ?? null,
       discount: openReq?.plan === id ? (openReq.original_amount ?? PLANS[id].price) - openReq.amount : offFor(PLANS[id].price),
-      until: accessUntil(id, now, null, terms).toISOString(),
+      until: (id === "review" && !review.open ? review.closes : accessUntil(id, now, null, terms)).toISOString(),
+      available: id !== "review" || review.open,
+      opens_at: id === "review" && !review.open ? review.opens.toISOString() : null,
     }));
+    const { data: cr } = await svc.from("subject_credits").select("total, used, expires_at").eq("user_id", uid).gt("expires_at", now.toISOString());
+    const credits = (cr ?? []).reduce((n: number, c: any) => n + (c.total - c.used), 0);
     const { data: claim } = await svc.from("share_claims").select("status, reject_reason, created_at").eq("user_id", uid)
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
-    return json(req, { price: PRICE, plans, open_plan: openReq?.plan ?? null, pay_to: PAY_TO, pay_links: PAY_LINKS,
+    return json(req, { price: PRICE, plans, open_plan: openReq?.plan ?? null, credits, review_only: !!isReview, pay_to: PAY_TO, pay_links: PAY_LINKS,
       discounts: ds ?? [], discount_total: Math.min(PRICE, openReq ? (openReq.original_amount ?? PRICE) - openReq.amount : availableOff), discount_percent: pctAvail,
       share_discount: SHARE_DISCOUNT, share_post_url: httpsOnly(Deno.env.get("SHARE_POST_URL")), share_claim: claim ?? null });
   }
@@ -96,9 +121,13 @@ Deno.serve(async (req) => {
     const plan: PlanId = isPlan(body?.plan) ? body.plan : "term";
     const price = PLANS[plan].price;
     if (!UUID.test(subjectId) || !(method in PAY_TO) || !PAY_TO[method as keyof typeof PAY_TO]) return json(req, { error: "bad_request" }, 400);
-    const { data: subject } = await student.db.from("subjects").select("id, paid_until").eq("id", subjectId).maybeSingle();
+    const { data: subject } = await student.db.from("subjects").select("id, paid_until, access_plan").eq("id", subjectId).maybeSingle();
     if (!subject) return json(req, { error: "not_found" }, 404);
-    if (subject.paid_until && new Date(subject.paid_until) > new Date()) return json(req, { error: "already_paid" }, 409);
+    const openNow = subject.paid_until && new Date(subject.paid_until) > new Date();
+    const reviewOnly = openNow && subject.access_plan === "review";
+    if (openNow && !(reviewOnly && (plan === "upgrade" || plan === "bundle3"))) return json(req, { error: "already_paid" }, 409);
+    if (plan === "upgrade" && !reviewOnly) return json(req, { error: "bad_request" }, 400);
+    if (plan === "review" && !reviewWindow(new Date(), await termSettings(svc), await reviewSettings()).open) return json(req, { error: "review_closed" }, 409);
 
     const { count } = await svc.from("payment_requests").select("id", { count: "exact", head: true })
       .eq("user_id", uid).in("status", ["pending", "submitted"]);
@@ -195,8 +224,33 @@ Deno.serve(async (req) => {
       const { error } = await svc.from("app_settings").upsert({ key: "term_ends", value: v, updated_at: new Date().toISOString() });
       if (error) return json(req, { error: "upstream" }, 500);
     }
+    if (body?.review) {
+      const { error } = await svc.from("app_settings").upsert({ key: "review_windows", value: cleanReview(body.review), updated_at: new Date().toISOString() });
+      if (error) return json(req, { error: "upstream" }, 500);
+    }
     const terms = await termSettings(svc);
-    return json(req, { terms, prices: PLANS, term_until_now: accessUntil("term", new Date(), null, terms).toISOString() });
+    const review = await reviewSettings();
+    const w = reviewWindow(new Date(), terms, review);
+    return json(req, { terms, review, review_now: { open: w.open, opens: w.opens.toISOString(), closes: w.closes.toISOString() },
+      prices: PLANS, term_until_now: accessUntil("term", new Date(), null, terms).toISOString() });
+  }
+
+  // Shared past-exams bank: the admin approves or rejects what students shared (the sharer stays anonymous to students).
+  if (action === "admin_bank") {
+    const decide = str(body?.decide, 10), id = str(body?.id, 40);
+    if (decide && UUID.test(id) && (decide === "approve" || decide === "reject")) {
+      const patch: any = { status: decide === "approve" ? "approved" : "rejected", reviewed_at: new Date().toISOString() };
+      if (decide === "approve" && body?.subject_name) {
+        const name = str(body.subject_name, 120);
+        if (name) { patch.subject_name = name; const { data: k } = await svc.rpc("norm_subject", { t: name }); if (k) patch.subject_key = k; }
+      }
+      if (decide === "approve" && body?.year && Number(body.year) >= 2000 && Number(body.year) <= 2100) patch.year = Number(body.year);
+      await svc.from("exam_bank").update(patch).eq("id", id);
+    }
+    const status = ["pending", "approved", "rejected"].includes(body?.status) ? body.status : "pending";
+    const { data } = await svc.from("exam_bank").select("id, university, subject_name, year, title, body, status, created_at")
+      .eq("status", status).order("created_at", { ascending: false }).limit(60);
+    return json(req, { exams: data ?? [] });
   }
 
   if (action === "admin_discount_grant") {

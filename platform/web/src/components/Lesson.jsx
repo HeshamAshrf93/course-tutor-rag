@@ -67,7 +67,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
       if (l.check) setPhase("predict");
       voice.play("lessonStart");
       stage.current?.focus();
-    } catch (e) { setError(errorText(e)); setLocked(e?.message === "payment_required"); }
+    } catch (e) { setError(errorText(e)); setLocked(e?.message === "payment_required" || e?.message === "upgrade_required"); }
   }
   useEffect(() => { loadLesson(); }, [section?.id]);
 

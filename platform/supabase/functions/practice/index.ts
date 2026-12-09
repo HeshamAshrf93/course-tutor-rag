@@ -12,6 +12,16 @@ ${RULES}
 رجّع JSON بس:
 {"score": 0-100, "good": ["حاجة فهمها صح"], "missing": ["حاجة ناقصة أو غلط، ومعاها التصحيح"], "tip": "جملة تشجيع ونصيحة واحدة", "page": رقم الصفحة الأهم للمراجعة}`;
 
+const SUMMARY_SYSTEM = `انت "مُعيد"، معيد جامعي مصري بيعمل ملخص مراجعة قبل الامتحان لجزء من المحاضرة.
+الماتريال جوه <material>، ومكتوب قبل كل جزء أرقام صفحاته.
+${RULES}
+- لخّص اللي في الماتريال بس، من غير معلومات من برّه.
+- النقط قصيرة وواضحة بالمصري، والمصطلحات العلمية تفضل بلغتها الأصلية (زي stack أو enzyme).
+- "terms" للمصطلحات المهمة ومعناها في سطر. "exam" لـ 1-3 حاجات شكلها هتيجي في الامتحان (تعريف، مقارنة، خطوات، قانون).
+رجّع JSON بس:
+{"title": "عنوان الجزء", "points": ["..."], "terms": [{"term": "...", "meaning": "..."}], "exam": ["..."], "page_from": 1, "page_to": 4}`;
+const SUMMARY_CHARS = 7000;
+
 const EXAM_SYSTEM = `انت "مُعيد"، معيد جامعي مصري بيحضّر الطالب للامتحان.
 هيجيلك امتحان قديم جوه <exam> عشان تفهم أسلوب الأسئلة وصعوبتها، وماتريال المحاضرات جوه <material>.
 اعمل 5 أسئلة اختيار من متعدد بنفس أسلوب الامتحان القديم وصعوبته، بس إجاباتها كلها لازم تكون من الماتريال.
@@ -42,12 +52,15 @@ Deno.serve(async (req) => {
   let body: any;
   try { body = await req.json(); } catch { return json(req, { error: "bad_request" }, 400); }
   const svc = serviceClient();
-  const access = async (documentId: string) => {
+  // kind "lesson" = step-by-step lessons and the practical lab (not in the review package); "review" = exam mode.
+  const access = async (documentId: string, kind: "lesson" | "review" = "lesson") => {
     const { data } = await svc.rpc("document_access", {
-      p_user: student.userId, p_document: documentId, p_kind: "lesson", p_free_lessons: 0, p_free_questions: 0,
+      p_user: student.userId, p_document: documentId, p_kind: kind, p_free_lessons: 0, p_free_questions: 0,
     });
-    return data === "paid" || data === "trial";
+    return data === "paid" || data === "trial" ? true : data === "review_only" ? "upgrade" : false;
   };
+  const denied = (a: true | false | "upgrade") => a === true ? null
+    : json(req, { error: a === "upgrade" ? "upgrade_required" : "payment_required" }, 402);
 
   try {
     if (body?.action === "explain_back") {
@@ -56,7 +69,7 @@ Deno.serve(async (req) => {
       if (!UUID.test(sectionId) || text.length < 15) return json(req, { error: "bad_request" }, 400);
       const { data: s } = await student.db.from("sections").select("id, document_id, page_from, page_to, body").eq("id", sectionId).maybeSingle();
       if (!s) return json(req, { error: "not_found" }, 404);
-      if (!(await access(s.document_id))) return json(req, { error: "payment_required" }, 402);
+      { const no = denied(await access(s.document_id)); if (no) return no; }
       const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "question", p_limit: DAILY_QUESTIONS });
       if (!ok) return json(req, { error: "daily_limit" }, 429);
 
@@ -96,7 +109,7 @@ Deno.serve(async (req) => {
       if (!UUID.test(sectionId) || !type) return json(req, { error: "bad_request" }, 400);
       const { data: s } = await student.db.from("sections").select("id, document_id, page_from, page_to, body").eq("id", sectionId).maybeSingle();
       if (!s) return json(req, { error: "not_found" }, 404);
-      if (!(await access(s.document_id))) return json(req, { error: "payment_required" }, 402);
+      { const no = denied(await access(s.document_id)); if (no) return no; }
       const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "question", p_limit: DAILY_QUESTIONS });
       if (!ok) return json(req, { error: "daily_limit" }, 429);
       const avoid = list(body.avoid, 5, 200).map((x) => `- ${x.replaceAll("<", "‹")}`).join("\n");
@@ -134,6 +147,40 @@ Deno.serve(async (req) => {
       return json(req, result);
     }
 
+    // Lecture summary for revision: built one part per call (free model limits) and saved, so it's made once.
+    if (body?.action === "summary") {
+      const documentId = str(body.document_id, 40);
+      if (!UUID.test(documentId)) return json(req, { error: "bad_request" }, 400);
+      const { data: doc } = await student.db.from("documents").select("id, title").eq("id", documentId).maybeSingle();
+      if (!doc) return json(req, { error: "not_found" }, 404);
+      { const no = denied(await access(documentId, "review")); if (no) return no; }
+      const { data: secs } = await student.db.from("sections").select("page_from, page_to, body").eq("document_id", documentId).order("page_from").limit(400);
+      // group the lecture's parts into chunks the model can take in one go
+      const chunks: { from: number; to: number; text: string }[] = [];
+      for (const x of secs ?? []) {
+        const last = chunks[chunks.length - 1];
+        const piece = `[صفحات ${x.page_from}-${x.page_to}]\n${x.body}`;
+        if (last && last.text.length + piece.length <= SUMMARY_CHARS) { last.text += "\n\n" + piece; last.to = x.page_to; }
+        else chunks.push({ from: x.page_from, to: x.page_to, text: piece.slice(0, SUMMARY_CHARS) });
+      }
+      if (chunks.length === 0) return json(req, { error: "no_lectures" }, 400);
+      const { data: saved } = await svc.from("doc_summaries").select("summary").eq("document_id", documentId).maybeSingle();
+      const parts: any[] = Array.isArray(saved?.summary?.parts) && saved!.summary.total === chunks.length ? saved!.summary.parts : [];
+      if (parts.length < chunks.length && body.next !== false) {
+        const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "lesson", p_limit: DAILY_LESSONS * 4 });
+        if (!ok) return json(req, { error: "daily_limit" }, 429);
+        const c = chunks[parts.length];
+        const { data, model } = await llmJson(SUMMARY_SYSTEM, asMaterial(c.text), 1800);
+        const points = list(data?.points, 10, 300);
+        if (points.length === 0) throw new LlmError("bad_output", "empty summary");
+        const terms = (Array.isArray(data?.terms) ? data.terms : []).slice(0, 10)
+          .map((t: any) => ({ term: str(t?.term, 80), meaning: str(t?.meaning, 240) })).filter((t: any) => t.term && t.meaning);
+        parts.push({ title: str(data?.title, 120) || `صفحات ${c.from}-${c.to}`, points, terms, exam: list(data?.exam, 3, 240), page_from: c.from, page_to: c.to });
+        await svc.from("doc_summaries").upsert({ document_id: documentId, summary: { total: chunks.length, parts }, model, created_at: new Date().toISOString() });
+      }
+      return json(req, { title: doc.title, parts, total: chunks.length, done: parts.length >= chunks.length });
+    }
+
     if (body?.action === "exam") {
       const subjectId = str(body.subject_id, 40);
       const examId = str(body.exam_id, 40);
@@ -149,7 +196,7 @@ Deno.serve(async (req) => {
       const { data: docRows } = await docs.limit(40);
       const ids = (docRows ?? []).map((d: any) => d.id);
       if (ids.length === 0) return json(req, { error: "no_lectures" }, 400);
-      if (!(await access(ids[0]))) return json(req, { error: "payment_required" }, 402);
+      { const no = denied(await access(ids[0], "review")); if (no) return no; }
       const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "lesson", p_limit: DAILY_LESSONS });
       if (!ok) return json(req, { error: "daily_limit" }, 429);
 

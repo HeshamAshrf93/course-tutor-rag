@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 
-import { accessUntil, cleanTerms, isPlan, type TermSettings } from "./plans.ts";
+import { ACCESS_OF, accessUntil, cleanTerms, isPlan, PLANS, type TermSettings } from "./plans.ts";
+
+const PLAN_AR: Record<string, string> = { term: "مادة الترم", summer: "كورس صيفي (5 أسابيع)", review: "المراجعة النهائية", upgrade: "ترقية من المراجعة للترم", bundle3: "باقة 3 مواد" };
 
 /** Term end dates set by the admin (falls back to the defaults). */
 export async function termSettings(svc: SupabaseClient): Promise<TermSettings> {
@@ -22,9 +24,14 @@ export async function reviewPayment(svc: SupabaseClient, requestId: string, appr
   if (approve) await svc.from("discounts").update({ status: "used", used_at: new Date().toISOString() }).eq("request_id", r.id).eq("status", "reserved");
   else await svc.from("discounts").update({ status: "available", request_id: null }).eq("request_id", r.id).eq("status", "reserved");
   if (approve) {
+    const plan = isPlan(r.plan) ? r.plan : "term";
     const { data: s } = await svc.from("subjects").select("paid_until").eq("id", r.subject_id).single();
-    const until = accessUntil(isPlan(r.plan) ? r.plan : "term", new Date(), s?.paid_until ? new Date(s.paid_until) : null, await termSettings(svc));
-    await svc.from("subjects").update({ paid_until: until.toISOString() }).eq("id", r.subject_id);
+    const until = accessUntil(plan, new Date(), s?.paid_until ? new Date(s.paid_until) : null, await termSettings(svc));
+    await svc.from("subjects").update({ paid_until: until.toISOString(), access_plan: ACCESS_OF[plan] }).eq("id", r.subject_id);
+    // A bundle opens this subject and leaves credits for the others, valid until the same term ends.
+    if (plan === "bundle3") {
+      await svc.from("subject_credits").insert({ user_id: r.user_id, request_id: r.id, total: PLANS.bundle3.credits ?? 3, used: 1, expires_at: until.toISOString() });
+    }
   }
   return r;
 }
@@ -52,7 +59,7 @@ export function requestText(r: any, studentName?: string, subjectName?: string) 
     `💳 طلب دفع ${r.ref}`,
     studentName ? `الطالب: ${studentName}` : "",
     subjectName ? `المادة: ${subjectName}` : "",
-    `النوع: ${r.plan === "summer" ? "كورس صيفي (5 أسابيع)" : "مادة الترم"}`,
+    `النوع: ${PLAN_AR[r.plan] ?? "مادة الترم"}`,
     `المبلغ: ${r.amount} جنيه عن طريق ${METHOD_AR[r.method] ?? r.method}`,
     `من: ${r.sender}`,
     `رقم العملية: ${r.txn_ref}`,

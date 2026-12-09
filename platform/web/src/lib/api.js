@@ -170,13 +170,13 @@ export const api = {
   },
   async subjects() {
     if (DEMO) return [...demo.subjects].reverse();
-    const { data, error } = await sb.from("subjects").select("id,name,paid_until,created_at,course_id").order("created_at", { ascending: false });
+    const { data, error } = await sb.from("subjects").select("id,name,paid_until,access_plan,created_at,course_id").order("created_at", { ascending: false });
     if (error) throw error;
     return data;
   },
   async subject(id) {
     if (DEMO) return demo.subjects.find((x) => x.id === id) ?? null;
-    const { data } = await sb.from("subjects").select("id,name,paid_until,course_id,kind,kind_auto").eq("id", id).maybeSingle();
+    const { data } = await sb.from("subjects").select("id,name,paid_until,access_plan,course_id,kind,kind_auto").eq("id", id).maybeSingle();
     return data;
   },
   async createSubject(name) {
@@ -260,7 +260,7 @@ export const api = {
   },
   /* -------- payments (Vodafone Cash / InstaPay, confirmed by admin) -------- */
   async payInfo(subjectId) {
-    if (DEMO) return { price: 600, plans: [{ id: "term", price: 600, days: null, discount: 50, until: "2027-02-28T21:59:59Z" }, { id: "summer", price: 350, days: 35, discount: 50, until: new Date(Date.now() + 35 * 864e5).toISOString() }], open_plan: null, pay_to: { vodafone_cash: "01000000000", instapay: "01000000000" }, pay_links: { instapay: "https://ipn.eg/S/demo/instapay/0000" }, discounts: [{ id: "d1", kind: "share", amount: 50 }], discount_total: 50, share_discount: 50, share_claim: null };
+    if (DEMO) return { price: 600, credits: 0, review_only: false, plans: [{ id: "term", price: 600, days: null, discount: 50, until: "2027-02-28T21:59:59Z" }, { id: "review", price: 350, discount: 50, until: "2027-02-28T21:59:59Z", available: false, opens_at: "2026-12-12T22:00:00Z" }, { id: "summer", price: 350, days: 35, discount: 50, until: new Date(Date.now() + 35 * 864e5).toISOString() }, { id: "bundle3", price: 1500, credits: 3, discount: 50, until: "2027-02-28T21:59:59Z" }], open_plan: null, pay_to: { vodafone_cash: "01000000000", instapay: "01000000000" }, pay_links: { instapay: "https://ipn.eg/S/demo/instapay/0000" }, discounts: [{ id: "d1", kind: "share", amount: 50 }], discount_total: 50, share_discount: 50, share_claim: null };
     return call("pay", { action: "info", subject_id: subjectId });
   },
   async payRequests(subjectId) {
@@ -308,7 +308,8 @@ export const api = {
     if (DEMO) {
       if (action === "admin_share_claims") return { claims: [{ id: "c1", post_url: "https://www.facebook.com/demo/posts/1", created_at: new Date().toISOString(), student: { full_name: "أحمد علي", university: "جامعة سوهاج" }, fraud: { score: 10, level: "low", reasons: [{ detail: "الشير للأصدقاء بس مش Public. ده مقبول لو انت شايف كده." }] } }] };
       if (action === "admin_fraud_recheck") return { fraud: { score: 0, level: "low", reasons: [] } };
-      if (action === "admin_terms") return { terms: args.value ?? { ends: ["02-29", "09-30"], grace_days: 21 }, prices: { term: { price: 600 }, summer: { price: 350, days: 35 } }, term_until_now: "2027-02-28T21:59:59Z" };
+      if (action === "admin_bank") return { exams: [{ id: "x1", university: "جامعة سوهاج", subject_name: "Data Structures", year: 2025, title: "فاينل", body: "Q1: Explain stack operations...\nQ2: Compare arrays and linked lists.", status: "pending", created_at: new Date().toISOString() }] };
+      if (action === "admin_terms") return { terms: args.value ?? { ends: ["02-29", "09-30"], grace_days: 21 }, review: args.review ?? { opens: ["12-13", "05-15"] }, review_now: { open: false, opens: "2026-12-12T22:00:00Z", closes: "2027-02-28T21:59:59Z" }, prices: { term: { price: 600 }, summer: { price: 350, days: 35 } }, term_until_now: "2027-02-28T21:59:59Z" };
       return { ok: true };
     }
     return call("pay", { action, ...args });
@@ -464,6 +465,39 @@ export const api = {
     const { data, error } = await sb.from("exams").insert({ subject_id: subjectId, title: title.slice(0, 200), body: body.slice(0, 20000) }).select("id").single();
     if (error) throw new Error("upstream");
     return data.id;
+  },
+  /** Use one bundle credit to open this subject (term package). */
+  async payUseCredit(subjectId) {
+    if (DEMO) return { ok: true, left: 1 };
+    return call("pay", { action: "use_credit", subject_id: subjectId });
+  },
+  /** Revision summary of a lecture, built one part per call; call again while `done` is false. */
+  async summary(documentId, next = true) {
+    if (DEMO) {
+      demo.docSummaries ??= {};
+      const n = (demo.docSummaries[documentId] ?? 0) + (next ? 1 : 0); demo.docSummaries[documentId] = Math.min(n, 3);
+      const parts = Array.from({ length: demo.docSummaries[documentId] }, (_, i) => ({ title: `الجزء ${i + 1}`, points: ["نقطة مهمة من المحاضرة", "نقطة تانية"], terms: [{ term: "stack", meaning: "مكدس: آخر حاجة تدخل أول حاجة تطلع" }], exam: ["قارن بين stack و queue"], page_from: i * 4 + 1, page_to: i * 4 + 4 }));
+      return { title: "المحاضرة", parts, total: 3, done: parts.length >= 3 };
+    }
+    return call("practice", { action: "summary", document_id: documentId, next });
+  },
+  /** Approved past exams shared by other students for this subject (my university first). */
+  async bankExams(subjectId) {
+    if (DEMO) return [{ id: "b1", university: "جامعة سوهاج", subject_name: "Data Structures", year: 2025, title: "فاينل", same_university: true }];
+    const { data } = await sb.rpc("bank_exams", { p_subject: subjectId });
+    return data ?? [];
+  },
+  async takeBankExam(bankId, subjectId) {
+    if (DEMO) { const e = { id: uid(), subject_id: subjectId, title: "فاينل — جامعة سوهاج 2025", body: "سؤال من امتحان قديم ..." }; demo.exams.push(e); return e.id; }
+    const { data, error } = await sb.rpc("take_bank_exam", { p_bank: bankId, p_subject: subjectId });
+    if (error) throw new Error("upstream");
+    return data;
+  },
+  async shareExam(examId, year) {
+    if (DEMO) return { ok: true };
+    const { data, error } = await sb.rpc("share_exam", { p_exam: examId, p_year: year || null });
+    if (error) throw new Error("upstream");
+    return data;
   },
   async deleteExam(id) {
     if (DEMO) { demo.exams = demo.exams.filter((e) => e.id !== id); return; }

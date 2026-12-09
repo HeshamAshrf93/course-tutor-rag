@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Assistant, Discounts, FraudBadge, ShareClaims, TermDates } from "./AdminGrowth.jsx";
+import { Assistant, Discounts, ExamBank, FraudBadge, ShareClaims, TermDates } from "./AdminGrowth.jsx";
 import Evals from "./Evals.jsx";
 import { api, errorText } from "../lib/api.js";
 import { getLang, t, useLang } from "../lib/i18n.js";
@@ -157,6 +157,7 @@ export default function Admin() {
       <Assistant onChanged={() => { setTick((n) => n + 1); loadOv(); }} />
       <Discounts key={`d${tick}`} />
       <TermDates />
+      <ExamBank />
       <ShareClaims key={`s${tick}`} />
       <StudentTools />
     </main>
@@ -200,7 +201,7 @@ function Payments({ onReviewed }) {
             <tr key={r.id}>
               <td dir="auto"><strong>{r.student?.full_name || "—"}</strong><br /><span className="muted small-text">{r.student?.university}</span></td>
               <td dir="auto">{r.subject?.name}</td>
-              <td>{egp(r.amount)}{r.plan === "summer" && <><br /><span className="chip">{t("plan.summer")}</span></>}</td>
+              <td>{egp(r.amount)}{r.plan && r.plan !== "term" && <><br /><span className="chip">{t(`plan.${r.plan}`)}</span></>}</td>
               <td>{t(`pay.${r.method}`)}<br /><span className="muted small-text" dir="ltr">{r.sender}</span></td>
               <td dir="ltr">{r.txn_ref}<br /><span className="muted small-text">{r.ref}</span></td>
               <td>{r.receipt_url ? <a href={r.receipt_url} target="_blank" rel="noopener noreferrer" className="receipt-thumb"><img src={r.receipt_url} alt={`${t("owner.receipt")} ${r.ref}`} /></a> : <span className="muted">—</span>}</td>

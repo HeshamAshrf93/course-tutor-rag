@@ -16,7 +16,17 @@ export default function Payment({ subjectId, onPaid }) {
   const [err, setErr] = useState("");
   const [plan, setPlan] = useState("term");   // "term" = until the end of the term, "summer" = summer course (5 weeks)
 
-  const loadInfo = () => api.payInfo(subjectId).then((i) => { setInfo(i); if (i?.open_plan) setPlan(i.open_plan); }).catch(() => setInfo(null));
+  const loadInfo = () => api.payInfo(subjectId).then((i) => {
+    setInfo(i);
+    // start on the open request's plan, or the first one that can be bought now
+    const first = i?.open_plan ?? (i?.plans ?? []).find((p) => p.available !== false)?.id;
+    if (first) setPlan(first);
+  }).catch(() => setInfo(null));
+  async function useCredit() {
+    setBusy(true); setErr("");
+    try { await api.payUseCredit(subjectId); onPaid(); } catch (e) { setErr(errorText(e)); }
+    finally { setBusy(false); }
+  }
   useEffect(() => {
     loadInfo();
     api.payRequests(subjectId).then((rs) => {
@@ -95,20 +105,26 @@ export default function Payment({ subjectId, onPaid }) {
   return (
     <section className="card pay unlock">
       <span className="lock" aria-hidden="true">🔒</span>
-      <h2>{t("pay.unlock")}</h2>
+      <h2>{info.review_only ? t("plan.go_term") : t("pay.unlock")}</h2>
+      {info.credits > 0 && (
+        <div className="banner ok credit-box">🎟 {t("plan.credits_left", { n: info.credits })}
+          <button className="primary small" disabled={busy} onClick={useCredit}>{t("plan.use_credit")}</button></div>
+      )}
       <fieldset className="plans">
         <legend className="sr">{t("plan.choose")}</legend>
         {(info.plans ?? []).map((p) => {
           const final = Math.max(0, p.price - (p.discount || 0));
           return (
-            <label key={p.id} className={`plan-opt ${plan === p.id ? "on" : ""}`}>
-              <input type="radio" name="plan" value={p.id} checked={plan === p.id} onChange={() => setPlan(p.id)} />
+            <label key={p.id} className={`plan-opt ${plan === p.id ? "on" : ""} ${p.available === false ? "off" : ""}`}>
+              <input type="radio" name="plan" value={p.id} checked={plan === p.id} disabled={p.available === false} onChange={() => setPlan(p.id)} />
               <span className="plan-name">{t(`plan.${p.id}`)}</span>
+              <span className="small-text">{t(`plan.${p.id}_what`)}</span>
               <span className="price">
                 {p.discount > 0 && <s className="muted">{t("pay.price", { price: p.price })}</s>} {t("pay.price", { price: final })}
                 {p.discount > 0 && <span className="chip ok">{t("pay.discount", { n: Math.min(p.discount, p.price) })}</span>}
               </span>
-              <span className="muted small-text">{p.id === "summer" ? t("plan.summer_until", { n: Math.round((p.days || 35) / 7) }) : t("plan.term_until", { date: formatDate(p.until.slice(0, 10)) })}</span>
+              <span className="muted small-text">{p.available === false ? t("plan.opens_on", { date: formatDate(p.opens_at) })
+                : p.id === "summer" ? t("plan.summer_until", { n: Math.round((p.days || 35) / 7) }) : t("plan.term_until", { date: formatDate(p.until.slice(0, 10)) })}</span>
               {final === 0 && <span className="ok small-text">{t("pay.free")}</span>}
             </label>
           );
@@ -119,7 +135,7 @@ export default function Payment({ subjectId, onPaid }) {
       <p className="pay-choose">{t("pay.choose")}</p>
       <div className="methods" role="group" aria-label={t("pay.choose")}>
         {METHODS.filter((k) => info.pay_to?.[k]).map((k) => (
-          <button key={k} className="method" disabled={busy} onClick={() => start(k)}>{methodName(k)}</button>
+          <button key={k} className="method" disabled={busy || (info.plans ?? []).find((p) => p.id === plan)?.available === false} onClick={() => start(k)}>{methodName(k)}</button>
         ))}
       </div>
       {err && <p role="alert" className="err">{err}</p>}

@@ -130,7 +130,7 @@ Deno.serve(async (req) => {
   if (!docs?.length) return json(req, { error: "no_lectures" }, 400);
 
   const svc = serviceClient();
-  const { data: access } = await svc.rpc("document_access", { p_user: student.userId, p_document: docs[0].id, p_kind: "lesson", p_free_lessons: 0, p_free_questions: 0 });
+  const { data: access } = await svc.rpc("document_access", { p_user: student.userId, p_document: docs[0].id, p_kind: "review", p_free_lessons: 0, p_free_questions: 0 });   // the exam plan is part of the review package
   if (access !== "paid" && access !== "trial") return json(req, { error: "payment_required" }, 402);
   const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "lesson", p_limit: DAILY_LESSONS });
   if (!ok) return json(req, { error: "daily_limit" }, 429);

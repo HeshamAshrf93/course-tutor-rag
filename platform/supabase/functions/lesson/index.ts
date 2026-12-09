@@ -28,6 +28,7 @@ Deno.serve(async (req) => {
   const { data: access } = await svc.rpc("document_access", {
     p_user: student.userId, p_document: section.document_id, p_kind: "lesson", p_free_lessons: FREE_LESSONS, p_free_questions: FREE_QUESTIONS,
   });
+  if (access === "review_only") return json(req, { error: "upgrade_required" }, 402);   // the review package has no step-by-step lessons
   if (access !== "paid" && access !== "trial") return json(req, { error: "payment_required" }, 402);
 
   const { data: cached } = await student.db.from("lessons").select("content").eq("section_id", sectionId).maybeSingle();

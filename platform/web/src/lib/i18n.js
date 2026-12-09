@@ -707,7 +707,7 @@ export function daysText(n) {
 }
 
 export function formatDate(iso) {
-  return new Date(iso).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
+  return new Date(iso).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Cairo" });
 }
 
 /** Re-render a component when the language changes. */
@@ -725,3 +725,43 @@ Object.assign(DICT.ar, {"cal.title": "خلّي مذاكرتك في التقوي�
 Object.assign(DICT.en, {"cal.title": "Put your studying in your calendar", "cal.lead": "Your study schedule and exams show up in Google Calendar or your phone's calendar, and update by themselves when the plan changes.", "cal.start": "📅 Add to calendar", "cal.google": "Add to Google Calendar", "cal.apple": "iPhone / Outlook", "cal.copy": "Copy link", "cal.copied": "Link copied.", "cal.copy_failed": "Couldn't copy. Long-press the button to copy it.", "cal.hour": "When do you study?", "cal.hour_saved": "Saved. Tasks will start at that time.", "cal.note_refresh": "Google refreshes subscribed calendars every few hours, so changes can take up to a day to show. Turn on notifications for this calendar in Google Calendar settings.", "cal.note_private": "This link is private to you; don't share it. If you did by mistake:", "cal.reset": "make a new link", "cal.reset_done": "New link made and the old one stopped. Add it to your calendar again.", "cal.add_exam": "Add the exam to Google Calendar", "cal.exam_details": "Good luck! Study plan:"});
 Object.assign(DICT.ar, {"plan.choose": "اختار نوع الاشتراك", "plan.term": "مادة الترم", "plan.summer": "كورس صيفي", "plan.term_until": "مفتوحة لحد {date}", "plan.summer_until": "مفتوحة {n} أسابيع من وقت التأكيد", "terms.title": "مواعيد قفل الترم", "terms.lead": "«مادة الترم» ({term} جنيه) بتفضل مفتوحة لحد آخر الترم، وكل الطلبة بيخلصوا في نفس اليوم. «الكورس الصيفي» ({summer} جنيه) بيتفتح {weeks} أسابيع من وقت التأكيد.", "terms.t1": "آخر الترم الأول", "terms.t2": "آخر الترم التاني (بعد الدور التاني)", "terms.day": "اليوم", "terms.month": "الشهر", "terms.grace": "أقل عدد أيام للي بيدفع قرب آخر الترم", "terms.save": "احفظ", "terms.saved": "اتحفظ.", "terms.now": "لو طالب دفع النهارده، مادته هتفضل مفتوحة لحد {date}."});
 Object.assign(DICT.en, {"plan.choose": "Choose a plan", "plan.term": "Term subject", "plan.summer": "Summer course", "plan.term_until": "Open until {date}", "plan.summer_until": "Open for {n} weeks from approval", "terms.title": "Term end dates", "terms.lead": "A term subject (EGP {term}) stays open until the end of the term; everyone's closes the same day. A summer course (EGP {summer}) opens for {weeks} weeks from approval.", "terms.t1": "End of term 1", "terms.t2": "End of term 2 (after resits)", "terms.day": "Day", "terms.month": "Month", "terms.grace": "Minimum days for someone who pays near the end of a term", "terms.save": "Save", "terms.saved": "Saved.", "terms.now": "If a student paid today, their subject would stay open until {date}."});
+Object.assign(DICT.ar, {
+  "plan.review": "المراجعة النهائية", "plan.bundle3": "باقة 3 مواد", "plan.upgrade": "كمّل للترم",
+  "plan.term_what": "كل حاجة: الشرح خطوة بخطوة، والتدريب العملي، واسأل مُعيد، والمراجعة النهائية.",
+  "plan.review_what": "ملخص المادة كلها، وامتحانات سنين فاتت، وامتحانات تجريبية، واسأل مُعيد، وخطة الامتحان.",
+  "plan.summer_what": "كل حاجة في المادة دي، للكورس الصيفي.",
+  "plan.bundle3_what": "بتفتح المادة دي دلوقتي، ومعاك رصيد مادتين تفتحهم في أي وقت في نفس الترم.",
+  "plan.upgrade_what": "بتدفع الفرق بس، وتاخد الشرح خطوة بخطوة والتدريب العملي.",
+  "plan.opens_on": "بتتفتح يوم {date}، قبل الامتحانات بـ 3 أسابيع", "plan.go_term": "كمّل المادة دي للترم كامل",
+  "plan.credits_left": "معاك رصيد {n} مادة من باقة الـ 3 مواد.", "plan.use_credit": "افتح المادة دي من رصيدك",
+  "subj.review_only": "المراجعة النهائية مفتوحة لحد {date}. الشرح خطوة بخطوة والتدريب العملي في باقة الترم.", "subj.go_term": "كمّل للترم",
+  "err.upgrade_required": "الشرح خطوة بخطوة والتدريب العملي في باقة الترم. تقدر تكمّل وتدفع الفرق بس.",
+  "err.review_closed": "المراجعة النهائية بتتفتح قبل الامتحانات بـ 3 أسابيع.", "err.no_credits": "مفيش رصيد مواد متاح.",
+  "sum.title": "ملخص المادة", "sum.lead": "ملخص مراجعة لكل محاضرة: أهم النقط والمصطلحات واللي شكله هييجي في الامتحان. بيتعمل مرة واحدة ويتحفظ.",
+  "sum.open": "اعرض الملخص", "sum.making": "بيلخّص…", "sum.progress": "بيلخّص الجزء {n} من {total}…", "sum.pages": "صفحة {from}–{to}", "sum.exam": "متوقع في الامتحان:", "sum.print": "اطبع الملخص",
+  "bank.title": "امتحانات سنين فاتت", "bank.lead": "امتحانات قديمة شاركها طلبة تانيين ووافقنا عليها. جامعتك الأول.", "bank.same_uni": "جامعتك", "bank.use": "اتدرّب عليه",
+  "bank.year": "سنة الامتحان (لو تعرفها)", "bank.share": "شارك الامتحان ده مع الطلبة التانيين (بعد ما نراجعه، ومن غير اسمك)",
+  "admin.bank_title": "امتحانات الطلبة المشاركة", "admin.bank_lead": "امتحانات قديمة الطلبة شاركوها. وافق على السليم بس، وصحّح اسم المادة عشان توصل لكل اللي بيذاكروها.", "admin.bank_approve": "وافق", "admin.bank_reject": "ارفض", "admin.bank_none": "مفيش امتحانات مستنية.",
+  "terms.review": "المراجعة النهائية بتتفتح يوم", "terms.review_now": "المراجعة: {state} من {opens} لحد {closes}.", "terms.review_open": "مفتوحة", "terms.review_closed": "هتتفتح"
+});
+Object.assign(DICT.en, {
+  "plan.review": "Final review", "plan.bundle3": "3-subject bundle", "plan.upgrade": "Upgrade to term",
+  "plan.term_what": "Everything: step-by-step lessons, practical lab, Ask Mo3ed and the final review.",
+  "plan.review_what": "Whole-subject summary, past exams, mock exams, Ask Mo3ed and an exam plan.",
+  "plan.summer_what": "Everything in this subject, for a summer course.",
+  "plan.bundle3_what": "Opens this subject now, plus 2 credits for any other subjects this term.",
+  "plan.upgrade_what": "Pay only the difference and get step-by-step lessons and the practical lab.",
+  "plan.opens_on": "Opens on {date}, 3 weeks before the exams", "plan.go_term": "Upgrade this subject to the full term",
+  "plan.credits_left": "You have {n} subject credit(s) from the 3-subject bundle.", "plan.use_credit": "Open this subject with a credit",
+  "subj.review_only": "Final review open until {date}. Step-by-step lessons and the practical lab come with the term package.", "subj.go_term": "Upgrade",
+  "err.upgrade_required": "Step-by-step lessons and the practical lab come with the term package. Upgrade and pay just the difference.",
+  "err.review_closed": "The final review opens 3 weeks before the exams.", "err.no_credits": "No subject credits left.",
+  "sum.title": "Subject summary", "sum.lead": "A revision summary of each lecture: key points, terms and likely exam topics. Made once and saved.",
+  "sum.open": "Show summary", "sum.making": "Summarising…", "sum.progress": "Summarising part {n} of {total}…", "sum.pages": "pp. {from}–{to}", "sum.exam": "Likely in the exam:", "sum.print": "Print summary",
+  "bank.title": "Past exams", "bank.lead": "Old exams shared by other students and approved by us. Your university first.", "bank.same_uni": "Your university", "bank.use": "Practise",
+  "bank.year": "Exam year (if you know it)", "bank.share": "Share this exam with other students (after review, without your name)",
+  "admin.bank_title": "Shared student exams", "admin.bank_lead": "Old exams students shared. Approve only good ones, and fix the subject name so it reaches everyone studying it.", "admin.bank_approve": "Approve", "admin.bank_reject": "Reject", "admin.bank_none": "No exams waiting.",
+  "terms.review": "Final review opens on", "terms.review_now": "Review: {state} from {opens} to {closes}.", "terms.review_open": "open", "terms.review_closed": "opens"
+});
+Object.assign(DICT.ar, {"terms.review_t1": "المراجعة النهائية للترم الأول بتتفتح يوم", "terms.review_t2": "المراجعة النهائية للترم التاني بتتفتح يوم", "admin.bank_text": "نص الامتحان"});
+Object.assign(DICT.en, {"terms.review_t1": "Term 1 final review opens on", "terms.review_t2": "Term 2 final review opens on", "admin.bank_text": "Exam text"});
