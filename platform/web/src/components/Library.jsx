@@ -14,6 +14,8 @@ export function StatusChip({ subject, daysLeft }) {
 }
 
 /** Home: the student's subjects. Each subject is bought once and holds its lectures. */
+import Welcome from "./Welcome.jsx";
+
 export default function Library({ profile, onOpenSubject, onReview, onPlan, onOpenDoc, onSnap }) {
   useLang();
   const [subjects, setSubjects] = useState(null);
@@ -25,9 +27,11 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan, onOp
   const [joinErr, setJoinErr] = useState("");
   const [due, setDue] = useState(0);
   const [todayTasks, setTodayTasks] = useState([]);
+  const [user, setUser] = useState(null);
+  const [guide, setGuide] = useState(false);
 
   const load = () => api.subjects().then(setSubjects).catch(() => setSubjects([]));
-  useEffect(() => { load(); api.session().then((u) => setDaysLeft(trialDaysLeft(u))); api.dueReviews().then((r) => setDue(r.length)).catch(() => {}); api.todayTasks().then(setTodayTasks).catch(() => {}); }, []);
+  useEffect(() => { load(); api.session().then((u) => { setUser(u); setDaysLeft(trialDaysLeft(u)); }); api.dueReviews().then((r) => setDue(r.length)).catch(() => {}); api.todayTasks().then(setTodayTasks).catch(() => {}); }, []);
 
   async function add(e) {
     e.preventDefault();
@@ -49,12 +53,15 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan, onOp
 
   return (
     <main className="wide" id="main" tabIndex={-1}>
+      {user && <Welcome userId={user.id} forceOpen={guide} onClose={() => setGuide(false)}
+        isNew={subjects !== null && (subjects.length === 0 || Date.now() - new Date(user.created_at).getTime() < 14 * 864e5)} />}
       <section className="hello card">
         <a href="#/profile" className="hello-photo" aria-label={t("prof.title")}><StudentPhoto profile={profile} size={88} /></a>
         <div className="hello-text">
           <h1 className="h-underline">{t("home.hello", { name: profile.full_name.split(" ")[0] })}</h1>
           <p className="muted">{profile.university} · {profile.faculty} · {t("home.year", { year: profile.study_year })}</p>
           <a href="#/profile" className="link small-text">✎ {t("prof.edit")}</a>
+          {" · "}<button type="button" className="link small-text" onClick={() => { setGuide(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}>❓ {t("wel.how")}</button>
         </div>
         <ul className="hello-stats">
           <li><b>{subjects?.length ?? "–"}</b><span>{t("home.stat_subjects")}</span></li>

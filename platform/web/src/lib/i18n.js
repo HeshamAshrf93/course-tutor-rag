@@ -53,7 +53,7 @@ const DICT = {
     "legal.contact": "تواصل معانا",
 
     "onb.title": "أهلًا بيك في Mo3ed",
-    "onb.lead": "خلّينا نجهّز مكانك للمذاكرة.",
+    "onb.lead": "خلّينا نجهّز مكانك للمذاكرة. اختار جامعتك وكليتك صح، عشان نوريك امتحانات سنين فاتت من نفس جامعتك.",
     "onb.name": "اسمك",
     "onb.university": "الجامعة",
     "onb.faculty": "الكلية",
@@ -765,3 +765,25 @@ Object.assign(DICT.en, {
 });
 Object.assign(DICT.ar, {"terms.review_t1": "المراجعة النهائية للترم الأول بتتفتح يوم", "terms.review_t2": "المراجعة النهائية للترم التاني بتتفتح يوم", "admin.bank_text": "نص الامتحان"});
 Object.assign(DICT.en, {"terms.review_t1": "Term 1 final review opens on", "terms.review_t2": "Term 2 final review opens on", "admin.bank_text": "Exam text"});
+Object.assign(DICT.ar, {
+  "wel.title": "أهلًا بيك في مُعيد! كده بتستخدمه", "wel.lead": "مُعيد بيشرحلك محاضراتك انت، خطوة بخطوة وبالمصري. خمس خطوات وتبدأ:",
+  "wel.s1": "1. ضيف مادة", "wel.s1_d": "اكتب اسمها زي ما هو في جدولك (مثلًا Data Structures).",
+  "wel.s2": "2. ارفع محاضراتها جوّه المادة", "wel.s2_d": "PDF، أو صوّر الورق بالموبايل.",
+  "wel.s3": "3. افتح المحاضرة واختار الجزء", "wel.s3_d": "مُعيد هيشرحه على السبورة بصوت، ويسألك أسئلة صغيرة عشان يتأكد إنك فاهم.",
+  "wel.s4": "4. اسأل وصوّر وذاكر للامتحان", "wel.s4_d": "اسأل مُعيد، صوّر مسألة من السبورة، وضيف ميعاد امتحانك عشان يعملك خطة مذاكرة يوم بيوم.",
+  "wel.s5": "5. أول أسبوع ببلاش", "wel.s5_d": "كل حاجة مفتوحة أسبوع. بعدها تفتح المادة اللي محتاجها: الترم 600، والمراجعة النهائية 350، و3 مواد بـ 1500.",
+  "wel.tip": "حسابك بيشتغل على جهاز واحد في نفس الوقت. لو فتحت من جهاز تاني، الأولاني بيخرج.",
+  "wel.ok": "تمام، يلا نبدأ", "wel.how": "إزاي أستخدم مُعيد؟",
+  "admin.via_email": "إيميل", "admin.no_profile": "لسه ما كمّلش بياناته (الجامعة والكلية)."
+});
+Object.assign(DICT.en, {
+  "wel.title": "Welcome to Mo3ed! Here's how it works", "wel.lead": "Mo3ed explains your own lectures step by step. Five steps to start:",
+  "wel.s1": "1. Add a subject", "wel.s1_d": "Name it as it appears on your timetable (e.g. Data Structures).",
+  "wel.s2": "2. Upload its lectures inside the subject", "wel.s2_d": "PDF, or photograph the pages with your phone.",
+  "wel.s3": "3. Open a lecture and pick a part", "wel.s3_d": "Mo3ed explains it on the board with voice and asks small questions to check you got it.",
+  "wel.s4": "4. Ask, snap and prepare for exams", "wel.s4_d": "Ask Mo3ed, snap a problem from the board, and add your exam date for a day-by-day study plan.",
+  "wel.s5": "5. Your first week is free", "wel.s5_d": "Everything is open for a week. Then unlock the subjects you need: term 600, final review 350, 3 subjects 1500.",
+  "wel.tip": "Your account works on one device at a time. Opening it on another device signs the first one out.",
+  "wel.ok": "Got it, let's start", "wel.how": "How does Mo3ed work?",
+  "admin.via_email": "Email", "admin.no_profile": "Hasn't finished their profile (university and faculty) yet."
+});

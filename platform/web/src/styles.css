@@ -729,3 +729,10 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 .bank-item { border-top: 1px solid var(--line); padding: 10px 0; }
 .bank-body { white-space: pre-wrap; max-height: 260px; overflow: auto; background: var(--bg); padding: 8px; border-radius: 8px; font-family: inherit; }
 @media print { header, nav, .dropzone, .pay, .exams, .assessments, .snap, .summary button, .summary .lecture-list { display: none !important; } }
+
+/* first-time guide */
+.welcome { border: 2px solid var(--primary); background: var(--mint); }
+.welcome h2 { margin-top: 0; }
+.wel-steps { margin: 8px 0 12px; padding-inline-start: 0; list-style: none; display: grid; gap: 8px; }
+.wel-steps li { background: var(--card, #fff); border-radius: 12px; padding: 10px 12px; }
+.wel-steps strong { display: block; }

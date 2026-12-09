@@ -251,7 +251,11 @@ function StudentTools() {
       {st === null && <p className="muted">{t("admin.no_student")}</p>}
       {st && (
         <div className="student-box">
-          <p><strong>{st.name || "—"}</strong> · <span dir="ltr">{st.email}</span></p>
+          <p><strong>{st.name || "—"}</strong> · <span dir="ltr">{st.email}</span>
+            {" · "}<span className="chip">{st.provider === "google" ? "Google" : t("admin.via_email")}</span></p>
+          {st.profile_done
+            ? <p className="muted" dir="auto">🎓 {st.university} · {st.faculty} · {t("home.year", { year: st.study_year })}</p>
+            : <p className="err">{t("admin.no_profile")}</p>}
           {st.blocked && <p className="err">{t("admin.blocked", { r: st.blocked })}</p>}
           <h3>{t("admin.devices")}</h3>
           <ul className="device-list">
