@@ -28,10 +28,17 @@ Deno.serve(async (req) => {
   const { data: access } = await svc.rpc("document_access", {
     p_user: student.userId, p_document: section.document_id, p_kind: "lesson", p_free_lessons: FREE_LESSONS, p_free_questions: FREE_QUESTIONS,
   });
-  if (access === "review_only") return json(req, { error: "upgrade_required" }, 402);   // the review package has no step-by-step lessons
-  if (access !== "paid" && access !== "trial") return json(req, { error: "payment_required" }, 402);
-
-  const { data: cached } = await student.db.from("lessons").select("content").eq("section_id", sectionId).maybeSingle();
+  const { data: cached } = await student.db.from("lessons").select("content, user_id").eq("section_id", sectionId).maybeSingle();
+  if (access !== "paid" && access !== "trial") {
+    // Closed subject (or review only): a lesson this student already studied stays readable, read-only.
+    // Nothing new is generated and the questions/lab/ask stay locked.
+    if (cached) {
+      const studied = cached.user_id === student.userId || !!(await svc.from("learning_events").select("id")
+        .eq("user_id", student.userId).eq("section_id", sectionId).limit(1).maybeSingle()).data;
+      if (studied) return json(req, { lesson: cached.content, cached: true, read_only: true });
+    }
+    return json(req, { error: access === "review_only" ? "upgrade_required" : "payment_required" }, 402);
+  }
   if (cached) return json(req, { lesson: cached.content, cached: true });
 
   const { data: allowed } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "lesson", p_limit: DAILY_LESSONS });

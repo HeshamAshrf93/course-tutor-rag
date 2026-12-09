@@ -787,3 +787,5 @@ Object.assign(DICT.en, {
   "wel.ok": "Got it, let's start", "wel.how": "How does Mo3ed work?",
   "admin.via_email": "Email", "admin.no_profile": "Hasn't finished their profile (university and faculty) yet."
 });
+Object.assign(DICT.ar, {"lesson.read_only": "المادة اتقفلت، بس الدرس ده اتشرحلك قبل كده فتقدر تقراه. الأسئلة والشرح الجديد والتدريب محتاجين تفتح المادة."});
+Object.assign(DICT.en, {"lesson.read_only": "This subject is closed, but you studied this lesson before, so you can read it. Questions, new lessons and practice need the subject unlocked."});

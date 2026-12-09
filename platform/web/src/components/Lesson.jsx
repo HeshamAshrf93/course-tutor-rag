@@ -64,7 +64,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
     try {
       const l = await api.lesson(section.id);
       setLesson(l);
-      if (l.check) setPhase("predict");
+      if (l.check && !l._readOnly) setPhase("predict");
       voice.play("lessonStart");
       stage.current?.focus();
     } catch (e) { setError(errorText(e)); setLocked(e?.message === "payment_required" || e?.message === "upgrade_required"); }
@@ -143,6 +143,9 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
         </button>
       </div>
 
+      {lesson?._readOnly && (
+        <p className="banner warn">📖 {t("lesson.read_only")} <button className="primary small" onClick={onUnlock ?? onBack}>{t("lesson.unlock")}</button></p>
+      )}
       <section className="stage" ref={stage} tabIndex={-1} aria-label={t("lesson.nav")}>
         <div className="board-frame">
           <div className="board" aria-live="polite">
@@ -281,8 +284,8 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
         </div>
       </section>
 
-      {lesson && section && <Lab key={section.id} sectionId={section.id} kind={kind} />}
-      <Ask documentId={documentId} sectionId={section?.id} />
+      {lesson && section && !lesson._readOnly && <Lab key={section.id} sectionId={section.id} kind={kind} />}
+      {!lesson?._readOnly && <Ask documentId={documentId} sectionId={section?.id} />}
     </main>
   );
 }

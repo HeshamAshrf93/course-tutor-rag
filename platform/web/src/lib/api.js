@@ -249,7 +249,8 @@ export const api = {
       if (!paid && trialDaysLeft(demo.user) <= 0) throw new Error("payment_required");
       return (demo.lessons[sectionId] = demoLesson(sec));
     }
-    return call("lesson", { section_id: sectionId }).then((r) => r.lesson);
+    // read_only: the subject is closed, but the student studied this lesson before, so it stays readable
+    return call("lesson", { section_id: sectionId }).then((r) => (r.read_only ? { ...r.lesson, _readOnly: true } : r.lesson));
   },
   async ask(documentId, sectionId, question) {
     if (DEMO) {
