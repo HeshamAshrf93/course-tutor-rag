@@ -440,6 +440,9 @@ export const api = {
     if (DEMO) {
       await new Promise((r) => setTimeout(r, 500));
       const id = uid();
+      demo.labs = { ...demo.labs, [id]: type };
+      if (type === "code") return { id, type, task: "اكتب function اسمها isBalanced بتاخد string فيه أقواس ( ) [ ] { } وترجّع true لو الأقواس متوازنة، باستخدام stack.", language: "cpp",
+        starter: "bool isBalanced(string s) {\n  stack<char> st;\n  \n}", examples: [{ input: "\"([]{})\"", output: "true" }, { input: "\"([)]\"", output: "false" }], page: 9 };
       if (type === "trace") return { id, type, prompt: "تتبّع العمليات دي على stack فاضي.", code: "push(3)\npush(7)\npop()\npush(5)\npush(1)\npop()", language: "pseudocode", question: "إيه اللي في الـ stack في الآخر (من الـ top للـ bottom)؟", page: 1 };
       if (type === "code") return { id, type, task: "اكتب function اسمها reverse بتعكس linked list وترجّع الـ head الجديد.", language: "cpp", starter: "Node* reverse(Node* head) {\n  \n}", examples: [{ input: "1 -> 2 -> 3", output: "3 -> 2 -> 1" }], page: 1 };
       return { id, type, problem: "شركة اشترت آلة بـ 120,000 جنيه، عمرها 5 سنين، وقيمتها في الآخر 20,000 جنيه. احسب قسط الإهلاك السنوي بطريقة القسط الثابت.", given: ["التكلفة 120,000", "العمر 5 سنين", "قيمة الخردة 20,000"], required: "قسط الإهلاك السنوي", page: 1 };
@@ -449,6 +452,17 @@ export const api = {
   async labCheck(id, answer) {
     if (DEMO) {
       await new Promise((r) => setTimeout(r, 500));
+      const kind = demo.labs?.[id];
+      if (kind === "code") {
+        const code = answer.replace(/\s+/g, " ");
+        const wrote = /push|pop|top|empty/.test(code.replace(/stack<char> st;/, ""));
+        const good = /push/.test(code) && /pop/.test(code) && /empty\(\)/.test(code) && /return/.test(code);
+        if (!wrote) return { correct: false, score: 0, feedback: "لسه ماكتبتش حل. ابدأ بلف على كل حرف في الـ string.", hint: "أي قوس مفتوح اعمله push، وأي قوس مقفول قارنه باللي فوق الـ stack.", attempts: 1, line_notes: [] };
+        if (good) return { correct: true, score: 100, feedback: "برافو! استخدمت الـ stack صح، واتأكدت إنه فاضي في الآخر." };
+        const lines = answer.split("\n"), popLine = lines.findIndex((l) => /pop|top/.test(l)) + 1;
+        return { correct: false, score: 40, feedback: "الفكرة صح، بس فيه حالة ناقصة.", hint: "إيه اللي يحصل لو جالك قوس مقفول والـ stack فاضي؟ وإيه شرط النهاية؟", attempts: 1,
+          line_notes: popLine ? [{ line: popLine, note: "اتأكد إن الـ stack مش فاضي قبل ما تعمل top أو pop، وإلا هيحصل underflow." }] : [] };
+      }
       const ok = /5\D*3|20[,.]?000/.test(answer) || /prev/.test(answer);
       const solution = { answer: "5, 3", explain: "push 3 ثم 7، الـ pop شال 7، بعدين 5 و 1، والـ pop شال 1. فاضل 5 فوق و 3 تحت.", viz: { type: "stack", frames: [
         { label: "push(3)", items: ["3"], focus: 0 }, { label: "push(7)", items: ["7", "3"], focus: 0 }, { label: "pop() → 7", items: ["3"], focus: null },
@@ -460,7 +474,9 @@ export const api = {
     return call("practice", { action: "lab_check", id, answer });
   },
   async labReveal(id) {
-    if (DEMO) return { solution: { answer: "5, 3", explain: "شوف التتبّع خطوة بخطوة.", solution: "Node* prev = nullptr;\nwhile (head) { Node* n = head->next; head->next = prev; prev = head; head = n; }\nreturn prev;", steps: [{ title: "القانون", work: "(التكلفة − الخردة) ÷ العمر", result: "" }, { title: "التعويض", work: "(120,000 − 20,000) ÷ 5", result: "20,000 جنيه" }] } };
+    if (DEMO && demo.labs?.[id] === "code") return { solution: { explain: "بنمشي على كل حرف: المفتوح نعمله push، والمقفول نتأكد إن الـ stack مش فاضي وإن اللي فوق من نفس النوع وبعدين pop. في الآخر لازم الـ stack يبقى فاضي.",
+      solution: "bool isBalanced(string s) {\n  stack<char> st;\n  for (char c : s) {\n    if (c == '(' || c == '[' || c == '{') st.push(c);\n    else {\n      if (st.empty()) return false;\n      char o = st.top(); st.pop();\n      if ((c == ')' && o != '(') || (c == ']' && o != '[') || (c == '}' && o != '{')) return false;\n    }\n  }\n  return st.empty();\n}" } }.solution;
+    if (DEMO) return { solution: { answer: "5, 3", explain: "شوف التتبّع خطوة بخطوة.", solution: "Node* prev = nullptr;\nwhile (head) { Node* n = head->next; head->next = prev; prev = head; head = n; }\nreturn prev;", steps: [{ title: "القانون", work: "(التكلفة − الخردة) ÷ العمر", result: "" }, { title: "التعويض", work: "(120,000 − 20,000) ÷ 5", result: "20,000 جنيه" }] } }.solution;
     return (await call("practice", { action: "lab_reveal", id })).solution;
   },
   async explainBack(sectionId, text) {
