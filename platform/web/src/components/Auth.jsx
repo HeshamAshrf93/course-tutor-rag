@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, DEMO, errorText } from "../lib/api.js";
 import { DEVICE_CODES } from "../lib/device.js";
+import { startGuest } from "../lib/guest.js";
+import { DASHBOARD } from "../lib/host.js";
 import { t, useLang } from "../lib/i18n.js";
 import { LangSwitch, Logo } from "./Brand.jsx";
 
@@ -136,6 +138,11 @@ export default function Auth({ notice = null, recovery = false, onRecovered }) {
                 </button>
                 {msg && <p role="status" className={msg.ok ? "ok" : "err"}>{msg.text}</p>}
               </form>
+              <div className="guest-entry">
+                <div className="divider"><span>{t("auth.or")}</span></div>
+                <button type="button" className="social-btn guest-btn" onClick={startGuest}>👀 {t(DASHBOARD ? "guest.try_dash" : "guest.try")}</button>
+                <p className="hint">{t("guest.note")}</p>
+              </div>
             </>
           ) : (
             <form className="auth-form" onSubmit={submit} noValidate>
