@@ -26,11 +26,12 @@
 cd platform
 npx supabase login
 npx supabase link --project-ref ijtxpyvxzcyxpslflrie
-npx supabase migration repair --status applied 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016 0017 0018 0019 0020 0021 0022 0023 0024
-npx supabase migration list
+npx supabase migration repair --status applied 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016 0017 0018 0019 0020 0021 0022 0023 0024 --remote
+npx supabase migration list --remote
 ```
 - `link` هيطلب كلمة سر قاعدة البيانات: اكتبها إنت في الترمينال.
 - `repair` بيعرّف الـ CLI إن الـ 24 migration اتطبقوا قبل كده من المحرر، عشان ما يحاولش يطبقهم تاني.
+- النسخ الجديدة من الـ CLI بتشتغل على قاعدة محلية افتراضيًا، فلازم `--remote` علشان تشتغل على المشروع الحقيقي.
 - `migration list` لازم يطلّع كل الأرقام في العمودين Local و Remote.
 
 ## كل مرة فيها migration جديدة
@@ -38,8 +39,8 @@ npx supabase migration list
 2. من ترمينال VS Code:
    ```
    cd platform
-   npx supabase db push --dry-run
-   npx supabase db push
+   npx supabase db push --dry-run --remote
+   npx supabase db push --remote
    ```
    `--dry-run` بيوريك هيطبّق إيه من غير ما يطبّق.
 
