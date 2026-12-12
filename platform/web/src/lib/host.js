@@ -13,5 +13,10 @@ export function setupAppShell() {
   const meta = document.createElement("meta");
   meta.name = "apple-mobile-web-app-title"; meta.content = name;
   document.head.appendChild(meta);
-  if (DASHBOARD) document.title = name;
+  if (DASHBOARD) {
+    document.title = name;
+    // Keep the admin dashboard out of search results (the server also sends X-Robots-Tag).
+    const robots = document.querySelector('meta[name="robots"]') || document.head.appendChild(document.createElement("meta"));
+    robots.name = "robots"; robots.content = "noindex, nofollow";
+  }
 }

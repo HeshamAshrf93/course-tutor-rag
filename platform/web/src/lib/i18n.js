@@ -682,7 +682,9 @@ const listeners = new Set();
 function apply() {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-  document.title = "Mo3ed";
+  // The dashboard keeps its own title (set in host.js); the student site keeps a searchable one.
+  if (!/^mo3ed-dashboard\./.test(location.hostname) && !new URLSearchParams(location.search).has("dashboard"))
+    document.title = lang === "ar" ? "مُعيد | معيد AI بيشرحلك مواد الكلية بالمصري" : "Mo3ed | AI tutor for your university courses";
 }
 apply();
 
