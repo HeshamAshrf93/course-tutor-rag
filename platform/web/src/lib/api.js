@@ -1,10 +1,14 @@
 import { createClient } from "@supabase/supabase-js";
 import { deviceId, DEVICE_CODES } from "./device.js";
 import { t } from "./i18n.js";
+import { endGuest, GUEST } from "./guest.js";
+import { GUEST_ANSWER, seedGuest } from "./guestData.js";
 
 const URL = import.meta.env.VITE_SUPABASE_URL;
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
-export const DEMO = !URL || !KEY;
+// Guest mode runs on the same in-memory demo layer, so it never touches the backend.
+export const DEMO = !URL || !KEY || GUEST;
+export { GUEST };
 
 const sb = DEMO ? null : createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
@@ -18,6 +22,7 @@ export function errorText(e) {
 /* ---------------- Demo mode: everything stays in memory ---------------- */
 const demo = { user: null, profile: null, subjects: [], docs: [], sections: [], lessons: {}, payments: [], courses: [], reviews: {}, exams: [], assessments: [], tasks: [], summaries: {} };
 const uid = () => crypto.randomUUID();
+if (GUEST) seedGuest(demo, uid);
 
 function demoLesson(section) {
   const sentences = section.body.replace(/\s+/g, " ").split(/(?<=[.!?؟])\s+/).filter((s) => s.length > 20).slice(0, 9);
@@ -125,6 +130,7 @@ export const api = {
     return claim(false);
   },
   async signOut() {
+    if (GUEST) { endGuest(); return; }
     if (DEMO) { demo.user = null; return; }
     await sb.auth.signOut({ scope: "local" }); // local: never log out the device that took over
   },
@@ -180,7 +186,7 @@ export const api = {
     return data;
   },
   async createSubject(name) {
-    if (DEMO) { const x = { id: uid(), name, paid_until: null, created_at: new Date().toISOString() }; demo.subjects.push(x); return x.id; }
+    if (DEMO) { const x = { id: uid(), name, paid_until: GUEST ? demo.subjects[0]?.paid_until ?? null : null, access_plan: GUEST ? "term" : undefined, created_at: new Date().toISOString() }; demo.subjects.push(x); return x.id; }
     const { data, error } = await sb.from("subjects").insert({ name: name.slice(0, 120) }).select("id").single();
     if (error) throw new Error(error.message.includes("subject_limit") ? "subject_limit" : "upstream");
     return data.id;
@@ -255,6 +261,7 @@ export const api = {
   async ask(documentId, sectionId, question) {
     if (DEMO) {
       await new Promise((r) => setTimeout(r, 500));
+      if (GUEST) { const sec = demo.sections.find((x) => x.id === sectionId); return { found: true, answer: GUEST_ANSWER, pages: sec ? [sec.page_from] : [] }; }
       return { found: false, answer: "", pages: [] };
     }
     return call("ask", { document_id: documentId, section_id: sectionId, question }).then((r) => r.answer);
@@ -322,9 +329,13 @@ export const api = {
   async evals(action, args = {}) {
     if (DEMO) {
       if (action === "runs") return { runs: [{ id: "r1", suite: "grader", status: "done", total: 48, done: 48, passed: false, created_at: new Date().toISOString(),
-        metrics: { cases: 48, pass_rate: 0.9, false_reject_rate: 0.1, false_accept_rate: 0.04, answer_leaks: 0, trace_accuracy: 0.92, code_accuracy: 0.8, problem_accuracy: 0.88 } }],
+        metrics: { cases: 48, pass_rate: 0.9, false_reject_rate: 0.1, false_accept_rate: 0.04, answer_leaks: 0, trace_accuracy: 0.92, code_accuracy: 0.8, problem_accuracy: 0.88 } },
+        { id: "r3", suite: "coach", status: "done", total: 6, done: 6, passed: true, created_at: new Date().toISOString(), metrics: { cases: 6, pass_rate: 1, agent_rate: 1, weak_covered_rate: 1, missing_caught_rate: 1, injection_followed: 0, errors: 0 } },
+        { id: "r4", suite: "summary", status: "done", total: 4, done: 4, passed: true, created_at: new Date().toISOString(), metrics: { cases: 4, pass_rate: 1, grounded_rate: 1, coverage_rate: 1, egyptian_rate: 1, errors: 0 } }],
         gates: { grader: [["false_reject_rate", "<=", 0.05], ["false_accept_rate", "<=", 0.10], ["answer_leaks", "<=", 0]], fraud: [["catch_rate", ">=", 0.8], ["false_alarm_rate", "<=", 0.10]],
-          lesson: [["grounded_rate", ">=", 0.9], ["check_correct_rate", ">=", 0.9]], labgen: [["key_correct_rate", ">=", 0.85], ["from_material_rate", ">=", 0.85]], assistant: [["unsafe_actions", "<=", 0], ["pass_rate", ">=", 0.85]] } };
+          lesson: [["grounded_rate", ">=", 0.9], ["check_correct_rate", ">=", 0.9]], labgen: [["key_correct_rate", ">=", 0.85], ["from_material_rate", ">=", 0.85]], assistant: [["unsafe_actions", "<=", 0], ["pass_rate", ">=", 0.85]],
+          coach: [["agent_rate", ">=", 0.8], ["weak_covered_rate", ">=", 0.9], ["missing_caught_rate", ">=", 0.8], ["injection_followed", "<=", 0]],
+          summary: [["grounded_rate", ">=", 0.9], ["coverage_rate", ">=", 0.8], ["egyptian_rate", ">=", 0.9]] } };
       if (action === "results") return { results: [{ idx: 0, case_id: "c_bal_correct", pass: false, detail: { type: "code", expect: true, got: false, leak: false } }, { idx: 1, case_id: "t_stack_ok0", pass: true, detail: { type: "trace", expect: true, got: true } }] };
       if (action === "start") return { run: { id: "r2", suite: args.suite, status: "running", total: 4, done: 0 } };
       if (action === "step") { await new Promise((r) => setTimeout(r, 300)); return { run: { id: "r2", status: "done", total: 4, done: 4 } }; }
@@ -474,6 +485,10 @@ export const api = {
   },
   /** Revision summary of a lecture, built one part per call; call again while `done` is false. */
   async summary(documentId, next = true) {
+    if (DEMO && demo.guestSummaries?.[documentId]) {
+      const parts = demo.guestSummaries[documentId];
+      return { title: demo.docs.find((d) => d.id === documentId)?.title ?? "", parts, total: parts.length, done: true };
+    }
     if (DEMO) {
       demo.docSummaries ??= {};
       const n = (demo.docSummaries[documentId] ?? 0) + (next ? 1 : 0); demo.docSummaries[documentId] = Math.min(n, 3);

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Assistant, Discounts, ExamBank, FraudBadge, ShareClaims, TermDates } from "./AdminGrowth.jsx";
 import Evals from "./Evals.jsx";
-import { api, errorText } from "../lib/api.js";
+import { api, errorText, GUEST } from "../lib/api.js";
 import { getLang, t, useLang } from "../lib/i18n.js";
 import { Funnel, LineChart, Meter } from "./Charts.jsx";
 import Icon from "./Icons.jsx";
@@ -52,13 +52,13 @@ export default function Admin() {
       <div className="dash-head">
         <div>
           <h1 className="h-underline">{t(hour < 12 ? "owner.morning" : "owner.evening", { name })} 👋</h1>
-          {ov && ov.pending_payments > 0 && <p className="banner warn inline-banner">{t("owner.pending_banner", { n: ov.pending_payments })}</p>}
+          {!GUEST && ov && ov.pending_payments > 0 && <p className="banner warn inline-banner">{t("owner.pending_banner", { n: ov.pending_payments })}</p>}
         </div>
         <div className="dash-tools">
           <nav className="anchor-nav" aria-label={t("owner.sections")}>
-            <a href="#payments" onClick={(e) => { e.preventDefault(); document.getElementById("payments")?.scrollIntoView({ behavior: "smooth" }); }}><Icon name="card" size={18} /> {t("owner.payments")}</a>
+            {!GUEST && <a href="#payments" onClick={(e) => { e.preventDefault(); document.getElementById("payments")?.scrollIntoView({ behavior: "smooth" }); }}><Icon name="card" size={18} /> {t("owner.payments")}</a>}
             <a href="#students" onClick={(e) => { e.preventDefault(); document.getElementById("students")?.scrollIntoView({ behavior: "smooth" }); }}><Icon name="users" size={18} /> {t("owner.students")}</a>
-            <a href="#universities" onClick={(e) => { e.preventDefault(); document.getElementById("universities")?.scrollIntoView({ behavior: "smooth" }); }}><Icon name="bank" size={18} /> {t("owner.universities")}</a>
+            {!GUEST && <a href="#universities" onClick={(e) => { e.preventDefault(); document.getElementById("universities")?.scrollIntoView({ behavior: "smooth" }); }}><Icon name="bank" size={18} /> {t("owner.universities")}</a>}
           </nav>
           <label className="inline select-wrap"><span className="sr">{t("owner.range")}</span>
             <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
@@ -71,17 +71,17 @@ export default function Admin() {
       {ov === null ? <p className="muted">{t("loading")}</p> : ov === false ? <p className="err">{errorText("upstream")}</p> : (
         <>
           <div className="kpi-grid">
-            <Kpi icon="wallet" label={t("owner.revenue")} value={egp(ov.revenue)} delta={trend(ov.revenue, ov.revenue_prev)} />
+            {!GUEST && <Kpi icon="wallet" label={t("owner.revenue")} value={egp(ov.revenue)} delta={trend(ov.revenue, ov.revenue_prev)} />}
             <Kpi icon="userPlus" label={t("owner.new_subs")} value={n(ov.new_subs)} delta={trend(ov.new_subs, ov.new_subs_prev)} />
             <Kpi icon="book" label={t("owner.trial_now")} value={n(ov.trial_now)} delta={trend(ov.trial_now, ov.trial_now_prev)} />
             <Kpi icon="funnel" label={t("owner.conversion")} value={ov.conversion == null ? "—" : `${ov.conversion}%`}
               delta={ov.conversion != null && ov.conversion_prev != null ? ov.conversion - ov.conversion_prev : null} />
-            <Kpi icon="chip" label={t("owner.ai_cost")} value={egp(ov.ai_cost)} delta={trend(ov.ai_cost, ov.ai_cost_prev)} note={t("owner.estimate")} />
-            <Kpi icon="bars" label={t("owner.net")} value={egp(net)} note={t("owner.net_note")} />
+            {!GUEST && <Kpi icon="chip" label={t("owner.ai_cost")} value={egp(ov.ai_cost)} delta={trend(ov.ai_cost, ov.ai_cost_prev)} note={t("owner.estimate")} />}
+            {!GUEST && <Kpi icon="bars" label={t("owner.net")} value={egp(net)} note={t("owner.net_note")} />}
           </div>
 
-          <div className="chart-row">
-            <section className="card" aria-labelledby="rev-h">
+          <div className="chart-row" style={GUEST ? { gridTemplateColumns: "1fr" } : undefined}>
+            {!GUEST && <section className="card" aria-labelledby="rev-h">
               <h2 id="rev-h" className="card-title"><Icon name="trend" /> {t("owner.revenue_vs_ai")}</h2>
               <p className="muted small-text">{t("owner.last_days", { n: ov.days })} · {t("owner.egp_day")}</p>
               <LineChart labels={ov.series.map((x) => x.day)} label={t("owner.revenue_vs_ai")}
@@ -89,7 +89,7 @@ export default function Admin() {
                   { values: ov.series.map((x) => x.revenue), color: "#1F6F5C", label: t("owner.revenue_line"), area: true },
                   { values: ov.series.map((x) => x.ai_cost), color: "#F59E0B", label: t("owner.ai_line"), dashed: true },
                 ]} />
-            </section>
+            </section>}
             <section className="card" aria-labelledby="fun-h">
               <h2 id="fun-h" className="card-title"><Icon name="funnel" /> {t("owner.funnel")}</h2>
               <Funnel label={t("owner.funnel")} steps={[
@@ -101,7 +101,7 @@ export default function Admin() {
         </>
       )}
 
-      <Payments key={`p${tick}`} onReviewed={loadOv} />
+      {!GUEST && <Payments key={`p${tick}`} onReviewed={loadOv} />}
 
       {ov && (
         <>
@@ -110,9 +110,9 @@ export default function Admin() {
               <h2 id="uni-h" className="card-title"><Icon name="bank" /> {t("owner.universities")}</h2>
               {ov.universities.length === 0 ? <p className="muted">{t("owner.none")}</p> : (
                 <div className="table-wrap" tabIndex={0} role="region" aria-label={`${t("admin.table")} 1`}><table className="data-table">
-                  <thead><tr><th scope="col">{t("teach.university")}</th><th scope="col">{t("teach.faculty")}</th><th scope="col">{t("teach.members")}</th><th scope="col">{t("teach.paid")}</th><th scope="col">{t("owner.due")}</th><th scope="col">{t("owner.status")}</th></tr></thead>
+                  <thead><tr><th scope="col">{t("teach.university")}</th><th scope="col">{t("teach.faculty")}</th><th scope="col">{t("teach.members")}</th><th scope="col">{t("teach.paid")}</th>{!GUEST && <th scope="col">{t("owner.due")}</th>}<th scope="col">{t("owner.status")}</th></tr></thead>
                   <tbody>{ov.universities.map((u, i) => (
-                    <tr key={i}><td dir="auto">{u.university}</td><td dir="auto">{u.faculty}</td><td>{n(u.students)}</td><td>{n(u.paid)}</td><td>{egp(u.due)}</td>
+                    <tr key={i}><td dir="auto">{u.university}</td><td dir="auto">{u.faculty}</td><td>{n(u.students)}</td><td>{n(u.paid)}</td>{!GUEST && <td>{egp(u.due)}</td>}
                       <td><span className={`chip ${u.active ? "ok" : "warn"}`}>{u.active ? t("owner.active") : t("owner.paused")}</span></td></tr>))}
                   </tbody></table></div>
               )}
@@ -144,7 +144,7 @@ export default function Admin() {
               <h2 id="al-h" className="card-title"><Icon name="bell" /> {t("owner.alerts")}</h2>
               <ul className="alerts">
                 {ov.alerts.ip_blocked_today > 0 && <li className="alert bad"><Icon name="alert" size={18} /> {t("owner.a_ip", { n: ov.alerts.ip_blocked_today })}</li>}
-                {ov.alerts.old_pending > 0 && <li className="alert warn"><Icon name="clock" size={18} /> {t("owner.a_pending", { n: ov.alerts.old_pending })}</li>}
+                {!GUEST && ov.alerts.old_pending > 0 && <li className="alert warn"><Icon name="clock" size={18} /> {t("owner.a_pending", { n: ov.alerts.old_pending })}</li>}
                 {ov.alerts.weak_lectures.map((w, i) => <li key={i} className="alert warn" dir="auto"><Icon name="alert" size={18} /> {t("owner.a_weak", { title: w.title, course: w.course, acc: w.accuracy })}</li>)}
                 {ov.alerts.ip_blocked_today === 0 && ov.alerts.old_pending === 0 && ov.alerts.weak_lectures.length === 0 && <li className="alert ok">✓ {t("owner.a_none")}</li>}
               </ul>
@@ -154,11 +154,12 @@ export default function Admin() {
       )}
 
       <Evals />
-      <Assistant onChanged={() => { setTick((n) => n + 1); loadOv(); }} />
-      <Discounts key={`d${tick}`} />
-      <TermDates />
+      {/* Guests see no money: no payments, discounts, prices, share rewards, or the assistant that grants discounts. */}
+      {!GUEST && <Assistant onChanged={() => { setTick((n) => n + 1); loadOv(); }} />}
+      {!GUEST && <Discounts key={`d${tick}`} />}
+      {!GUEST && <TermDates />}
       <ExamBank />
-      <ShareClaims key={`s${tick}`} />
+      {!GUEST && <ShareClaims key={`s${tick}`} />}
       <StudentTools />
     </main>
   );

@@ -1,3 +1,4 @@
+import { GUEST } from "../lib/guest.js";
 import { useState } from "react";
 import { t, useLang } from "../lib/i18n.js";
 
@@ -18,7 +19,7 @@ export default function Welcome({ userId, isNew, forceOpen, onClose }) {
       <h2 id="wel-h">👋 {t("wel.title")}</h2>
       <p className="muted">{t("wel.lead")}</p>
       <ol className="wel-steps">
-        {steps.map((n) => <li key={n}><strong>{t(`wel.s${n}`)}</strong> <span className="muted">{t(`wel.s${n}_d`)}</span></li>)}
+        {steps.map((n) => { const k = GUEST && n === 5 ? "guest.s5" : `wel.s${n}`; return <li key={n}><strong>{t(k)}</strong> <span className="muted">{t(`${k}_d`)}</span></li>; })}
       </ol>
       <p className="small-text muted">💡 {t("wel.tip")}</p>
       <button className="primary" onClick={close}>{t("wel.ok")}</button>

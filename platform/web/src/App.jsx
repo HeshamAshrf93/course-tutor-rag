@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, DEMO } from "./lib/api.js";
+import { api, DEMO, GUEST } from "./lib/api.js";
+import { endGuest } from "./lib/guest.js";
 import { getLang, t, useLang } from "./lib/i18n.js";
 import Auth from "./components/Auth.jsx";
 import { LangSwitch, Logo } from "./components/Brand.jsx";
@@ -131,15 +132,16 @@ export default function App() {
         {!DASHBOARD && route.page !== "home" && <button className="ghost small back-btn" onClick={() => (history.length > 1 ? history.back() : go(""))} aria-label={t("nav.back")}><span aria-hidden="true">{getLang() === "ar" ? "→" : "←"}</span> <span className="back-label">{t("nav.back")}</span></button>}
         <a href="#" className="logo-link" aria-label="Mo3ed"><Logo small /></a>
         {DASHBOARD && <span className="badge">{t("nav.admin")}</span>}
-        {DEMO && <span className="badge">{t("nav.demo")}</span>}
+        {DEMO && <span className="badge">{t(GUEST ? "guest.badge" : "nav.demo")}</span>}
         <span className="spacer" />
         <LangSwitch />
         {DASHBOARD && <a href={STUDENT_SITE} className="ghost small btn-link" target="_blank" rel="noopener">{t("nav.open_site")}</a>}
         {!DASHBOARD && teacher && PROFESSORS && <a href="#/teach" className="ghost small btn-link">{t("nav.teach")}</a>}
         {!DASHBOARD && admin && <a href="#/admin" className="ghost small btn-link">{t("nav.admin")}</a>}
         {!DASHBOARD && profile && <a href="#/profile" className="me-link" aria-label={t("prof.title")}><StudentPhoto profile={profile} size={36} /></a>}
-        <button className="ghost small" onClick={async () => { await api.signOut(); setUser(null); go(""); }}>{t("nav.signout")}</button>
+        <button className="ghost small" onClick={async () => { await api.signOut(); setUser(null); go(""); }}>{t(GUEST ? "guest.exit" : "nav.signout")}</button>
       </header>
+      {GUEST && <p className="banner ok guest-banner" role="note">👀 {t(DASHBOARD ? "guest.banner_dash" : "guest.banner")} <button className="link" onClick={endGuest}>{t("guest.signup")}</button></p>}
       {!DASHBOARD && profile && <UploadStatus onOpenDoc={(id) => go(`#/doc/${id}`)} />}
       {page}
     </>
