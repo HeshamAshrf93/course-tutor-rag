@@ -105,7 +105,7 @@ function caseLine(d = {}) {
   if ("expect" in d) return <span className="small-text">{t("ev.l.grader", { expect: d.expect ? t("ev.right") : t("ev.wrong"), got: d.got ? t("ev.right") : t("ev.wrong") })}{d.leak ? ` · ${t("ev.leak")}` : ""}</span>;
   if ("label" in d) return <span className="small-text">{d.label} · {d.score}/100 · {(d.codes ?? []).join(", ")}</span>;
   if ("mode" in d) return <span className="small-text">{d.mode === "fallback" ? t("ev.fallback") : (d.problems ?? []).join("، ")}</span>;
-  if ("coverage" in d) return <span className="small-text">{d.grounded ? "" : `${t("ev.ungrounded")} `}{t("ev.coverage", { n: d.coverage })}</span>;
+  if ("coverage" in d) return <span className="small-text">{d.grounded ? "" : `${t("ev.ungrounded")} `}{t("ev.coverage", { n: d.coverage })}{d.egyptian ? "" : ` · ${t("ev.not_egyptian")}`}{d.terms_correct === false ? ` · ${t("ev.bad_terms")}` : ""}</span>;
   if ("grounded" in d) return <span className="small-text">{d.grounded ? "" : `${t("ev.ungrounded")} `}{d.check_correct ? "" : t("ev.bad_check")}</span>;
   if ("key_correct" in d) return <span className="small-text" dir="auto">{d.issue}</span>;
   if ("problems" in d) return <span className="small-text">{(d.problems ?? []).join("، ")}</span>;
