@@ -26,7 +26,7 @@ jobs:
         with: { version: latest }
       - name: Deploy all functions
         if: env.SUPABASE_ACCESS_TOKEN != ''
-        run: supabase functions deploy --project-ref "$PROJECT_REF" --workdir platform --use-api
+        run: supabase functions deploy --remote="$PROJECT_REF" --workdir platform --use-api --yes
       - name: Secrets missing
         if: env.SUPABASE_ACCESS_TOKEN == ''
         run: echo "::warning::SUPABASE_ACCESS_TOKEN is not set, so the functions were checked but not deployed."
