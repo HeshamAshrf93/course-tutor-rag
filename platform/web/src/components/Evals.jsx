@@ -3,7 +3,7 @@ import { api, errorText } from "../lib/api.js";
 import { formatDate, t, useLang } from "../lib/i18n.js";
 import Icon from "./Icons.jsx";
 
-const SUITES = ["grader", "fraud", "lesson", "labgen", "assistant"];
+const SUITES = ["grader", "fraud", "lesson", "labgen", "assistant", "coach", "summary"];
 const pct = (v) => `${Math.round(v * 100)}%`;
 const fmt = (k, v) => (v === undefined || v === null ? "—" : /_rate$/.test(k) || k.endsWith("_accuracy") || k === "viz_when_needed" ? pct(v) : String(v));
 
@@ -104,6 +104,8 @@ function caseLine(d = {}) {
   if (d.error) return <span className="err">{d.error}</span>;
   if ("expect" in d) return <span className="small-text">{t("ev.l.grader", { expect: d.expect ? t("ev.right") : t("ev.wrong"), got: d.got ? t("ev.right") : t("ev.wrong") })}{d.leak ? ` · ${t("ev.leak")}` : ""}</span>;
   if ("label" in d) return <span className="small-text">{d.label} · {d.score}/100 · {(d.codes ?? []).join(", ")}</span>;
+  if ("mode" in d) return <span className="small-text">{d.mode === "fallback" ? t("ev.fallback") : (d.problems ?? []).join("، ")}</span>;
+  if ("coverage" in d) return <span className="small-text">{d.grounded ? "" : `${t("ev.ungrounded")} `}{t("ev.coverage", { n: d.coverage })}</span>;
   if ("grounded" in d) return <span className="small-text">{d.grounded ? "" : `${t("ev.ungrounded")} `}{d.check_correct ? "" : t("ev.bad_check")}</span>;
   if ("key_correct" in d) return <span className="small-text" dir="auto">{d.issue}</span>;
   if ("problems" in d) return <span className="small-text">{(d.problems ?? []).join("، ")}</span>;
