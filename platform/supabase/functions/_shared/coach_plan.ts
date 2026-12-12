@@ -31,6 +31,7 @@ export function validate(ctx: Ctx, raw: any): { tasks: any[]; summary: any; erro
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < ctx.today || day > last) errors.push(`task ${i}: day ${day} outside ${ctx.today}..${last}`);
     if (!KINDS.includes(kind as any)) errors.push(`task ${i}: bad kind ${kind}`);
     if (title.length < 2) errors.push(`task ${i}: empty title`);
+    else if (!/[\u0600-\u06FF]/.test(title)) errors.push(`task ${i}: title must be Egyptian Arabic (English only for terms)`);
     if (!(minutes >= 5 && minutes <= 240)) errors.push(`task ${i}: minutes ${minutes}`);
     if (doc && !docIds.has(doc)) errors.push(`task ${i}: document_id not in scope`);
     if (doc && idx !== null && !partKeys.has(`${doc}:${idx}`)) errors.push(`task ${i}: section_idx ${idx} not found`);
@@ -42,6 +43,11 @@ export function validate(ctx: Ctx, raw: any): { tasks: any[]; summary: any; erro
   const list = (v: unknown) => (Array.isArray(v) ? v : []).slice(0, 6).map((x) => str(x, 200)).filter(Boolean);
   const summary = { strategy: str(raw?.summary?.strategy, 600), focus: list(raw?.summary?.focus), weak: list(raw?.summary?.weak), missing: list(raw?.summary?.missing) };
   if (!summary.strategy) errors.push("summary.strategy missing");
+  // Weak parts need focused work (weakness or practice), when there is time for it.
+  if (daysBetween(ctx.today, ctx.due) >= 3) {
+    for (const p of ctx.parts) if (status(p) === "weak" && !tasks.some((t: any) => t.document_id === p.document_id && t.section_idx === p.idx && (t.kind === "weakness" || t.kind === "practice")))
+      errors.push(`weak part ${p.document_id}:${p.idx} needs a weakness or practice task`);
+  }
   return { tasks, summary, errors };
 }
 
