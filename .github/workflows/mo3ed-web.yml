@@ -1,3 +1,4 @@
+# First live run: 2026-12-12 (secrets added).
 # Mo3ed front end: every push to main that touches platform/web builds the site and publishes it to
 # Cloudflare Pages (project "mo3ed", production branch) — mo3ed.abp-ai.org and mo3ed-dashboard.abp-ai.org.
 # Needs two repo secrets: CLOUDFLARE_API_TOKEN (Pages: Edit) and CLOUDFLARE_ACCOUNT_ID.

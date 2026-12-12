@@ -1,3 +1,4 @@
+# First live run: 2026-12-12 (secrets added).
 # Mo3ed server: every push to main that touches the edge functions deploys all of them with the Supabase CLI
 # (JWT settings come from platform/supabase/config.toml). Needs the repo secret SUPABASE_ACCESS_TOKEN.
 # Database migrations are NOT applied here on purpose: run `npx supabase db push` yourself after reading them.
