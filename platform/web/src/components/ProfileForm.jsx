@@ -23,12 +23,19 @@ async function toSquareJpeg(file) {
 }
 
 /** Name, university, faculty, year and photo. Used for onboarding and for editing the profile later. */
+/** Egyptian mobile → 01xxxxxxxxx (accepts Arabic digits, spaces, +20). Empty string if it isn't a valid number. */
+export function normPhone(v) {
+  const d = String(v || "").replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/\D/g, "");
+  const local = d.startsWith("20") ? `0${d.slice(2)}` : d;
+  return /^01[0125]\d{8}$/.test(local) ? local : "";
+}
+
 export default function ProfileForm({ initial, title, lead, submitLabel, onSaved, note }) {
   useLang();
   const unis = allUniversities();
   const pick = (v, list) => (!v ? "" : list.includes(v) ? v : OTHER);
   const [f, setF] = useState({
-    full_name: initial?.full_name ?? "", study_year: initial?.study_year ?? 0,
+    full_name: initial?.full_name ?? "", study_year: initial?.study_year ?? 0, phone: initial?.phone ?? "",
     uni: pick(initial?.university, unis), uniOther: initial?.university && !unis.includes(initial.university) ? initial.university : "",
     fac: pick(initial?.faculty, FACULTIES), facOther: initial?.faculty && !FACULTIES.includes(initial.faculty) ? initial.faculty : "",
   });
@@ -39,7 +46,8 @@ export default function ProfileForm({ initial, title, lead, submitLabel, onSaved
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const university = (f.uni === OTHER ? f.uniOther : f.uni).trim();
   const faculty = (f.fac === OTHER ? f.facOther : f.fac).trim();
-  const valid = f.full_name.trim().length >= 2 && university.length >= 2 && faculty.length >= 2 && f.study_year > 0;
+  const phone = normPhone(f.phone);
+  const valid = f.full_name.trim().length >= 2 && university.length >= 2 && faculty.length >= 2 && f.study_year > 0 && !!phone;
   const years = t("onb.years");
 
   async function choose(file) {
@@ -54,7 +62,7 @@ export default function ProfileForm({ initial, title, lead, submitLabel, onSaved
     e.preventDefault();
     setBusy(true); setMsg(null);
     try {
-      const p = { full_name: f.full_name.trim(), university, faculty, study_year: f.study_year };
+      const p = { full_name: f.full_name.trim(), university, faculty, study_year: f.study_year, phone };
       await api.saveProfile(p);
       let avatar_path = initial?.avatar_path ?? null;
       if (photo) avatar_path = await api.uploadAvatar(photo.blob, initial?.avatar_path);
@@ -85,6 +93,12 @@ export default function ProfileForm({ initial, title, lead, submitLabel, onSaved
       </div>
 
       <label>{t("onb.name")}<input autoComplete="name" required maxLength={80} value={f.full_name} onChange={set("full_name")} /></label>
+
+      <label>{t("onb.phone")}
+        <input type="tel" inputMode="tel" autoComplete="tel" dir="ltr" required maxLength={20} placeholder="01xxxxxxxxx" value={f.phone} onChange={set("phone")}
+          aria-invalid={!!f.phone && !phone} aria-describedby="phone-hint" />
+        <span id="phone-hint" className="hint">{f.phone && !phone ? t("onb.phone_bad") : t("onb.phone_hint")}</span>
+      </label>
 
       <label>{t("onb.university")}
         <select required value={f.uni} onChange={set("uni")}>
