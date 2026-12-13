@@ -101,6 +101,8 @@ export default function Admin() {
         </>
       )}
 
+      {allowed && <Live />}
+
       {!GUEST && <Payments key={`p${tick}`} onReviewed={loadOv} />}
 
       {ov && (
@@ -329,6 +331,52 @@ function StudentsList({ onOpen }) {
         </div>
       )}
       {data.rows.length < data.total && <button className="ghost" disabled={busy} onClick={() => load(null, true)}>{t("stl.more")}</button>}
+    </section>
+  );
+}
+
+/** Live: students on the platform right now (refreshes every 30 seconds), who opened it today, and site visitors. */
+function Live() {
+  useLang();
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    let off = false;
+    const load = () => { if (!document.hidden) api.adminLive().then((x) => !off && (setD(x), setErr(""))).catch((e) => !off && setErr(errorText(e))); };
+    load();
+    const timer = setInterval(load, 30_000);
+    return () => { off = true; clearInterval(timer); };
+  }, []);
+  const num = (x) => Number(x ?? 0).toLocaleString(getLang() === "ar" ? "ar-EG" : "en-GB");
+  const max = d ? Math.max(1, ...d.series.map((r) => r.visitors)) : 1;
+
+  return (
+    <section className="card" id="live" aria-labelledby="live-h">
+      <h2 id="live-h" className="card-title"><Icon name="pulse" /> {t("live.title")}</h2>
+      {err && <p className="err" role="status">{err}</p>}
+      {!d ? (!err && <p className="muted">{t("loading")}</p>) : (
+        <>
+          <div className="kpi-grid">
+            <div className="kpi"><div className="kpi-head"><span>{t("live.now")}</span><span className="live-dot" aria-hidden="true" /></div><div className="kpi-value" aria-live="polite">{num(d.online_now)}</div><span className="muted small-text">{t("live.now_note")}</span></div>
+            <div className="kpi"><div className="kpi-head"><span>{t("live.today")}</span><Icon name="users" /></div><div className="kpi-value">{num(d.active_today)}</div><span className="muted small-text">{t("live.week", { n: num(d.active_7d) })}</span></div>
+            <div className="kpi"><div className="kpi-head"><span>{t("live.visitors_today")}</span><Icon name="trend" /></div><div className="kpi-value">{num(d.visitors_today)}</div><span className="muted small-text">{t("live.visitors_note")}</span></div>
+            <div className="kpi"><div className="kpi-head"><span>{t("live.visitors_range")}</span><Icon name="bars" /></div><div className="kpi-value">{num(d.visitors_7d)}</div><span className="muted small-text">{t("live.visitors_30", { n: num(d.visitors_30d) })}</span></div>
+          </div>
+          <h3>{t("live.chart")}</h3>
+          <ul className="mini-bars" aria-label={t("live.chart")}>
+            {d.series.map((r) => (
+              <li key={r.day} title={`${r.day}: ${r.visitors} / ${r.active}`}>
+                <span className="bar" style={{ height: `${Math.round((r.visitors / max) * 100)}%` }} />
+                <span className="sr">{t("live.bar", { day: r.day, v: r.visitors, a: r.active })}</span>
+              </li>))}
+          </ul>
+          <h3>{t("live.who")}</h3>
+          {d.online.length === 0 ? <p className="muted">{t("live.nobody")}</p> : (
+            <ul className="online-list">{d.online.map((o, i) => (
+              <li key={i}><span className="live-dot" aria-hidden="true" /> <strong dir="auto">{o.name || "—"}</strong> <span className="muted small-text" dir="ltr">{o.email}</span>{o.university && <span className="muted small-text" dir="auto"> · {o.university}</span>}</li>))}
+            </ul>)}
+        </>
+      )}
     </section>
   );
 }

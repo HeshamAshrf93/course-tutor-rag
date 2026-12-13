@@ -741,3 +741,13 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 .guest-entry { display: grid; gap: 10px; margin-top: 18px; }
 .guest-btn { width: 100%; max-width: none; padding: 12px 16px; border-radius: 12px; cursor: pointer; }
 .guest-banner { max-width: 1100px; margin: 12px auto 0; }
+
+/* Live & visitors card */
+.live-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 0 rgba(22,163,74,.5); animation: live-pulse 2s infinite; }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+@keyframes live-pulse { 0% { box-shadow: 0 0 0 0 rgba(22,163,74,.5); } 70% { box-shadow: 0 0 0 8px rgba(22,163,74,0); } 100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); } }
+.mini-bars { list-style: none; display: flex; align-items: flex-end; gap: 6px; height: 90px; padding: 0; margin: 8px 0 16px; }
+.mini-bars li { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.mini-bars .bar { width: 100%; min-height: 2px; background: var(--brand, #1f6f5c); border-radius: 4px 4px 0 0; }
+.online-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.online-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
