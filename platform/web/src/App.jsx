@@ -124,7 +124,7 @@ export default function App() {
   else if (route.page === "profile") page = <Profile profile={profile} onSaved={setProfile} onBack={() => go("")} />;
   else if (route.page === "admin") page = <Admin />;
   else if (route.page === "review") page = <Review onBack={() => go("")} />;
-  else if (route.page === "teach" && PROFESSORS) page = <Teach courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} />;
+  else if (route.page === "teach" && (PROFESSORS || admin)) page = <Teach isAdmin={admin} courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} />;
   else if (route.page === "doc") page = <Lesson key={route.id + ":" + route.section} documentId={route.id} startSection={route.section} onBack={() => backFromDoc(route.id)} onUnlock={() => backFromDoc(route.id, true)} />;
   else if (route.page === "plan") page = <Plan key={route.id} assessmentId={route.id} onOpenLesson={(id, idx) => go(`#/doc/${id}/${idx}`)} onBack={() => history.back()} />;
   else if (route.page === "subject") page = <Subject key={route.id + (route.pay ? ":pay" : "")} subjectId={route.id} focusPay={route.pay} onOpenDoc={(id) => go(`#/doc/${id}`)} onBack={() => go("")} onPlan={(id) => go(`#/plan/${id}`)} />;
@@ -141,7 +141,7 @@ export default function App() {
         <span className="spacer" />
         <LangSwitch />
         {DASHBOARD && <a href={STUDENT_SITE} className="ghost small btn-link" target="_blank" rel="noopener">{t("nav.open_site")}</a>}
-        {!DASHBOARD && teacher && PROFESSORS && <a href="#/teach" className="ghost small btn-link">{t("nav.teach")}</a>}
+        {!DASHBOARD && teacher && (PROFESSORS || admin) && <a href="#/teach" className="ghost small btn-link">{t("nav.teach")}</a>}
         {!DASHBOARD && admin && <a href="#/admin" className="ghost small btn-link">{t("nav.admin")}</a>}
         {!DASHBOARD && profile && <a href="#/profile" className="me-link" aria-label={t("prof.title")}><StudentPhoto profile={profile} size={36} /></a>}
         <button className="ghost small" onClick={async () => { await api.signOut(); setUser(null); go(""); }}>{t(GUEST ? "guest.exit" : "nav.signout")}</button>

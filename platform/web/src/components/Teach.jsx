@@ -6,7 +6,7 @@ import Icon from "./Icons.jsx";
 import Assessments from "./Assessments.jsx";
 
 /** Professor dashboard: course cards, join code, KPIs, activity + accuracy charts, lectures table, upload, AI insight. */
-export default function Teach({ courseId, onOpen }) {
+export default function Teach({ courseId, onOpen, isAdmin = false }) {
   useLang();
   const [teacher, setTeacher] = useState(null);
   const [courses, setCourses] = useState(null);
@@ -23,7 +23,7 @@ export default function Teach({ courseId, onOpen }) {
       <p className="muted">{t("teach.lead")}</p>
       <CourseCards courses={courses} selected={current?.id} onOpen={onOpen} onCreated={async (id) => { await loadCourses(); onOpen(id); }} />
       {current === false && <p className="muted">{t("subj.missing")}</p>}
-      {current && <Course key={current.id} course={current} onChanged={loadCourses} />}
+      {current && <Course key={current.id} course={current} onChanged={loadCourses} isAdmin={isAdmin} />}
     </main>
   );
 }
@@ -81,7 +81,7 @@ function Kpi({ icon, label, value }) {
   );
 }
 
-function Course({ course, onChanged }) {
+function Course({ course, onChanged, isAdmin }) {
   const [report, setReport] = useState(null);
   const [progress, setProgress] = useState(null);
   const [msg, setMsg] = useState(null);
@@ -125,6 +125,8 @@ function Course({ course, onChanged }) {
           <button className="ghost" onClick={async () => { await api.setCourseActive(course.id, !course.active); onChanged(); }}>{course.active ? t("teach.close") : t("teach.reopen")}</button>
         </div>
       </section>
+
+      {isAdmin && <CatalogControl course={course} onChanged={onChanged} />}
 
       {report === null ? <p className="muted">{t("loading")}</p> : report === false ? <p className="err">{errorText("upstream")}</p> : (
         <>
@@ -209,5 +211,42 @@ function Course({ course, onChanged }) {
         </section>
       )}
     </>
+  );
+}
+
+/** Admin only: publish this course as a ready-made subject for its university, faculty and year. */
+function CatalogControl({ course, onChanged }) {
+  const [year, setYear] = useState(course.study_year ?? "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  async function save(on) {
+    if (on && !year) { setErr(t("cat.need_year")); document.getElementById("cat-year")?.focus(); return; }
+    setBusy(true); setErr("");
+    try { await api.setCourseCatalog(course.id, on, year ? Number(year) : null); onChanged(); }
+    catch (e) { setErr(errorText(e)); }
+    finally { setBusy(false); }
+  }
+  return (
+    <section className="card code-card" aria-labelledby="cat-h">
+      <div>
+        <h2 id="cat-h" className="card-title">📚 {t("cat.admin_title")}</h2>
+        <p className="muted small-text">{t("cat.admin_lead")}</p>
+      </div>
+      <div className="code-side">
+        <span className={`chip ${course.catalog ? "ok" : "warn"}`}>● {course.catalog ? t("cat.published") : t("cat.hidden")}</span>
+        <label htmlFor="cat-year" className="small-text">{t("cat.year")}</label>
+        <select id="cat-year" value={year} onChange={(e) => setYear(e.target.value)} disabled={busy}>
+          <option value="">—</option>
+          {[1, 2, 3, 4, 5, 6, 7].map((y) => <option key={y} value={y}>{t("home.year", { year: y })}</option>)}
+        </select>
+      </div>
+      <div className="admin-actions">
+        {course.catalog
+          ? <><button className="primary" disabled={busy} onClick={() => save(true)}>{t("cat.save")}</button>
+              <button className="ghost" disabled={busy} onClick={() => save(false)}>{t("cat.unpublish")}</button></>
+          : <button className="primary" disabled={busy} onClick={() => save(true)}>{t("cat.publish")}</button>}
+      </div>
+      {err && <p role="alert" className="err">{err}</p>}
+    </section>
   );
 }

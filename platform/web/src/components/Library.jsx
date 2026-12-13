@@ -15,6 +15,7 @@ export function StatusChip({ subject, daysLeft }) {
 
 /** Home: the student's subjects. Each subject is bought once and holds its lectures. */
 import Welcome from "./Welcome.jsx";
+import Catalog from "./Catalog.jsx";
 
 export default function Library({ profile, onOpenSubject, onReview, onPlan, onOpenDoc, onSnap }) {
   useLang();
@@ -77,6 +78,8 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan, onOp
       {due > 0 && (
         <p className="banner warn review-banner">🔁 {t("home.review", { n: due })} <button className="primary small" onClick={onReview}>{t("home.review_btn")}</button></p>
       )}
+
+      <Catalog onOpenSubject={onOpenSubject} />
 
       <div className="section-head">
         <h2>📖 {t("home.mine")}</h2>
