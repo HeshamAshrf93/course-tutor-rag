@@ -699,6 +699,18 @@ export const api = {
     if (error) throw new Error("forbidden");
     return data;
   },
+  async adminStudents(q = "", offset = 0) {
+    if (DEMO) {
+      const rows = [
+        { id: "d1", email: "student1@example.com", name: "طالب تجريبي", university: "جامعة سوهاج", faculty: "حاسبات ومعلومات", study_year: 2, provider: "google", paid: 1, created_at: new Date().toISOString() },
+        { id: "d2", email: "student2@example.com", name: "طالبة تجريبية", university: "جامعة أسيوط", faculty: "هندسة", study_year: 3, provider: "email", paid: 0, created_at: new Date(Date.now() - 864e5).toISOString() },
+      ].filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));
+      return { total: rows.length, rows };
+    }
+    const { data, error } = await sb.rpc("admin_students", { p_q: q.trim(), p_limit: 50, p_offset: offset });
+    if (error) throw new Error("forbidden");
+    return data ?? { total: 0, rows: [] };
+  },
   async adminRemoveDevice(deviceId) {
     if (DEMO) return;
     const { error } = await sb.rpc("admin_remove_device", { p_device: deviceId });
