@@ -576,7 +576,7 @@ export const api = {
   async myCourses() {
     if (DEMO) return [...demo.courses].reverse();
     const me = (await sb.auth.getUser()).data.user?.id;
-    const { data } = await sb.from("courses").select("id,name,university,faculty,join_code,university_share,active,created_at").eq("owner_id", me).order("created_at", { ascending: false });
+    const { data } = await sb.from("courses").select("id,name,university,faculty,join_code,university_share,active,created_at,study_year,catalog").eq("owner_id", me).order("created_at", { ascending: false });
     return data ?? [];
   },
   async createCourse(c) {
@@ -591,6 +591,31 @@ export const api = {
   async setCourseActive(id, active) {
     if (DEMO) { const c = demo.courses.find((x) => x.id === id); if (c) c.active = active; return; }
     await sb.from("courses").update({ active }).eq("id", id);
+  },
+  /** Admin: publish a course to the ready-made subjects catalog (or take it down), tagged with a study year. */
+  async setCourseCatalog(id, on, year = null) {
+    if (DEMO) { const c = demo.courses.find((x) => x.id === id); if (c) { c.catalog = on; if (year) c.study_year = year; } return; }
+    const { error } = await sb.rpc("admin_set_course_catalog", { p_course: id, p_on: on, p_year: year });
+    if (error) throw new Error(/forbidden/.test(error.message) ? "forbidden" : "upstream");
+  },
+  /** Ready-made subjects for the signed-in student, best match to their university/faculty/year first. */
+  async catalogCourses() {
+    if (DEMO) return demo.courses.filter((c) => c.catalog && c.active).map((c) => ({ ...c, lectures: demo.docs.filter((d) => d.course_id === c.id).length, subject_id: demo.subjects.find((s) => s.course_id === c.id)?.id ?? null, score: 7 }));
+    const { data, error } = await sb.rpc("catalog_courses");
+    if (error) throw new Error("upstream");
+    return data ?? [];
+  },
+  /** One tap: adds a catalog course to the student's subjects and returns the subject id. */
+  async joinCatalogCourse(id) {
+    if (DEMO) {
+      const c = demo.courses.find((x) => x.id === id);
+      const have = demo.subjects.find((s) => s.course_id === id); if (have) return have.id;
+      const s = { id: uid(), name: c.name, paid_until: null, access_plan: null, course_id: id, created_at: new Date().toISOString() };
+      demo.subjects.push(s); return s.id;
+    }
+    const { data, error } = await sb.rpc("join_catalog_course", { p_course: id });
+    if (error) throw new Error("upstream");
+    return data;
   },
   async courseReport(id) {
     if (DEMO) {

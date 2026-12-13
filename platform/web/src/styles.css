@@ -781,3 +781,9 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 .crm-notes li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--line, #eee); padding-bottom: 6px; }
 a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; padding: 8px 14px; border-radius: 10px; min-height: 40px; }
 a.btn.ghost { border: 1px solid var(--line, #ddd); color: inherit; }
+
+/* ready-made subjects (catalog) */
+.catalog { margin-bottom: 24px; }
+.catalog-search { width: 100%; max-width: 420px; margin: 8px 0 12px; }
+.catalog .subject-card { gap: 6px; }
+.catalog .subject-card[disabled] { opacity: .7; cursor: progress; }
