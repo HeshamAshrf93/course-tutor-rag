@@ -736,6 +736,47 @@ export const api = {
     if (error) throw new Error("forbidden");
     return data ?? { total: 0, rows: [] };
   },
+  // ---------- admin: CRM ----------
+  async adminCrm() {
+    if (DEMO) {
+      if (!globalThis.__crm) {
+        const d = (n) => new Date(Date.now() - n * 864e5).toISOString();
+        const base = { faculty: "حاسبات ومعلومات", parts: 0, questions: 0, paid: 0, notes: 0, tags: [], follow_up_at: null, follow_up_note: null, phone: null };
+        globalThis.__crm = [
+          { ...base, id: "c1", email: "student1@example.com", name: "طالب تجريبي", university: "جامعة سوهاج", study_year: 2, created_at: d(0), trial_ends: d(-7), stage: "new", docs: 0, last_seen: d(0) },
+          { ...base, id: "c2", email: "student2@example.com", name: "طالبة تجريبية", university: "جامعة أسيوط", study_year: 3, created_at: d(2), trial_ends: d(-5), stage: "trial", docs: 3, parts: 6, questions: 4, last_seen: d(0), tags: ["مهتم"] },
+          { ...base, id: "c3", email: "student3@example.com", name: "طالب تالت", university: "جامعة سوهاج", study_year: 1, created_at: d(6), trial_ends: d(-1), stage: "trial_ending", docs: 2, parts: 3, last_seen: d(1), phone: "01000000000", follow_up_at: new Date().toISOString().slice(0, 10), follow_up_note: "كلمه عن باقة الترم" },
+          { ...base, id: "c4", email: "student4@example.com", name: "طالبة رابعة", university: "جامعة أسيوط", study_year: 4, created_at: d(12), trial_ends: d(5), stage: "trial_over", docs: 1, parts: 1, last_seen: d(4) },
+          { ...base, id: "c5", email: "student5@example.com", name: "طالب مشترك", university: "جامعة سوهاج", study_year: 2, created_at: d(20), trial_ends: d(13), stage: "paid", docs: 6, parts: 20, questions: 15, paid: 1, last_seen: d(0), tags: ["سفير دفعة"] },
+        ];
+      }
+      return globalThis.__crm;
+    }
+    const { data, error } = await sb.rpc("admin_crm");
+    if (error) throw new Error("forbidden");
+    return data ?? [];
+  },
+  async adminCrmSave(userId, { phone, tags, follow_up_at, follow_up_note }) {
+    if (DEMO) { Object.assign(globalThis.__crm.find((r) => r.id === userId) ?? {}, { phone, tags, follow_up_at, follow_up_note }); return; }
+    const { error } = await sb.rpc("admin_crm_save", { p_user: userId, p_phone: phone ?? "", p_tags: tags ?? [], p_follow_up_at: follow_up_at || null, p_follow_up_note: follow_up_note ?? "" });
+    if (error) throw new Error("forbidden");
+  },
+  async adminCrmNotes(userId) {
+    if (DEMO) return (globalThis.__crmNotes ??= {})[userId] ?? [];
+    const { data, error } = await sb.rpc("admin_crm_notes", { p_user: userId });
+    if (error) throw new Error("forbidden");
+    return data ?? [];
+  },
+  async adminCrmAddNote(userId, body) {
+    if (DEMO) { const n = (globalThis.__crmNotes ??= {}); (n[userId] ??= []).unshift({ id: Date.now(), body, created_at: new Date().toISOString() }); return; }
+    const { error } = await sb.rpc("admin_crm_add_note", { p_user: userId, p_body: body });
+    if (error) throw new Error("forbidden");
+  },
+  async adminCrmDeleteNote(userId, id) {
+    if (DEMO) { const n = globalThis.__crmNotes ?? {}; n[userId] = (n[userId] ?? []).filter((x) => x.id !== id); return; }
+    const { error } = await sb.rpc("admin_crm_delete_note", { p_id: id });
+    if (error) throw new Error("forbidden");
+  },
   async adminRemoveDevice(deviceId) {
     if (DEMO) return;
     const { error } = await sb.rpc("admin_remove_device", { p_device: deviceId });
