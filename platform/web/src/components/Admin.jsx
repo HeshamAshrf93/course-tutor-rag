@@ -315,14 +315,19 @@ function StudentsList({ onOpen }) {
       {data.rows.length === 0 ? <p className="muted">{busy ? "…" : t("stl.none")}</p> : (
         <div className="table-wrap" tabIndex={0} role="region" aria-label={t("stl.title")}>
           <table className="data-table">
-            <thead><tr><th>{t("stl.name")}</th><th>{t("stl.email")}</th><th>{t("stl.uni")}</th><th>{t("stl.year")}</th><th>{t("stl.paid")}</th><th>{t("stl.joined")}</th><th><span className="sr">{t("stl.details")}</span></th></tr></thead>
+            <thead><tr><th>{t("stl.name")}</th><th>{t("stl.email")}</th><th>{t("stl.uni")}</th><th>{t("stl.year")}</th><th>{t("stl.subjects")}</th><th>{t("stl.docs")}</th><th>{t("stl.parts")}</th><th>{t("stl.questions")}</th><th>{t("stl.paid")}</th><th>{t("stl.last")}</th><th>{t("stl.joined")}</th><th><span className="sr">{t("stl.details")}</span></th></tr></thead>
             <tbody>{data.rows.map((r) => (
               <tr key={r.id}>
                 <td dir="auto">{r.name || "—"}</td>
                 <td dir="ltr">{r.email}{r.provider === "google" ? " · G" : ""}</td>
                 <td dir="auto">{r.university ? `${r.university}${r.faculty ? ` · ${r.faculty}` : ""}` : <span className="muted">{t("admin.no_profile")}</span>}</td>
                 <td>{r.study_year ?? "—"}</td>
+                <td>{r.subjects ?? "—"}</td>
+                <td>{r.docs ?? "—"}</td>
+                <td>{r.parts ?? "—"}</td>
+                <td>{r.questions ?? "—"}</td>
                 <td>{r.paid}</td>
+                <td className="small-text">{r.last_seen ? new Date(r.last_seen).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" }) : "—"}</td>
                 <td className="small-text">{new Date(r.created_at).toLocaleDateString(locale)}</td>
                 <td><button className="ghost small" onClick={() => { onOpen(r.email); document.getElementById("students-tools")?.scrollIntoView({ behavior: "smooth" }); }}>{t("stl.details")}</button></td>
               </tr>))}
@@ -347,7 +352,7 @@ function Live() {
     const timer = setInterval(load, 30_000);
     return () => { off = true; clearInterval(timer); };
   }, []);
-  const num = (x) => Number(x ?? 0).toLocaleString(getLang() === "ar" ? "ar-EG" : "en-GB");
+  const num = (x) => Number(x ?? 0).toLocaleString("en-GB");
   const max = d ? Math.max(1, ...d.series.map((r) => r.visitors)) : 1;
 
   return (
