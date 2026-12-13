@@ -1,0 +1,43 @@
+# Mo3ed database: every push to main that adds or changes a migration applies the pending ones with the Supabase CLI.
+# Merging the PR is the approval. Safety: a dry run first, and the job stops if a new migration drops or empties data
+# (DROP TABLE/COLUMN/SCHEMA, TRUNCATE, DELETE FROM) unless that file contains the line "-- allow-destructive".
+name: mo3ed-migrations
+on:
+  push:
+    branches: [main]
+    paths: ["platform/supabase/migrations/**", ".github/workflows/mo3ed-migrations.yml"]
+  workflow_dispatch:
+concurrency: { group: mo3ed-migrations, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'ijtxpyvxzcyxpslflrie' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - name: Block destructive SQL in changed migrations
+        run: |
+          changed=$(git diff --name-only HEAD~1 HEAD -- platform/supabase/migrations/ 2>/dev/null || true)
+          bad=0
+          for f in $changed; do
+            [ -f "$f" ] || continue
+            grep -qi -- '-- allow-destructive' "$f" && continue
+            if grep -niE '\b(drop[[:space:]]+(table|column|schema)|truncate|delete[[:space:]]+from)\b' "$f"; then
+              echo "::error file=$f::Destructive SQL. Add the line '-- allow-destructive' to this file only if it is intended."; bad=1
+            fi
+          done
+          exit $bad
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - name: Dry run
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        run: supabase db push --remote="$PROJECT_REF" --workdir platform --dry-run
+      - name: Apply migrations
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        run: supabase db push --remote="$PROJECT_REF" --workdir platform --yes
+      - name: Secrets missing
+        if: env.SUPABASE_ACCESS_TOKEN == ''
+        run: echo "::warning::SUPABASE_ACCESS_TOKEN is not set, so no migrations were applied."

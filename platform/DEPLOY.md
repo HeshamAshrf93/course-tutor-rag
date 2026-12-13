@@ -5,7 +5,7 @@
   مع كل push على `main` يلمس `platform/web` (ملف `.github/workflows/mo3ed-web.yml`).
 - **السيرفر (Edge Functions)** بيتنشر لوحده مع كل push على `main` يلمس `platform/supabase/functions`
   (ملف `.github/workflows/mo3ed-functions.yml`). إعداد الـ JWT لكل function في `platform/supabase/config.toml`.
-- **قاعدة البيانات** مش بتتغير أوتوماتيك عن قصد: إنت بتطبّق الـ migrations بنفسك بـ Supabase CLI بعد ما تقراها.
+- **قاعدة البيانات** بتتحدث لوحدها مع كل دمج على `main` فيه migration جديدة (ملف `.github/workflows/mo3ed-migrations.yml`). الموافقة على الـ PR هي الموافقة على الـ migration. الـ workflow بيعمل dry-run الأول، وبيوقف لو الملف فيه DROP أو TRUNCATE أو DELETE FROM إلا لو فيه سطر `-- allow-destructive`.
 - رابط workers.dev القديم اتقفل، ومش محتاج `npx wrangler deploy` تاني.
 
 ## مرة واحدة: المفاتيح في GitHub
@@ -35,14 +35,10 @@ npx supabase migration list --remote
 - `migration list` لازم يطلّع كل الأرقام في العمودين Local و Remote.
 
 ## كل مرة فيها migration جديدة
-1. الملف يتحط في `platform/supabase/migrations/` برقم بعد آخر رقم (مثلًا `0025_xxx.sql`).
-2. من ترمينال VS Code:
-   ```
-   cd platform
-   npx supabase db push --dry-run --remote
-   npx supabase db push --remote
-   ```
-   `--dry-run` بيوريك هيطبّق إيه من غير ما يطبّق.
+1. الملف يتحط في `platform/supabase/migrations/` برقم بعد آخر رقم (مثلًا `0027_xxx.sql`).
+2. بعد دمج الـ PR، الـ workflow `mo3ed-migrations` بيطبّقه لوحده. تقدر تتابعه من تبويب Actions على GitHub.
+3. لو احتجت تطبّق يدوي (مثلًا الـ token خلص)، من ترمينال VS Code جوه `platform`:
+   `npx supabase db push --dry-run --remote` وبعده `npx supabase db push --remote`.
 
 ## مزوّد AI احتياطي
 الكود بيجرب Groq الأول. لو كل موديلات Groq وقعت، بيبعت نفس الطلب للاحتياطي اللي له مفتاح:
