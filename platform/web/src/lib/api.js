@@ -351,6 +351,31 @@ export const api = {
     }
     return call("assistant", { messages });
   },
+  // ---------- live presence & visitor count ----------
+  async touchPresence() {
+    if (DEMO) return;
+    try { await sb.rpc("touch_presence"); } catch { /* best effort */ }
+  },
+  async logVisit() {
+    if (DEMO) return;
+    try {
+      const day = new Date().toISOString().slice(0, 10);
+      if (sessionStorage.getItem("mo3ed_visit") === day) return;
+      let id = localStorage.getItem("mo3ed_visitor");
+      if (!id) { id = crypto.randomUUID(); localStorage.setItem("mo3ed_visitor", id); }
+      await sb.rpc("log_visit", { p_visitor: id });
+      sessionStorage.setItem("mo3ed_visit", day);
+    } catch { /* storage blocked or offline: skip */ }
+  },
+  async adminLive() {
+    if (DEMO) {
+      const series = Array.from({ length: 14 }, (_, i) => ({ day: new Date(Date.now() - (13 - i) * 864e5).toISOString().slice(0, 10), visitors: 5 + ((i * 7) % 11), active: 2 + ((i * 3) % 5) }));
+      return { online_now: 2, online: [{ name: "طالب تجريبي", email: "student1@example.com", university: "جامعة سوهاج" }, { name: "طالبة تجريبية", email: "student2@example.com", university: "جامعة أسيوط" }], active_today: 4, active_7d: 9, visitors_today: 12, visitors_7d: 63, visitors_30d: 180, series };
+    }
+    const { data, error } = await sb.rpc("admin_live");
+    if (error) throw new Error("forbidden");
+    return data;
+  },
   async amAdmin() {
     if (DEMO) return true;
     try { return (await call("pay", { action: "am_admin" })).admin; } catch { return false; }

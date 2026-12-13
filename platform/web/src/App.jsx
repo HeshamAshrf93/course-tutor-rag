@@ -63,6 +63,7 @@ export default function App() {
       if (event === "PASSWORD_RECOVERY") setRecovery(true);
       setUser(u);
     });
+    if (!DASHBOARD) api.logVisit();
     const onHash = () => { setRoute(currentRoute()); window.scrollTo(0, 0); };
     addEventListener("hashchange", onHash);
     return () => { off(); removeEventListener("hashchange", onHash); };
@@ -86,8 +87,10 @@ export default function App() {
       api.amAdmin().then((a) => !stop && setAdmin(a));
       api.isTeacher().then((x) => !stop && setTeacher(x)).catch(() => {});
     })();
+    if (!DASHBOARD) api.touchPresence();
     const check = async () => {
       if (stop || document.hidden) return;
+      if (!DASHBOARD) api.touchPresence();
       const status = await api.deviceStatus();
       if (status !== "ok" && !stop) kick(status);
     };

@@ -11,7 +11,7 @@ const DOCS = {
       title: "سياسة الخصوصية",
       sections: [
         ["إحنا مين", "مُعيد (Mo3ed) منصة تعليمية بتشرح للطالب محاضرات كليته بالذكاء الاصطناعي. المنصة بتديرها ABP.AI في مصر."],
-        ["بنجمع إيه", "الإيميل والاسم والجامعة والكلية والسنة الدراسية. النص المستخرج من المحاضرات اللي بترفعها (ملف الـ PDF نفسه بيتقري على جهازك ومش بيترفع). أسئلتك وإجاباتك وتقدمك في الدروس. بيانات الدفع اللي بتكتبها (الرقم اللي حوّلت منه ورقم العملية وصورة الإيصال). معرّف عشوائي للجهاز وعنوان الـ IP عشان قواعد الأجهزة ومنع التلاعب."],
+        ["بنجمع إيه", "الإيميل والاسم والجامعة والكلية والسنة الدراسية. النص المستخرج من المحاضرات اللي بترفعها (ملف الـ PDF نفسه بيتقري على جهازك ومش بيترفع). أسئلتك وإجاباتك وتقدمك في الدروس. بيانات الدفع اللي بتكتبها (الرقم اللي حوّلت منه ورقم العملية وصورة الإيصال). معرّف عشوائي للجهاز وعنوان الـ IP عشان قواعد الأجهزة ومنع التلاعب. ومعرّف عشوائي تاني في المتصفح وآخر وقت فتحت فيه المنصة، عشان نعرف عدد الزوار ومين فاتح دلوقتي."],
         ["بنستخدمها في إيه", "عشان نشرحلك ونجاوب أسئلتك من محاضراتك، ونأكد الدفع، ونطبّق قاعدة جهاز واحد في المرة، ونحسّن جودة الشرح. مش بنبيع بياناتك لأي حد، ومش بنستخدمها في إعلانات."],
         ["الذكاء الاصطناعي", "النص اللي بتسأل عنه بيتبعت لمزوّد نموذج ذكاء اصطناعي (حالياً Groq) عشان يطلع الشرح، وبيتبعت بس الجزء اللازم للسؤال. الشرح ممكن يغلط، فراجع دايماً على المحاضرة نفسها، والصفحة مكتوبة جنب كل جملة."],
         ["مين يشوف بياناتك", "إنت بس. فريق المنصة بيشوف طلبات الدفع وبيانات الحساب عشان يراجعها. لو اشتركت عن طريق كلية أو دكتور، الدكتور بيشوف إحصائيات استخدامك للمادة دي (زي عدد الدروس ونسبة الإجابات الصح)، ومش بيشوف أسئلتك الشخصية."],
@@ -24,7 +24,7 @@ const DOCS = {
       title: "Privacy Policy",
       sections: [
         ["Who we are", "Mo3ed is a learning platform that uses AI to explain a student's own university lectures. It is operated by ABP.AI in Egypt."],
-        ["What we collect", "Your email, name, university, faculty and study year. The text extracted from lectures you upload (the PDF itself is read on your device and is not uploaded). Your questions, answers and lesson progress. The payment details you enter (sender number, transaction number, receipt image). A random device ID and your IP address, used for device rules and abuse prevention."],
+        ["What we collect", "Your email, name, university, faculty and study year. The text extracted from lectures you upload (the PDF itself is read on your device and is not uploaded). Your questions, answers and lesson progress. The payment details you enter (sender number, transaction number, receipt image). A random device ID and your IP address, used for device rules and abuse prevention. A separate random browser ID and the last time you had the platform open, used to count visitors and see who is online."],
         ["How we use it", "To explain lectures and answer your questions from them, confirm payments, enforce the one-device-at-a-time rule, and improve explanation quality. We never sell your data or use it for advertising."],
         ["AI", "The text needed for a question is sent to an AI model provider (currently Groq) to generate the explanation. Explanations can be wrong: always check the lecture itself; the page is shown next to every point."],
         ["Who sees your data", "Only you. Our team sees payment requests and account details to review them. If you joined through a faculty or professor, they see usage statistics for that course (such as lessons completed and correct-answer rate), not your private questions."],
