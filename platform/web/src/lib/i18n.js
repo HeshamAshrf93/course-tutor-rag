@@ -797,3 +797,5 @@ Object.assign(DICT.en, {
 });
 Object.assign(DICT.ar, {"lesson.read_only": "المادة اتقفلت، بس الدرس ده اتشرحلك قبل كده فتقدر تقراه. الأسئلة والشرح الجديد والتدريب محتاجين تفتح المادة."});
 Object.assign(DICT.en, {"lesson.read_only": "This subject is closed, but you studied this lesson before, so you can read it. Questions, new lessons and practice need the subject unlocked."});
+Object.assign(DICT.ar, {"stl.title": "كل الطلبة المسجلين", "stl.ph": "دوّر بالاسم أو الإيميل أو الجامعة", "stl.total": "{n} طالب", "stl.name": "الاسم", "stl.email": "الإيميل", "stl.uni": "الجامعة والكلية", "stl.year": "السنة", "stl.joined": "سجّل", "stl.paid": "مواد مفتوحة", "stl.more": "عرض أكتر", "stl.none": "مفيش طلبة.", "stl.details": "تفاصيل"});
+Object.assign(DICT.en, {"stl.title": "All registered students", "stl.ph": "Search by name, email or university", "stl.total": "{n} students", "stl.name": "Name", "stl.email": "Email", "stl.uni": "University & faculty", "stl.year": "Year", "stl.joined": "Joined", "stl.paid": "Open subjects", "stl.more": "Show more", "stl.none": "No students.", "stl.details": "Details"});

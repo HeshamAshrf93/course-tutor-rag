@@ -239,9 +239,12 @@ function StudentTools() {
     try { await fn(); setMsg(t("admin.done")); await find(); } catch (err) { setMsg(errorText(err)); } finally { setBusy(false); }
   }
   const when = (d) => (d ? new Date(d).toLocaleString(getLang() === "ar" ? "ar-EG" : "en-GB") : "—");
+  const open = (e) => { setEmail(e); setBusy(true); setMsg(""); api.adminStudent(e).then(setSt).catch((err) => setMsg(errorText(err))).finally(() => setBusy(false)); };
 
   return (
-    <section className="card" id="students" aria-labelledby="stu-h">
+    <>
+    <StudentsList onOpen={open} />
+    <section className="card" id="students-tools" aria-labelledby="stu-h">
       <h2 id="stu-h" className="card-title"><Icon name="search" /> {t("admin.students")}</h2>
       <form className="row-form" onSubmit={find}>
         <label className="sr" htmlFor="stu-email">{t("admin.email_ph")}</label>
@@ -274,6 +277,58 @@ function StudentTools() {
           </div>
         </div>
       )}
+    </section>
+    </>
+  );
+}
+
+/** Every registered student, newest first, with search. "Details" opens the student in the tools below. */
+function StudentsList({ onOpen }) {
+  useLang();
+  const [q, setQ] = useState("");
+  const [data, setData] = useState({ total: 0, rows: [] });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const locale = getLang() === "ar" ? "ar-EG" : "en-GB";
+
+  async function load(e, more = false) {
+    e?.preventDefault();
+    setBusy(true); setMsg("");
+    try {
+      const r = await api.adminStudents(q, more ? data.rows.length : 0);
+      setData(more ? { total: r.total, rows: [...data.rows, ...r.rows] } : r);
+    } catch (err) { setMsg(errorText(err)); } finally { setBusy(false); }
+  }
+  useEffect(() => { load(); }, []);
+
+  return (
+    <section className="card" id="students" aria-labelledby="stl-h">
+      <h2 id="stl-h" className="card-title"><Icon name="users" /> {t("stl.title")} <span className="chip">{t("stl.total", { n: data.total })}</span></h2>
+      <form className="row-form" onSubmit={load}>
+        <label className="sr" htmlFor="stl-q">{t("stl.ph")}</label>
+        <input id="stl-q" type="search" placeholder={t("stl.ph")} value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="primary" disabled={busy}>{t("admin.search")}</button>
+      </form>
+      <p role="status" className="err">{msg}</p>
+      {data.rows.length === 0 ? <p className="muted">{busy ? "…" : t("stl.none")}</p> : (
+        <div className="table-wrap" tabIndex={0} role="region" aria-label={t("stl.title")}>
+          <table className="data-table">
+            <thead><tr><th>{t("stl.name")}</th><th>{t("stl.email")}</th><th>{t("stl.uni")}</th><th>{t("stl.year")}</th><th>{t("stl.paid")}</th><th>{t("stl.joined")}</th><th><span className="sr">{t("stl.details")}</span></th></tr></thead>
+            <tbody>{data.rows.map((r) => (
+              <tr key={r.id}>
+                <td dir="auto">{r.name || "—"}</td>
+                <td dir="ltr">{r.email}{r.provider === "google" ? " · G" : ""}</td>
+                <td dir="auto">{r.university ? `${r.university}${r.faculty ? ` · ${r.faculty}` : ""}` : <span className="muted">{t("admin.no_profile")}</span>}</td>
+                <td>{r.study_year ?? "—"}</td>
+                <td>{r.paid}</td>
+                <td className="small-text">{new Date(r.created_at).toLocaleDateString(locale)}</td>
+                <td><button className="ghost small" onClick={() => { onOpen(r.email); document.getElementById("students-tools")?.scrollIntoView({ behavior: "smooth" }); }}>{t("stl.details")}</button></td>
+              </tr>))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {data.rows.length < data.total && <button className="ghost" disabled={busy} onClick={() => load(null, true)}>{t("stl.more")}</button>}
     </section>
   );
 }
