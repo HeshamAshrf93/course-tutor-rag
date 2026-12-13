@@ -30,14 +30,30 @@ jobs:
             fi
           done
           exit $bad
-      - uses: supabase/setup-cli@v1
-        with: { version: latest }
-      - name: Dry run
+      # GitHub runners have no IPv6 and the database's direct address is IPv6-only, so the Supabase CLI can't connect.
+      # Instead we use the Management API's SQL endpoint over HTTPS (same access token), and record each applied file in
+      # supabase_migrations.schema_migrations exactly like `supabase db push` does, so the CLI stays in sync.
+      - name: Apply pending migrations (Management API)
         if: env.SUPABASE_ACCESS_TOKEN != ''
-        run: supabase db push --remote="$PROJECT_REF" --workdir platform --dry-run
-      - name: Apply migrations
-        if: env.SUPABASE_ACCESS_TOKEN != ''
-        run: supabase db push --remote="$PROJECT_REF" --workdir platform --yes
+        run: |
+          set -euo pipefail
+          api() { jq -n --arg q "$1" '{query:$q}' | curl -sS --fail-with-body -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+                    -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-; }
+          applied=$(api "select coalesce(json_agg(version), '[]') as v from supabase_migrations.schema_migrations" | jq -r '.[0].v[]')
+          pending=0
+          for f in $(ls platform/supabase/migrations/*.sql | sort); do
+            base=$(basename "$f" .sql); ver=${base%%_*}; name=${base#*_}
+            if grep -qx "$ver" <<<"$applied"; then continue; fi
+            pending=1; echo "Applying $base"
+            sql=$(cat "$f")
+            api "begin;
+          $sql
+          ;
+          insert into supabase_migrations.schema_migrations (version, name) values ('$ver', '$name');
+          commit;" > /dev/null
+            echo "Applied $base"
+          done
+          [ $pending = 1 ] || echo "No pending migrations."
       - name: Secrets missing
         if: env.SUPABASE_ACCESS_TOKEN == ''
         run: echo "::warning::SUPABASE_ACCESS_TOKEN is not set, so no migrations were applied."
