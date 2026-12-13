@@ -118,6 +118,8 @@ export default function App() {
   if (DASHBOARD) page = <Admin />;   // the admin panel needs no student profile; it checks admin rights itself
   else if (profile === undefined) page = null;
   else if (!profile) page = <Onboarding onDone={setProfile} suggested={{ full_name: user?.user_metadata?.full_name || user?.user_metadata?.name || "" }} />;
+  // Students who signed up before the WhatsApp number was required add it once.
+  else if (!profile.phone && route.page !== "privacy" && route.page !== "terms") page = <Onboarding phoneOnly onDone={setProfile} suggested={profile} />;
   else if (route.page === "snap") page = <SnapPage onBack={() => go("")} />;
   else if (route.page === "profile") page = <Profile profile={profile} onSaved={setProfile} onBack={() => go("")} />;
   else if (route.page === "admin") page = <Admin />;

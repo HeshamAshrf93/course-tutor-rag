@@ -105,7 +105,7 @@ const SUMMARIES = {
 export function seedGuest(demo, uid) {
   const now = new Date().toISOString();
   demo.user = { id: uid(), email: "guest@mo3ed.demo", created_at: now, guest: true };
-  demo.profile = { id: demo.user.id, full_name: "ضيف", university: "جامعة سوهاج", faculty: "حاسبات ومعلومات", study_year: 2, avatar_path: null };
+  demo.profile = { id: demo.user.id, full_name: "ضيف", university: "جامعة سوهاج", faculty: "حاسبات ومعلومات", study_year: 2, avatar_path: null, phone: "01000000000" };
   const subjectId = uid();
   demo.subjects.push({ id: subjectId, name: "Data Structures", kind: "code", paid_until: termEnd(), access_plan: "term", created_at: now });
   const docs = [["stack", "Lecture 3: Stacks", STACK_SECTIONS], ["queue", "Lecture 4: Queues", QUEUE_SECTIONS]];
