@@ -17,6 +17,9 @@ export default function Lab({ sectionId, kind }) {
   const [err, setErr] = useState("");
   const [showHint, setShowHint] = useState(false);
   const seen = useRef([]);
+  // First-time guide to the lab, shown once per device.
+  const [showTour, setShowTour] = useState(() => { try { return localStorage.getItem("mo3ed.tour.lab") !== "1"; } catch { return true; } });
+  const closeTour = () => { try { localStorage.setItem("mo3ed.tour.lab", "1"); } catch { /* shows again next time */ } setShowTour(false); };
   if (!TYPES[kind]) return null;
 
   async function start(type) {
@@ -50,6 +53,20 @@ export default function Lab({ sectionId, kind }) {
     <section className="card lab" aria-labelledby="lab-h">
       <h2 id="lab-h" className="card-title">🧪 {t(`lab.title_${kind}`)}</h2>
       <p className="muted">{t(`lab.lead_${kind}`)}</p>
+      {showTour && (
+        <aside className="lesson-tour" role="note" aria-labelledby="lab-tour-h">
+          <h3 id="lab-tour-h">💡 {t("labtour.title")}</h3>
+          <ol>
+            {kind === "code" ? <>
+              <li><strong>{t("labtour.trace")}</strong> {t("labtour.trace_d")}</li>
+              <li><strong>{t("labtour.code")}</strong> {t("labtour.code_d")}</li>
+            </> : <li><strong>{t("labtour.problem")}</strong> {t("labtour.problem_d")}</li>}
+            <li><strong>{t("labtour.check")}</strong> {t("labtour.check_d")}</li>
+            <li><strong>{t("labtour.stuck")}</strong> {t("labtour.stuck_d")}</li>
+          </ol>
+          <button className="primary" onClick={closeTour}>{t("tour.ok")}</button>
+        </aside>
+      )}
       <div className="lab-start">
         {TYPES[kind].map((type) => (
           <button key={type} className={item?.type === type ? "primary" : "ghost"} onClick={() => start(type)} disabled={!!busy}>
