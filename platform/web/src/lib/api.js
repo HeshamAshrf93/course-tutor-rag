@@ -99,7 +99,8 @@ export const api = {
   },
   async resetPassword(email) {
     if (DEMO) return;
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + "#/reset" });
+    // No "#/..." here: Supabase appends "#access_token=..." and cannot read it back after another hash.
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
     if (error) throw error;
   },
   async updatePassword(password) {
