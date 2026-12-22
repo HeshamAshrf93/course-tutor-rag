@@ -198,6 +198,8 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
             {lesson && phase === "steps" && cur && (
               <>
                 <h2 className="board-h" dir="auto">{cur.board.heading}</h2>
+                {/* The tutor's words on the board itself, so the explanation is readable without sound or the side bubble. */}
+                <p className="board-say" dir="auto">{cur.say}</p>
                 <ul className="board-points">{cur.board.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
                 {cur.board.code && <pre className="board-code" dir="ltr"><code>{cur.board.code}</code></pre>}
                 {cur.viz && <Viz viz={cur.viz} />}
@@ -292,7 +294,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
 
         <div className="tutor">
           <Avatar />
-          {cur && phase === "steps" && <p className="bubble" aria-live="polite" dir="auto">{cur.say}</p>}
+          {cur && phase === "steps" && <p className="bubble">{t("lesson.on_board")}</p>}
           {phase === "check" && <p className="bubble" aria-live="polite">{t("lesson.check_intro")}</p>}
           {phase === "predict" && <p className="bubble" aria-live="polite">{t("lesson.predict_lead")}</p>}
           {phase === "explain" && <p className="bubble" aria-live="polite">{t("lesson.explain_lead")}</p>}

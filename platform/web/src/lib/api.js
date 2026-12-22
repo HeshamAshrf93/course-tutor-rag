@@ -239,6 +239,28 @@ export const api = {
     if (DEMO) { demo.docs = demo.docs.filter((d) => d.id !== id); return; }
     await sb.from("documents").delete().eq("id", id);
   },
+  /** The student's own right/wrong answers per part of a subject (same counts the study coach uses). */
+  async mastery(subjectId) {
+    const docs = await this.documents(subjectId);
+    const secs = (await Promise.all(docs.map(async (d) => (await this.sections(d.id)).map((s) => ({ ...s, document_id: d.id, doc_title: d.title }))))).flat();
+    const tally = Object.fromEntries(secs.map((s) => [s.id, { right: 0, wrong: 0, lesson_done: false }]));
+    if (DEMO) {
+      for (const e of demo.events ?? []) if (tally[e.section_id]) bump(tally[e.section_id], e.kind);
+    } else if (secs.length) {
+      for (let i = 0; i < secs.length; i += 150) {
+        const { data, error } = await sb.from("learning_events").select("section_id,kind").in("section_id", secs.slice(i, i + 150).map((s) => s.id)).limit(5000);
+        if (error) throw error;
+        for (const e of data) bump(tally[e.section_id], e.kind);
+      }
+    }
+    return secs.map((s) => ({ section_id: s.id, document_id: s.document_id, doc_title: s.doc_title, idx: s.idx, chapter: s.chapter, pages: `${s.page_from}-${s.page_to}`, ...tally[s.id] }));
+    function bump(t, kind) {
+      if (!t) return;
+      if (kind === "lesson_done") t.lesson_done = true;
+      else if (/_right$/.test(kind)) t.right++;
+      else if (/_wrong$/.test(kind)) t.wrong++;
+    }
+  },
   async sections(documentId) {
     if (DEMO) return demo.sections.filter((s) => s.document_id === documentId).map(({ body, ...s }) => s);
     const { data, error } = await sb.from("sections").select("id,idx,page_from,page_to,chapter").eq("document_id", documentId).order("idx");
@@ -432,6 +454,7 @@ export const api = {
   // ---------- learning (active practice + spaced review) ----------
   async recordLearning(sectionId, kind) {
     if (DEMO) {
+      (demo.events ??= []).push({ section_id: sectionId, kind });
       const r = demo.reviews[sectionId] ?? { days: 0 };
       if (kind === "check_wrong" || kind === "review_wrong") demo.reviews[sectionId] = { days: 1, due: Date.now() + 864e5 };
       else if (kind === "check_right" || kind === "review_right") demo.reviews[sectionId] = { days: Math.max(3, Math.round(r.days * 2.2) + 1), due: Date.now() + 3 * 864e5 };

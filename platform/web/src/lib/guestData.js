@@ -76,6 +76,13 @@ const LESSONS = {
   },
 };
 
+// The guest's past answers: strong in the stack basics, weak in balanced parentheses (40%).
+const SAMPLE_ANSWERS = {
+  "stack:0": { lesson_done: 1, predict_right: 1, check_right: 2, review_right: 1 },
+  "stack:1": { lesson_done: 1, predict_wrong: 1, check_right: 2 },
+  "stack:2": { lesson_done: 1, predict_wrong: 1, check_wrong: 1, review_wrong: 1, check_right: 2 },
+};
+
 const SUMMARIES = {
   stack: [
     { title: "الـ Stack وعملياته", page_from: 1, page_to: 4,
@@ -117,6 +124,8 @@ export function seedGuest(demo, uid) {
       const sid = uid();
       demo.sections.push({ ...s, id: sid, document_id: id });
       demo.lessons[sid] = LESSONS[`${key}:${s.idx}`];
+      const sample = SAMPLE_ANSWERS[`${key}:${s.idx}`];   // so "مستواك" has something to show
+      if (sample) for (const [kind, n] of Object.entries(sample)) for (let i = 0; i < n; i++) (demo.events ??= []).push({ section_id: sid, kind });
     }
     demo.guestSummaries = { ...demo.guestSummaries, [id]: SUMMARIES[key] };
   }

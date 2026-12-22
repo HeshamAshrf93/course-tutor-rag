@@ -1,3 +1,4 @@
+import Mastery from "./Mastery.jsx";
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, trialDaysLeft } from "../lib/api.js";
 import { daysText, formatDate, t, useLang } from "../lib/i18n.js";
@@ -134,6 +135,7 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan, focusPay
               </ul>
             )}
           </section>
+          <Mastery subjectId={subjectId} onOpenPart={(docId, idx) => onOpenDoc(docId, idx)} />
           <Snap subjectId={subjectId} />
           <Assessments subjectId={subjectId} courseId={subject.course_id} docs={docs ?? []} onPlan={onPlan} />
           <Summary docs={docs ?? []} />

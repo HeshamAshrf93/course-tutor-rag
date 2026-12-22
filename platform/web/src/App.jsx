@@ -127,7 +127,7 @@ export default function App() {
   else if (route.page === "teach" && (PROFESSORS || admin)) page = <Teach isAdmin={admin} courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} />;
   else if (route.page === "doc") page = <Lesson key={route.id + ":" + route.section} documentId={route.id} startSection={route.section} onBack={() => backFromDoc(route.id)} onUnlock={() => backFromDoc(route.id, true)} />;
   else if (route.page === "plan") page = <Plan key={route.id} assessmentId={route.id} onOpenLesson={(id, idx) => go(`#/doc/${id}/${idx}`)} onBack={() => history.back()} />;
-  else if (route.page === "subject") page = <Subject key={route.id + (route.pay ? ":pay" : "")} subjectId={route.id} focusPay={route.pay} onOpenDoc={(id) => go(`#/doc/${id}`)} onBack={() => go("")} onPlan={(id) => go(`#/plan/${id}`)} />;
+  else if (route.page === "subject") page = <Subject key={route.id + (route.pay ? ":pay" : "")} subjectId={route.id} focusPay={route.pay} onOpenDoc={(id, idx) => go(`#/doc/${id}${idx ? `/${idx}` : ""}`)} onBack={() => go("")} onPlan={(id) => go(`#/plan/${id}`)} />;
   else page = <Library profile={profile} onOpenSubject={(id) => go(`#/subject/${id}`)} onReview={() => go("#/review")} onPlan={(id) => go(`#/plan/${id}`)} onOpenDoc={(id) => go(`#/doc/${id}`)} onSnap={() => go("#/snap")} />;
 
   return (

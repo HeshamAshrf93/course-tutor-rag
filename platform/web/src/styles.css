@@ -794,3 +794,16 @@ a.btn.ghost { border: 1px solid var(--line, #ddd); color: inherit; }
 .lesson-tour h2, .lesson-tour h3 { margin: 0 0 10px; font-size: 1.15rem; }
 .lesson-tour ol { margin: 0 0 10px; padding-inline-start: 0; list-style: none; display: grid; gap: 8px; line-height: 1.7; }
 .lesson-tour .primary { margin-top: 4px; }
+
+/* Explanation text on the board */
+.board-say { font-size: 1.08rem; line-height: 1.9; margin: 6px 0 14px; padding: 12px 14px; background: rgba(31, 111, 92, 0.06); border-inline-start: 4px solid #1f6f5c; border-radius: 10px; }
+
+/* Mastery card */
+.mastery-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.mastery-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; border: 1px solid #e4ebe8; background: #fff; }
+.mastery-row .bar { grid-column: 1 / -1; height: 8px; border-radius: 99px; background: #edf1ef; overflow: hidden; }
+.mastery-row .bar > span { display: block; height: 100%; border-radius: 99px; }
+.m-weak .bar > span { background: #c0392b; } .m-ok .bar > span { background: #e0a100; } .m-strong .bar > span { background: #1f8a5b; }
+.m-tag { font-size: .85rem; font-weight: 700; padding: 2px 10px; border-radius: 99px; }
+.m-weak .m-tag { background: #fdecea; color: #a32a1f; } .m-ok .m-tag { background: #fff5d6; color: #7a5800; } .m-strong .m-tag { background: #e5f5ec; color: #146b44; } .m-new .m-tag { background: #eef2f1; color: #4a5a55; }
+.mastery-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
