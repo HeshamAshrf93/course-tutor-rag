@@ -10,6 +10,8 @@
     "prebuild": "node scripts/copy-ocr.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/alexandria": "^5.3.1",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@supabase/supabase-js": "2.45.4",
     "pdfjs-dist": "4.10.38",
     "qrcode": "^1.5.4",

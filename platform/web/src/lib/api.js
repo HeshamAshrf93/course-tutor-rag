@@ -240,8 +240,8 @@ export const api = {
     await sb.from("documents").delete().eq("id", id);
   },
   /** The student's own right/wrong answers per part of a subject (same counts the study coach uses). */
-  async mastery(subjectId) {
-    const docs = await this.documents(subjectId);
+  async mastery(subjectId, courseId = null) {
+    const docs = await this.documents(subjectId, courseId);
     const secs = (await Promise.all(docs.map(async (d) => (await this.sections(d.id)).map((s) => ({ ...s, document_id: d.id, doc_title: d.title }))))).flat();
     const tally = Object.fromEntries(secs.map((s) => [s.id, { right: 0, wrong: 0, lesson_done: false }]));
     if (DEMO) {
@@ -712,7 +712,7 @@ export const api = {
   async todayTasks() {
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
     if (DEMO) return demo.tasks.filter((t) => t.day === today);
-    const { data } = await sb.from("plan_tasks").select("id,assessment_id,status,minutes").eq("day", today);
+    const { data } = await sb.from("plan_tasks").select("id,assessment_id,status,minutes,title,document_id,section_idx").eq("day", today).order("sort");
     return data ?? [];
   },
 

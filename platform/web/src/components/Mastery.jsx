@@ -12,11 +12,11 @@ export function levelOf(p) {
 
 /** "مستواك": the student's level in every part of the subject, from their own answers,
  *  with a one-tap way to study the weakest part. */
-export default function Mastery({ subjectId, onOpenPart }) {
+export default function Mastery({ subjectId, courseId = null, onOpenPart }) {
   useLang();
   const [parts, setParts] = useState(null);
   const [showAll, setShowAll] = useState(false);
-  useEffect(() => { api.mastery(subjectId).then(setParts).catch(() => setParts([])); }, [subjectId]);
+  useEffect(() => { api.mastery(subjectId, courseId).then(setParts).catch(() => setParts([])); }, [subjectId, courseId]);
   if (!parts || parts.length === 0) return null;
 
   const answered = parts.filter((p) => p.right + p.wrong > 0);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { api, DEMO, GUEST } from "./lib/api.js";
 import { endGuest } from "./lib/guest.js";
 import { getLang, t, useLang } from "./lib/i18n.js";
@@ -8,17 +8,20 @@ import Onboarding from "./components/Onboarding.jsx";
 import Library from "./components/Library.jsx";
 import Subject from "./components/Subject.jsx";
 import Lesson from "./components/Lesson.jsx";
-import Admin from "./components/Admin.jsx";
 import Legal from "./components/Legal.jsx";
-import Teach from "./components/Teach.jsx";
 import Review from "./components/Review.jsx";
 import Plan from "./components/Plan.jsx";
 import Profile from "./components/Profile.jsx";
 import SnapPage from "./components/SnapPage.jsx";
 import UploadStatus from "./components/UploadStatus.jsx";
 import { PROFESSORS } from "./lib/features.js";
-import { StudentPhoto } from "./components/ProfileForm.jsx";
+import Landing from "./components/Landing.jsx";
+import AccountMenu from "./components/AccountMenu.jsx";
 import { DASHBOARD, STUDENT_SITE } from "./lib/host.js";
+
+// Staff screens load on demand, so students don't download them.
+const Admin = lazy(() => import("./components/Admin.jsx"));
+const Teach = lazy(() => import("./components/Teach.jsx"));
 
 const parseHash = () => {
   const h = location.hash;
@@ -32,6 +35,7 @@ const parseHash = () => {
   if (h === "#/snap") return { page: "snap" };
   if (h === "#/teach") return { page: "teach" };
   if ((m = h.match(/^#\/teach\/([0-9a-f-]{36})$/))) return { page: "teach", id: m[1] };
+  if (h === "#/login" || h === "#/signup") return { page: h.slice(2) };
   if (h === "#/privacy" || h === "#/terms") return { page: h.slice(2) };
   return { page: "home" };
 };
@@ -105,15 +109,18 @@ export default function App() {
 
   if (route.page === "privacy" || route.page === "terms") return <>{skip}<Legal page={route.page} onBack={() => go("")} /></>;
   if (user === undefined) return null;
+  // Visitors get the public home page; a sign-in problem, a password reset or a deep link goes to the form.
+  if (!user && !recovery && !notice && !DASHBOARD && route.page === "home") return <>{skip}<Landing /></>;
   if (!user || recovery) {
     return (
       <>
         {skip}
-        <AuthGate notice={notice} recovery={recovery} onRecovered={() => { setRecovery(false); go(""); }} onDone={refreshUser} />
+        <AuthGate notice={notice} recovery={recovery} onRecovered={() => { setRecovery(false); go(""); }} onDone={refreshUser} startView={route.page === "signup" ? "signup" : "signin"} key={route.page} />
       </>
     );
   }
 
+  const signOut = async () => { await api.signOut(); setUser(null); go(""); };
   let page = null;
   if (DASHBOARD) page = <Admin />;   // the admin panel needs no student profile; it checks admin rights itself
   else if (profile === undefined) page = null;
@@ -128,27 +135,27 @@ export default function App() {
   else if (route.page === "doc") page = <Lesson key={route.id + ":" + route.section} documentId={route.id} startSection={route.section} onBack={() => backFromDoc(route.id)} onUnlock={() => backFromDoc(route.id, true)} />;
   else if (route.page === "plan") page = <Plan key={route.id} assessmentId={route.id} onOpenLesson={(id, idx) => go(`#/doc/${id}/${idx}`)} onBack={() => history.back()} />;
   else if (route.page === "subject") page = <Subject key={route.id + (route.pay ? ":pay" : "")} subjectId={route.id} focusPay={route.pay} onOpenDoc={(id, idx) => go(`#/doc/${id}${idx ? `/${idx}` : ""}`)} onBack={() => go("")} onPlan={(id) => go(`#/plan/${id}`)} />;
-  else page = <Library profile={profile} onOpenSubject={(id) => go(`#/subject/${id}`)} onReview={() => go("#/review")} onPlan={(id) => go(`#/plan/${id}`)} onOpenDoc={(id) => go(`#/doc/${id}`)} onSnap={() => go("#/snap")} />;
+  else page = <Library profile={profile} onOpenSubject={(id) => go(`#/subject/${id}`)} onReview={() => go("#/review")} onPlan={(id) => go(`#/plan/${id}`)} onOpenDoc={(id, idx) => go(`#/doc/${id}${idx ? `/${idx}` : ""}`)} onSnap={() => go("#/snap")} />;
 
   return (
     <>
       {skip}
       <header className="top">
-        {!DASHBOARD && route.page !== "home" && <button className="ghost small back-btn" onClick={() => (history.length > 1 ? history.back() : go(""))} aria-label={t("nav.back")}><span aria-hidden="true">{getLang() === "ar" ? "→" : "←"}</span> <span className="back-label">{t("nav.back")}</span></button>}
+        {!DASHBOARD && !["home", "login", "signup"].includes(route.page) && <button className="ghost small back-btn" onClick={() => (history.length > 1 ? history.back() : go(""))} aria-label={t("nav.back")}><span aria-hidden="true">{getLang() === "ar" ? "→" : "←"}</span> <span className="back-label">{t("nav.back")}</span></button>}
         <a href="#" className="logo-link" aria-label="Mo3ed"><Logo small /></a>
         {DASHBOARD && <span className="badge">{t("nav.admin")}</span>}
         {DEMO && <span className="badge">{t(GUEST ? "guest.badge" : "nav.demo")}</span>}
         <span className="spacer" />
-        <LangSwitch />
+        {(DASHBOARD || !profile) && <LangSwitch />}
         {DASHBOARD && <a href={STUDENT_SITE} className="ghost small btn-link" target="_blank" rel="noopener">{t("nav.open_site")}</a>}
-        {!DASHBOARD && teacher && (PROFESSORS || admin) && <a href="#/teach" className="ghost small btn-link">{t("nav.teach")}</a>}
-        {!DASHBOARD && admin && <a href="#/admin" className="ghost small btn-link">{t("nav.admin")}</a>}
-        {!DASHBOARD && profile && <a href="#/profile" className="me-link" aria-label={t("prof.title")}><StudentPhoto profile={profile} size={36} /></a>}
-        <button className="ghost small" onClick={async () => { await api.signOut(); setUser(null); go(""); }}>{t(GUEST ? "guest.exit" : "nav.signout")}</button>
+        {!DASHBOARD && profile
+          ? <AccountMenu profile={profile} signOutLabel={t(GUEST ? "guest.exit" : "nav.signout")} onSignOut={signOut}
+              links={[["#/profile", t("prof.title")], teacher && (PROFESSORS || admin) && ["#/teach", t("nav.teach")], admin && ["#/admin", t("nav.admin")]].filter(Boolean)} />
+          : <button className="ghost small" onClick={signOut}>{t(GUEST ? "guest.exit" : "nav.signout")}</button>}
       </header>
       {GUEST && <p className="banner ok guest-banner" role="note">👀 {t(DASHBOARD ? "guest.banner_dash" : "guest.banner")} <button className="link" onClick={endGuest}>{t("guest.signup")}</button></p>}
       {!DASHBOARD && profile && <UploadStatus onOpenDoc={(id) => go(`#/doc/${id}`)} />}
-      {page}
+      <Suspense fallback={<main className="wide" id="main"><p className="muted">{t("loading")}</p></main>}>{page}</Suspense>
     </>
   );
 }

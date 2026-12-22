@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, errorText, trialDaysLeft } from "../lib/api.js";
 import { daysText, formatDate, t, useLang } from "../lib/i18n.js";
-import { StudentPhoto } from "./ProfileForm.jsx";
 import UploadMenu from "./UploadMenu.jsx";
 import { PROFESSORS } from "../lib/features.js";
 
@@ -56,37 +55,20 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan, onOp
     <main className="wide" id="main" tabIndex={-1}>
       {user && <Welcome userId={user.id} forceOpen={guide} onClose={() => setGuide(false)}
         isNew={subjects !== null && (subjects.length === 0 || Date.now() - new Date(user.created_at).getTime() < 14 * 864e5)} />}
-      <section className="hello card">
-        <a href="#/profile" className="hello-photo" aria-label={t("prof.title")}><StudentPhoto profile={profile} size={88} /></a>
-        <div className="hello-text">
-          <h1 className="h-underline">{t("home.hello", { name: profile.full_name.split(" ")[0] })}</h1>
-          <p className="muted">{profile.university} · {profile.faculty} · {t("home.year", { year: profile.study_year })}</p>
-          <a href="#/profile" className="link small-text">✎ {t("prof.edit")}</a>
-          {" · "}<button type="button" className="link small-text" onClick={() => { setGuide(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}>❓ {t("wel.how")}</button>
-        </div>
-        <ul className="hello-stats">
-          <li><b>{subjects?.length ?? "–"}</b><span>{t("home.stat_subjects")}</span></li>
-          <li><b>{todayTasks.filter((x) => x.status === "todo").length}</b><span>{t("home.stat_today")}</span></li>
-          <li><b>{due}</b><span>{t("home.stat_review")}</span></li>
-        </ul>
-      </section>
-
-      {todayTasks.some((x) => x.status === "todo") && (
-        <p className="banner ok review-banner">📅 {t("coach.today_banner", { n: todayTasks.filter((x) => x.status === "todo").length, m: todayTasks.filter((x) => x.status === "todo").reduce((n, x) => n + x.minutes, 0) })}
-          <button className="primary small" onClick={() => onPlan(todayTasks.find((x) => x.status === "todo").assessment_id)}>{t("coach.open_plan")}</button></p>
-      )}
-      {due > 0 && (
-        <p className="banner warn review-banner">🔁 {t("home.review", { n: due })} <button className="primary small" onClick={onReview}>{t("home.review_btn")}</button></p>
-      )}
+      <div className="home-hello">
+        <h1>{t("home.hello", { name: profile.full_name.split(" ")[0] })}</h1>
+        <button type="button" className="link small-text" onClick={() => { setGuide(true); window.scrollTo({ top: 0 }); }}>{t("wel.how")}</button>
+      </div>
+      <NextStep task={todayTasks.find((x) => x.status === "todo")} left={todayTasks.filter((x) => x.status === "todo")} due={due} subject={subjects?.[0]}
+        onOpenDoc={onOpenDoc} onPlan={onPlan} onReview={onReview} onOpenSubject={onOpenSubject} />
 
       <Catalog onOpenSubject={onOpenSubject} />
 
       <div className="section-head">
-        <h2>📖 {t("home.mine")}</h2>
+        <h2>{t("home.mine")}</h2>
         <UploadMenu subjects={subjects} onOpenDoc={onOpenDoc} onSnap={onSnap} onSubjectsChanged={load}
           onJoin={PROFESSORS ? () => { const el = document.getElementById("join"); el?.scrollIntoView({ block: "center" }); el?.focus(); } : null} />
       </div>
-      <p className="muted small-text">ⓘ {t("home.note")}</p>
 
       {subjects === null ? <p className="muted">{t("loading")}</p> : (
         <ul className="subject-grid">
@@ -135,5 +117,23 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan, onOp
         </section>
       )}
     </main>
+  );
+}
+
+/** The one thing to do now: today's plan first, then due reviews, then the latest subject. */
+function NextStep({ task, left, due, subject, onOpenDoc, onPlan, onReview, onOpenSubject }) {
+  useLang();
+  const minutes = left.reduce((n, x) => n + (x.minutes ?? 0), 0);
+  const s = task
+    ? { h: task.title, p: t("next.plan", { n: left.length, m: minutes }), btn: t("next.start"), go: () => (task.document_id ? onOpenDoc(task.document_id, task.section_idx) : onPlan(task.assessment_id)), more: [t("coach.open_plan"), () => onPlan(task.assessment_id)] }
+    : due > 0 ? { h: t("next.review_h", { n: due }), p: t("next.review_p"), btn: t("home.review_btn"), go: onReview }
+    : subject ? { h: t("next.subject_h", { name: subject.name }), p: t("next.subject_p"), btn: t("next.open"), go: () => onOpenSubject(subject.id) }
+    : null;
+  if (!s) return null;
+  return (
+    <section className="next-step" aria-labelledby="next-h">
+      <div><p className="next-label">{t("next.label")}</p><h2 id="next-h" dir="auto">{s.h}</h2><p>{s.p}</p></div>
+      <div className="next-go"><button className="next-btn" onClick={s.go}>{s.btn}</button>{s.more && <button className="next-more" onClick={s.more[1]}>{s.more[0]}</button>}</div>
+    </section>
   );
 }
