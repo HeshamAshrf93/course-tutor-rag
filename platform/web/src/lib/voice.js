@@ -1,3 +1,5 @@
+import { speech } from "./speech.js";
+
 // Fixed phrases recorded in Hesham's cloned voice (files in /public/voice).
 const PHRASES = {
   lessonStart: ["LS-01-a", "LS-01-b"],
@@ -18,10 +20,11 @@ export const voice = {
   setMuted(m) {
     muted = m;
     try { localStorage.setItem("mo3ed.muted", m ? "1" : "0"); } catch { /* ignore */ }
-    if (m && audio) audio.pause();
+    if (m) { audio?.pause(); speech.stop(); }
   },
   /** Plays a random variant of a fixed phrase. Resolves when it ends (or right away if muted/failed). */
   play(kind) {
+    speech.stop();   // never talk over the lesson
     if (muted || !PHRASES[kind]) return Promise.resolve();
     const list = PHRASES[kind];
     const id = list[Math.floor(Math.random() * list.length)];
@@ -47,9 +50,16 @@ export const voice = {
       return Promise.resolve();
     }
   },
-  stop() { audio?.pause(); },
+  /** Reads lesson text aloud. Returns false when muted or this browser has no Arabic voice. */
+  read(parts, on) {
+    if (muted) return false;
+    audio?.pause();
+    return speech.speak(parts, on);
+  },
+  stop() { audio?.pause(); speech.stop(); },
   /** 0..1 loudness of what is playing now, used to move the avatar's mouth. */
   level() {
+    if (speech.speaking()) return 0.35 + 0.25 * Math.sin(performance.now() / 130);   // the browser gives no loudness for speech
     if (!analyser || !audio || audio.paused) return 0;
     analyser.getByteTimeDomainData(data);
     let sum = 0;

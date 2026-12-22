@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Assistant, Discounts, ExamBank, FraudBadge, ShareClaims, TermDates } from "./AdminGrowth.jsx";
 import Evals from "./Evals.jsx";
 import Crm from "./Crm.jsx";
+import SendList from "./SendList.jsx";
+import AdminToday from "./AdminToday.jsx";
 import { api, errorText, GUEST } from "../lib/api.js";
 import { getLang, t, useLang } from "../lib/i18n.js";
 import { Funnel, LineChart, Meter } from "./Charts.jsx";
@@ -30,6 +32,8 @@ function Kpi({ icon, label, value, delta, note }) {
   );
 }
 
+const AREAS = GUEST ? ["home", "students", "content", "quality"] : ["home", "students", "money", "content", "quality"];
+
 /** Owner dashboard: business KPIs, revenue vs AI cost, funnel, payment approvals, universities, subjects, health, alerts, students. */
 export default function Admin() {
   useLang();
@@ -38,29 +42,31 @@ export default function Admin() {
   const [days, setDays] = useState(30);
   const [ov, setOv] = useState(null);
   const [name, setName] = useState("");
+  const [area, setArea] = useState(() => { try { const x = sessionStorage.getItem("mo3ed.dash"); return AREAS.includes(x) ? x : "home"; } catch { return "home"; } });
+  const [seg, setSeg] = useState(null);      // group preselected in the send list
+  const [crm, setCrm] = useState(null);
+  const [crmErr, setCrmErr] = useState("");
+  const loadCrm = () => api.adminCrm().then((r) => { setCrm([...r]); setCrmErr(""); }).catch((e) => setCrmErr(errorText(e)));
 
   useEffect(() => { api.amAdmin().then(setAllowed); api.profile().then((p) => setName(p?.full_name?.split(" ")[0] ?? "")).catch(() => {}); }, []);
   const loadOv = () => api.adminOverview(days).then(setOv).catch(() => setOv(false));
   useEffect(() => { if (allowed) loadOv(); }, [allowed, days]);
+  useEffect(() => { if (allowed) loadCrm(); }, [allowed]);
 
   if (allowed === null) return <main className="wide" id="main"><p className="muted">{t("loading")}</p></main>;
   if (!allowed) return <main className="wide" id="main"><p>{errorText("forbidden")}</p></main>;
   const hour = new Date().getHours();
+  const go = (k) => { setArea(k); try { sessionStorage.setItem("mo3ed.dash", k); } catch { /* fine */ } window.scrollTo(0, 0); };
+  const send = (s) => { setSeg(s); go("students"); setTimeout(() => document.getElementById("send-list")?.scrollIntoView({ block: "start" }), 60); };
   const net = ov ? ov.revenue - ov.ai_cost - ov.university_share : null;
 
   return (
     <main className="wide dash" id="main" tabIndex={-1}>
       <div className="dash-head">
         <div>
-          <h1 className="h-underline">{t(hour < 12 ? "owner.morning" : "owner.evening", { name })} 👋</h1>
-          {!GUEST && ov && ov.pending_payments > 0 && <p className="banner warn inline-banner">{t("owner.pending_banner", { n: ov.pending_payments })}</p>}
+          <h1 className="h-underline">{t(hour < 12 ? "owner.morning" : "owner.evening", { name })}</h1>
         </div>
         <div className="dash-tools">
-          <nav className="anchor-nav" aria-label={t("owner.sections")}>
-            {!GUEST && <a href="#payments" onClick={(e) => { e.preventDefault(); document.getElementById("payments")?.scrollIntoView({ behavior: "smooth" }); }}><Icon name="card" size={18} /> {t("owner.payments")}</a>}
-            <a href="#students" onClick={(e) => { e.preventDefault(); document.getElementById("students")?.scrollIntoView({ behavior: "smooth" }); }}><Icon name="users" size={18} /> {t("owner.students")}</a>
-            {!GUEST && <a href="#universities" onClick={(e) => { e.preventDefault(); document.getElementById("universities")?.scrollIntoView({ behavior: "smooth" }); }}><Icon name="bank" size={18} /> {t("owner.universities")}</a>}
-          </nav>
           <label className="inline select-wrap"><span className="sr">{t("owner.range")}</span>
             <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
               {RANGES.map((d) => <option key={d} value={d}>{t("owner.last_days", { n: d })}</option>)}
@@ -69,8 +75,17 @@ export default function Admin() {
         </div>
       </div>
 
-      {ov === null ? <p className="muted">{t("loading")}</p> : ov === false ? <p className="err">{errorText("upstream")}</p> : (
-        <>
+      <div className="tabs-4 dash-tabs" role="tablist" aria-label={t("owner.sections")}>
+        {AREAS.map((k) => <button key={k} type="button" role="tab" id={`area-${k}`} aria-selected={area === k} aria-controls="area-panel" onClick={() => go(k)}>{t(`area.${k}`)}
+          {k === "money" && ov?.pending_payments > 0 && <span className="tab-n">{ov.pending_payments}</span>}</button>)}
+      </div>
+      <div id="area-panel" className="area" role="tabpanel" aria-labelledby={`area-${area}`}>
+      {ov === null && area !== "students" && <p className="muted">{t("loading")}</p>}
+      {ov === false && area !== "students" && <p className="err">{errorText("upstream")}</p>}
+
+      {area === "home" && <>
+        <AdminToday rows={crm} pending={GUEST ? 0 : ov?.pending_payments ?? 0} onGo={go} onSend={GUEST ? null : send} />
+        {ov && <>
           <div className="kpi-grid">
             {!GUEST && <Kpi icon="wallet" label={t("owner.revenue")} value={egp(ov.revenue)} delta={trend(ov.revenue, ov.revenue_prev)} />}
             <Kpi icon="userPlus" label={t("owner.new_subs")} value={n(ov.new_subs)} delta={trend(ov.new_subs, ov.new_subs_prev)} />
@@ -80,68 +95,13 @@ export default function Admin() {
             {!GUEST && <Kpi icon="chip" label={t("owner.ai_cost")} value={egp(ov.ai_cost)} delta={trend(ov.ai_cost, ov.ai_cost_prev)} note={t("owner.estimate")} />}
             {!GUEST && <Kpi icon="bars" label={t("owner.net")} value={egp(net)} note={t("owner.net_note")} />}
           </div>
-
-          <div className="chart-row" style={GUEST ? { gridTemplateColumns: "1fr" } : undefined}>
-            {!GUEST && <section className="card" aria-labelledby="rev-h">
-              <h2 id="rev-h" className="card-title"><Icon name="trend" /> {t("owner.revenue_vs_ai")}</h2>
-              <p className="muted small-text">{t("owner.last_days", { n: ov.days })} · {t("owner.egp_day")}</p>
-              <LineChart labels={ov.series.map((x) => x.day)} label={t("owner.revenue_vs_ai")}
-                series={[
-                  { values: ov.series.map((x) => x.revenue), color: "#1F6F5C", label: t("owner.revenue_line"), area: true },
-                  { values: ov.series.map((x) => x.ai_cost), color: "#F59E0B", label: t("owner.ai_line"), dashed: true },
-                ]} />
-            </section>}
+          <div className="chart-row">
             <section className="card" aria-labelledby="fun-h">
               <h2 id="fun-h" className="card-title"><Icon name="funnel" /> {t("owner.funnel")}</h2>
               <Funnel label={t("owner.funnel")} steps={[
                 { label: t("owner.f_signed"), value: ov.funnel.signed }, { label: t("owner.f_started"), value: ov.funnel.started },
                 { label: t("owner.f_trial"), value: ov.funnel.trial_done }, { label: t("owner.f_subscribed"), value: ov.funnel.subscribed }]} />
               <p className="info-strip small">{t("owner.f_note", { pct: ov.funnel.trial_done ? Math.round((100 * ov.funnel.subscribed) / ov.funnel.trial_done) : 0, a: ov.funnel.subscribed, b: ov.funnel.trial_done })}</p>
-            </section>
-          </div>
-        </>
-      )}
-
-      {allowed && <Live />}
-
-      {!GUEST && <Payments key={`p${tick}`} onReviewed={loadOv} />}
-
-      {ov && (
-        <>
-          <div className="chart-row">
-            <section className="card" id="universities" aria-labelledby="uni-h">
-              <h2 id="uni-h" className="card-title"><Icon name="bank" /> {t("owner.universities")}</h2>
-              {ov.universities.length === 0 ? <p className="muted">{t("owner.none")}</p> : (
-                <div className="table-wrap" tabIndex={0} role="region" aria-label={`${t("admin.table")} 1`}><table className="data-table">
-                  <thead><tr><th scope="col">{t("teach.university")}</th><th scope="col">{t("teach.faculty")}</th><th scope="col">{t("teach.members")}</th><th scope="col">{t("teach.paid")}</th>{!GUEST && <th scope="col">{t("owner.due")}</th>}<th scope="col">{t("owner.status")}</th></tr></thead>
-                  <tbody>{ov.universities.map((u, i) => (
-                    <tr key={i}><td dir="auto">{u.university}</td><td dir="auto">{u.faculty}</td><td>{n(u.students)}</td><td>{n(u.paid)}</td>{!GUEST && <td>{egp(u.due)}</td>}
-                      <td><span className={`chip ${u.active ? "ok" : "warn"}`}>{u.active ? t("owner.active") : t("owner.paused")}</span></td></tr>))}
-                  </tbody></table></div>
-              )}
-            </section>
-            <section className="card" aria-labelledby="top-h">
-              <h2 id="top-h" className="card-title"><Icon name="bars" /> {t("owner.top_subjects")}</h2>
-              {ov.top_subjects.length === 0 ? <p className="muted">{t("owner.none")}</p> : (
-                <div className="table-wrap" tabIndex={0} role="region" aria-label={`${t("admin.table")} 2`}><table className="data-table">
-                  <thead><tr><th scope="col">#</th><th scope="col">{t("owner.subject")}</th><th scope="col">{t("teach.members")}</th><th scope="col">{t("owner.lessons_week")}</th><th scope="col">{t("teach.col_acc")}</th></tr></thead>
-                  <tbody>{ov.top_subjects.map((s, i) => (
-                    <tr key={i}><td>{i + 1}</td><td dir="auto">{s.name}</td><td>{n(s.students)}</td><td>{n(s.lessons)}</td>
-                      <td>{s.accuracy == null ? "—" : <span className="chip ok">{s.accuracy}%</span>}</td></tr>))}
-                  </tbody></table></div>
-              )}
-            </section>
-          </div>
-
-          <div className="chart-row">
-            <section className="card" aria-labelledby="hl-h">
-              <h2 id="hl-h" className="card-title"><Icon name="pulse" /> {t("owner.health")}</h2>
-              <div className="kpi-grid mini">
-                <Kpi icon="db" label={t("owner.ai_today")} value={n(ov.health.ai_today)} note={t("owner.ai_today_note")} />
-                <Kpi icon="play" label={t("owner.lessons_today")} value={n(ov.health.lessons_today)} note={" "} />
-              </div>
-              <Meter label={t("owner.db")} value={ov.health.db_bytes} max={500 * MB} text={`${Math.round(ov.health.db_bytes / MB)} / 500 MB`} />
-              <Meter label={t("owner.storage")} value={ov.health.receipts_bytes} max={1024 * MB} text={`${Math.round(ov.health.receipts_bytes / MB)} MB / 1 GB`} />
             </section>
             <section className="card" aria-labelledby="al-h">
               <h2 id="al-h" className="card-title"><Icon name="bell" /> {t("owner.alerts")}</h2>
@@ -153,17 +113,73 @@ export default function Admin() {
               </ul>
             </section>
           </div>
-        </>
-      )}
+        </>}
+        <Live />
+        {!GUEST && <Assistant onChanged={() => { setTick((n) => n + 1); loadOv(); }} />}
+      </>}
 
-      <Evals />
-      {/* Guests see no money: no payments, discounts, prices, share rewards, or the assistant that grants discounts. */}
-      {!GUEST && <Assistant onChanged={() => { setTick((n) => n + 1); loadOv(); }} />}
-      {!GUEST && <Discounts key={`d${tick}`} />}
-      {!GUEST && <TermDates />}
-      <ExamBank />
-      {!GUEST && <ShareClaims key={`s${tick}`} />}
-      <StudentTools />
+      {area === "students" && <>
+        {crm && !GUEST && <SendList rows={crm} start={seg} onChanged={loadCrm} />}
+        <StudentTools crm={crm} crmErr={crmErr} reloadCrm={loadCrm} />
+      </>}
+
+      {area === "money" && !GUEST && <>
+        <Payments key={`p${tick}`} onReviewed={() => { loadOv(); loadCrm(); }} />
+        {ov && <section className="card" aria-labelledby="rev-h">
+              <h2 id="rev-h" className="card-title"><Icon name="trend" /> {t("owner.revenue_vs_ai")}</h2>
+              <p className="muted small-text">{t("owner.last_days", { n: ov.days })} · {t("owner.egp_day")}</p>
+              <LineChart labels={ov.series.map((x) => x.day)} label={t("owner.revenue_vs_ai")}
+                series={[
+                  { values: ov.series.map((x) => x.revenue), color: "#1F6F5C", label: t("owner.revenue_line"), area: true },
+                  { values: ov.series.map((x) => x.ai_cost), color: "#F59E0B", label: t("owner.ai_line"), dashed: true },
+                ]} />
+            </section>}
+        <Discounts key={`d${tick}`} />
+        <ShareClaims key={`s${tick}`} />
+        <TermDates />
+      </>}
+
+      {area === "content" && <>
+        {ov && <div className="chart-row">
+            <section className="card" aria-labelledby="top-h">
+              <h2 id="top-h" className="card-title"><Icon name="bars" /> {t("owner.top_subjects")}</h2>
+              {ov.top_subjects.length === 0 ? <p className="muted">{t("owner.none")}</p> : (
+                <div className="table-wrap" tabIndex={0} role="region" aria-label={`${t("admin.table")} 2`}><table className="data-table">
+                  <thead><tr><th scope="col">#</th><th scope="col">{t("owner.subject")}</th><th scope="col">{t("teach.members")}</th><th scope="col">{t("owner.lessons_week")}</th><th scope="col">{t("teach.col_acc")}</th></tr></thead>
+                  <tbody>{ov.top_subjects.map((s, i) => (
+                    <tr key={i}><td>{i + 1}</td><td dir="auto">{s.name}</td><td>{n(s.students)}</td><td>{n(s.lessons)}</td>
+                      <td>{s.accuracy == null ? "—" : <span className="chip ok">{s.accuracy}%</span>}</td></tr>))}
+                  </tbody></table></div>
+              )}
+            </section>
+            <section className="card" id="universities" aria-labelledby="uni-h">
+              <h2 id="uni-h" className="card-title"><Icon name="bank" /> {t("owner.universities")}</h2>
+              {ov.universities.length === 0 ? <p className="muted">{t("owner.none")}</p> : (
+                <div className="table-wrap" tabIndex={0} role="region" aria-label={`${t("admin.table")} 1`}><table className="data-table">
+                  <thead><tr><th scope="col">{t("teach.university")}</th><th scope="col">{t("teach.faculty")}</th><th scope="col">{t("teach.members")}</th><th scope="col">{t("teach.paid")}</th>{!GUEST && <th scope="col">{t("owner.due")}</th>}<th scope="col">{t("owner.status")}</th></tr></thead>
+                  <tbody>{ov.universities.map((u, i) => (
+                    <tr key={i}><td dir="auto">{u.university}</td><td dir="auto">{u.faculty}</td><td>{n(u.students)}</td><td>{n(u.paid)}</td>{!GUEST && <td>{egp(u.due)}</td>}
+                      <td><span className={`chip ${u.active ? "ok" : "warn"}`}>{u.active ? t("owner.active") : t("owner.paused")}</span></td></tr>))}
+                  </tbody></table></div>
+              )}
+            </section>
+        </div>}
+        <ExamBank />
+      </>}
+
+      {area === "quality" && <>
+        <Evals />
+        {ov && <section className="card" aria-labelledby="hl-h">
+              <h2 id="hl-h" className="card-title"><Icon name="pulse" /> {t("owner.health")}</h2>
+              <div className="kpi-grid mini">
+                <Kpi icon="db" label={t("owner.ai_today")} value={n(ov.health.ai_today)} note={t("owner.ai_today_note")} />
+                <Kpi icon="play" label={t("owner.lessons_today")} value={n(ov.health.lessons_today)} note={" "} />
+              </div>
+              <Meter label={t("owner.db")} value={ov.health.db_bytes} max={500 * MB} text={`${Math.round(ov.health.db_bytes / MB)} / 500 MB`} />
+              <Meter label={t("owner.storage")} value={ov.health.receipts_bytes} max={1024 * MB} text={`${Math.round(ov.health.receipts_bytes / MB)} MB / 1 GB`} />
+            </section>}
+      </>}
+      </div>
     </main>
   );
 }
@@ -224,7 +240,7 @@ function Payments({ onReviewed }) {
 }
 
 /** Find a student by email: remove a device, sign out the active device, enable the professor dashboard. */
-function StudentTools() {
+function StudentTools({ crm, crmErr, reloadCrm }) {
   useLang();
   const [email, setEmail] = useState("");
   const [st, setSt] = useState(undefined);
@@ -246,7 +262,7 @@ function StudentTools() {
 
   return (
     <>
-    <Crm onOpen={open} />
+    <Crm rows={crm} err={crmErr} reload={reloadCrm} onOpen={open} />
     <section className="card" id="students-tools" aria-labelledby="stu-h">
       <h2 id="stu-h" className="card-title"><Icon name="search" /> {t("admin.students")}</h2>
       <form className="row-form" onSubmit={find}>

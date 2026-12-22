@@ -239,6 +239,28 @@ export const api = {
     if (DEMO) { demo.docs = demo.docs.filter((d) => d.id !== id); return; }
     await sb.from("documents").delete().eq("id", id);
   },
+  /** The student's own right/wrong answers per part of a subject (same counts the study coach uses). */
+  async mastery(subjectId, courseId = null) {
+    const docs = await this.documents(subjectId, courseId);
+    const secs = (await Promise.all(docs.map(async (d) => (await this.sections(d.id)).map((s) => ({ ...s, document_id: d.id, doc_title: d.title }))))).flat();
+    const tally = Object.fromEntries(secs.map((s) => [s.id, { right: 0, wrong: 0, lesson_done: false }]));
+    if (DEMO) {
+      for (const e of demo.events ?? []) if (tally[e.section_id]) bump(tally[e.section_id], e.kind);
+    } else if (secs.length) {
+      for (let i = 0; i < secs.length; i += 150) {
+        const { data, error } = await sb.from("learning_events").select("section_id,kind").in("section_id", secs.slice(i, i + 150).map((s) => s.id)).limit(5000);
+        if (error) throw error;
+        for (const e of data) bump(tally[e.section_id], e.kind);
+      }
+    }
+    return secs.map((s) => ({ section_id: s.id, document_id: s.document_id, doc_title: s.doc_title, idx: s.idx, chapter: s.chapter, pages: `${s.page_from}-${s.page_to}`, ...tally[s.id] }));
+    function bump(t, kind) {
+      if (!t) return;
+      if (kind === "lesson_done") t.lesson_done = true;
+      else if (/_right$/.test(kind)) t.right++;
+      else if (/_wrong$/.test(kind)) t.wrong++;
+    }
+  },
   async sections(documentId) {
     if (DEMO) return demo.sections.filter((s) => s.document_id === documentId).map(({ body, ...s }) => s);
     const { data, error } = await sb.from("sections").select("id,idx,page_from,page_to,chapter").eq("document_id", documentId).order("idx");
@@ -432,6 +454,7 @@ export const api = {
   // ---------- learning (active practice + spaced review) ----------
   async recordLearning(sectionId, kind) {
     if (DEMO) {
+      (demo.events ??= []).push({ section_id: sectionId, kind });
       const r = demo.reviews[sectionId] ?? { days: 0 };
       if (kind === "check_wrong" || kind === "review_wrong") demo.reviews[sectionId] = { days: 1, due: Date.now() + 864e5 };
       else if (kind === "check_right" || kind === "review_right") demo.reviews[sectionId] = { days: Math.max(3, Math.round(r.days * 2.2) + 1), due: Date.now() + 3 * 864e5 };
@@ -689,7 +712,7 @@ export const api = {
   async todayTasks() {
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
     if (DEMO) return demo.tasks.filter((t) => t.day === today);
-    const { data } = await sb.from("plan_tasks").select("id,assessment_id,status,minutes").eq("day", today);
+    const { data } = await sb.from("plan_tasks").select("id,assessment_id,status,minutes,title,document_id,section_idx").eq("day", today).order("sort");
     return data ?? [];
   },
 
@@ -771,7 +794,8 @@ export const api = {
           { ...base, id: "c1", email: "student1@example.com", name: "طالب تجريبي", university: "جامعة سوهاج", study_year: 2, created_at: d(0), trial_ends: d(-7), stage: "new", docs: 0, last_seen: d(0) },
           { ...base, id: "c2", email: "student2@example.com", name: "طالبة تجريبية", university: "جامعة أسيوط", study_year: 3, created_at: d(2), trial_ends: d(-5), stage: "trial", docs: 3, parts: 6, questions: 4, last_seen: d(0), tags: ["مهتم"] },
           { ...base, id: "c3", email: "student3@example.com", name: "طالب تالت", university: "جامعة سوهاج", study_year: 1, created_at: d(6), trial_ends: d(-1), stage: "trial_ending", docs: 2, parts: 3, last_seen: d(1), phone: "01000000000", follow_up_at: new Date().toISOString().slice(0, 10), follow_up_note: "كلمه عن باقة الترم" },
-          { ...base, id: "c4", email: "student4@example.com", name: "طالبة رابعة", university: "جامعة أسيوط", study_year: 4, created_at: d(12), trial_ends: d(5), stage: "trial_over", docs: 1, parts: 1, last_seen: d(4) },
+          { ...base, id: "c4", email: "student4@example.com", name: "طالبة رابعة", university: "جامعة أسيوط", study_year: 4, created_at: d(12), trial_ends: d(5), stage: "trial_over", docs: 1, parts: 1, last_seen: d(4), phone: "1000000001" },
+          { ...base, id: "c6", email: "student6@example.com", name: "طالب سادس", university: "جامعة سوهاج", study_year: 2, created_at: d(15), trial_ends: d(8), stage: "trial_over", docs: 0, last_seen: d(15) },
           { ...base, id: "c5", email: "student5@example.com", name: "طالب مشترك", university: "جامعة سوهاج", study_year: 2, created_at: d(20), trial_ends: d(13), stage: "paid", docs: 6, parts: 20, questions: 15, paid: 1, last_seen: d(0), tags: ["سفير دفعة"] },
         ];
       }
@@ -793,7 +817,7 @@ export const api = {
     return data ?? [];
   },
   async adminCrmAddNote(userId, body) {
-    if (DEMO) { const n = (globalThis.__crmNotes ??= {}); (n[userId] ??= []).unshift({ id: Date.now(), body, created_at: new Date().toISOString() }); return; }
+    if (DEMO) { const n = (globalThis.__crmNotes ??= {}); (n[userId] ??= []).unshift({ id: Date.now(), body, created_at: new Date().toISOString() }); const row = globalThis.__crm?.find((r) => r.id === userId); if (row && body.startsWith("واتساب:")) row.contacted_at = new Date().toISOString(); return; }
     const { error } = await sb.rpc("admin_crm_add_note", { p_user: userId, p_body: body });
     if (error) throw new Error("forbidden");
   },

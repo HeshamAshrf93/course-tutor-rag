@@ -76,6 +76,81 @@ const LESSONS = {
   },
 };
 
+// The guest's past answers: strong in the stack basics, weak in balanced parentheses (40%).
+const SAMPLE_ANSWERS = {
+  "stack:0": { lesson_done: 1, predict_right: 1, check_right: 2, review_right: 1 },
+  "stack:1": { lesson_done: 1, predict_wrong: 1, check_right: 2 },
+  "stack:2": { lesson_done: 1, predict_wrong: 1, check_wrong: 1, review_wrong: 1, check_right: 2 },
+};
+
+// Worked examples and line-by-line code, one entry per lesson step.
+const EXAMPLES = {
+  "stack:0": [
+    "حطيت طبق أحمر، وبعده أزرق، وبعده أخضر. لو عايز تاخد طبق، هتاخد الأخضر الأول، بعده الأزرق، وآخر واحد الأحمر.",
+    "push(3) يبقى فيه 3. push(7) يبقى 7 فوق 3. peek() ترجّع 7 وهو لسه مكانه. pop() ترجّع 7 وتشيله، فيفضل 3 بس.",
+    "لو الـ stack فيه 10 عناصر أو مليون عنصر، الـ pop بتشيل اللي فوق بس، يعني خطوة واحدة في الحالتين."
+  ],
+  "stack:1": [
+    "array حجمها 5 والـ stack فاضي: top = -1. بعد أول push، top يبقى 0. بعد تاني push، top يبقى 1.",
+    "capacity = 3 و top = 1. push(9): الـ top يبقى 2 و arr[2] = 9. لو عملنا push تاني، top بيساوي capacity - 1، يعني overflow.",
+    "arr = [4, 8, 6] و top = 2. pop() ترجّع 6 والـ top يبقى 1. الـ 6 لسه في الـ array بس مابقاش محسوب من الـ stack."
+  ],
+  "stack:2": [
+    "( [ ] ): نعمل push لـ ( وبعدها push لـ [. جه ] فنعمل pop نلاقي [، تمام. جه ) فنعمل pop نلاقي (، تمام.",
+    "( ( ): عملنا push مرتين و pop مرة واحدة. فضل ( في الـ stack، يبقى مش متوازنة.",
+    "في Word كتبت كلمة وبعدين لوّنتها. Ctrl+Z بيرجّع التلوين الأول لأنه آخر حاجة عملتها."
+  ],
+  "queue:0": [
+    "أحمد وقف في الطابور، وبعده منى، وبعدها علي. أول واحد هياخد العيش أحمد، وبعده منى، وبعدها علي.",
+    "enqueue(5) وبعدها enqueue(8): الـ queue بقى 5 ثم 8. front() ترجّع 5. dequeue() تشيل 5، فيبقى 8 في الأول."
+  ],
+  "queue:1": [
+    "array حجمها 5 ومليانة. عملنا dequeue مرتين، ففضيت خانة 0 وخانة 1، بس الـ rear واقف في الآخر ومش عارف يستخدمهم.",
+    "capacity = 5 و rear = 3: بعد enqueue يبقى (3 + 1) % 5 = 4. بعد enqueue كمان يبقى (4 + 1) % 5 = 0، يعني رجعنا لأول الـ array."
+  ]
+};
+const CODE_LINES = {
+  "stack:1": {
+    "1": [
+      {
+        "code": "void push(int x) {",
+        "explain": "function بتاخد العنصر x اللي عايزين نحطه، ومش بترجّع حاجة."
+      },
+      {
+        "code": "  if (top == capacity - 1) { overflow(); return; }",
+        "explain": "لو الـ top وصل لآخر خانة يبقى مفيش مكان، فنبلّغ بـ overflow ونخرج."
+      },
+      {
+        "code": "  arr[++top] = x;",
+        "explain": "نزوّد top واحد الأول، وبعدين نحط x في المكان الجديد."
+      },
+      {
+        "code": "}",
+        "explain": ""
+      }
+    ],
+    "2": [
+      {
+        "code": "int pop() {",
+        "explain": "function مش بتاخد حاجة، وبترجّع العنصر اللي شالته."
+      },
+      {
+        "code": "  if (top == -1) { underflow(); return -1; }",
+        "explain": "لو top بيساوي -1 يبقى الـ stack فاضي، فنبلّغ بـ underflow ونرجّع -1."
+      },
+      {
+        "code": "  return arr[top--];",
+        "explain": "نرجّع العنصر اللي فوق، وبعدها ننقّص top واحد."
+      },
+      {
+        "code": "}",
+        "explain": ""
+      }
+    ]
+  }
+};
+const withDetail = (key) => ({ ...LESSONS[key], v: 2, steps: LESSONS[key].steps.map((s, i) => ({ ...s, example: EXAMPLES[key]?.[i] ?? null, code_lines: CODE_LINES[key]?.[i] ?? null })) });
+
 const SUMMARIES = {
   stack: [
     { title: "الـ Stack وعملياته", page_from: 1, page_to: 4,
@@ -116,7 +191,9 @@ export function seedGuest(demo, uid) {
     for (const s of sections) {
       const sid = uid();
       demo.sections.push({ ...s, id: sid, document_id: id });
-      demo.lessons[sid] = LESSONS[`${key}:${s.idx}`];
+      demo.lessons[sid] = withDetail(`${key}:${s.idx}`);
+      const sample = SAMPLE_ANSWERS[`${key}:${s.idx}`];   // so "مستواك" has something to show
+      if (sample) for (const [kind, n] of Object.entries(sample)) for (let i = 0; i < n; i++) (demo.events ??= []).push({ section_id: sid, kind });
     }
     demo.guestSummaries = { ...demo.guestSummaries, [id]: SUMMARIES[key] };
   }

@@ -1,6 +1,7 @@
+import Mastery from "./Mastery.jsx";
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, trialDaysLeft } from "../lib/api.js";
-import { daysText, formatDate, t, useLang } from "../lib/i18n.js";
+import { getLang, daysText, formatDate, t, useLang } from "../lib/i18n.js";
 import { isPaid } from "./Library.jsx";
 import Payment from "./Payment.jsx";
 import Exams from "./Exams.jsx";
@@ -10,6 +11,8 @@ import Summary from "./Summary.jsx";
 import { bg } from "../lib/bgupload.js";
 
 const TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+
+const TABS = ["study", "exams", "summary", "snap"];
 
 export default function Subject({ subjectId, onOpenDoc, onBack, onPlan, focusPay = false }) {
   useLang();
@@ -34,6 +37,16 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan, focusPay
     return () => clearTimeout(id);
   }, [focusPay, subject]);
 
+  // Four jobs, four tabs. The last tab is remembered per subject so "back" returns to the same place.
+  const [tab, setTabState] = useState(() => { try { const x = sessionStorage.getItem(`mo3ed.tab.${subjectId}`); return TABS.includes(x) ? x : "study"; } catch { return "study"; } });
+  const setTab = (k) => { setTabState(k); try { sessionStorage.setItem(`mo3ed.tab.${subjectId}`, k); } catch { /* fine */ } };
+  const onTabKey = (e) => {
+    const dir = { ArrowLeft: 1, ArrowRight: -1 }[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    const k = TABS[(TABS.indexOf(tab) + (getLang() === "ar" ? dir : -dir) + TABS.length) % TABS.length];
+    setTab(k); document.getElementById(`tab-${k}`)?.focus();
+  };
   const [shares, setShares] = useState({});
   const [code, setCode] = useState("");
   // Uploads run in the background manager, so they keep going if the student leaves this page.
@@ -57,22 +70,7 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan, focusPay
   const ended = !paid && daysLeft === 0;
   const reviewOnly = paid && subject.access_plan === "review";   // final-review package: no step-by-step lessons or lab
 
-  return (
-    <main className="wide" id="main" tabIndex={-1}>
-      <nav className="crumbs" aria-label="breadcrumb">
-        <button className="link" onClick={onBack}>{t("subj.back")}</button><span aria-hidden="true"> / </span><span dir="auto">{subject.name}</span>
-      </nav>
-      <h1 className="h-underline center" dir="auto">{subject.name}</h1>
-      <KindPicker subject={subject} hasDocs={!!docs?.length} onChange={(kind) => setSubject((x) => ({ ...x, kind }))} />
-
-      {reviewOnly ? <p className="banner warn">📚 {t("subj.review_only", { date: formatDate(subject.paid_until) })} <button className="primary small" onClick={toPay}>{t("subj.go_term")}</button></p>
-        : paid ? <p className="banner ok">▣ {t("subj.paid", { date: formatDate(subject.paid_until) })}</p>
-        : ended ? <p className="banner bad">⚠ {t("subj.ended")} <button className="primary small" onClick={toPay}>{t("pay.unlock")}</button></p>
-        : daysLeft !== null && <p className="banner warn">◷ {t("subj.trial", { days: daysText(daysLeft) })}</p>}
-
-      <div className={paid && !reviewOnly ? "subject-layout one" : ended ? "subject-layout ended" : "subject-layout"}>
-        <div>
-          {subject.course_id ? <p className="info-strip">ⓘ {t("subj.from_doctor")}</p> : <section className="dropzone"
+  const uploadBox = subject.course_id ? <p className="info-strip">ⓘ {t("subj.from_doctor")}</p> : <section className="dropzone"
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}
             onClick={(e) => { if (!busy && !e.target.closest("label, button, input, form, a")) input.current?.click(); }}>
@@ -110,17 +108,38 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan, focusPay
               </label>
               <button className="ghost" disabled={code.trim().length !== 8}>{t("share.add")}</button>
             </form>
-          </section>}
+          </section>;
 
+  return (
+    <main className="wide" id="main" tabIndex={-1}>
+      <nav className="crumbs" aria-label="breadcrumb">
+        <button className="link" onClick={onBack}>{t("subj.back")}</button><span aria-hidden="true"> / </span><span dir="auto">{subject.name}</span>
+      </nav>
+      <h1 className="subject-title"><bdi>{subject.name}</bdi></h1>
+
+      {reviewOnly ? <p className="banner warn">📚 {t("subj.review_only", { date: formatDate(subject.paid_until) })} <button className="primary small" onClick={toPay}>{t("subj.go_term")}</button></p>
+        : paid ? <p className="muted subject-state">{t("subj.paid", { date: formatDate(subject.paid_until) })}</p>
+        : ended ? <p className="banner bad">⚠ {t("subj.ended")} <button className="primary small" onClick={toPay}>{t("pay.unlock")}</button></p>
+        : daysLeft !== null && <p className="banner warn">◷ {t("subj.trial", { days: daysText(daysLeft) })}</p>}
+
+      <div className={paid && !reviewOnly ? "subject-layout one" : ended ? "subject-layout ended" : "subject-layout"}>
+        <div>
+          <div className="tabs-4" role="tablist" aria-label={subject.name}>
+            {TABS.map((k) => <button key={k} type="button" role="tab" id={`tab-${k}`} aria-selected={tab === k} aria-controls={`panel-${k}`} tabIndex={tab === k ? 0 : -1}
+              onClick={() => setTab(k)} onKeyDown={onTabKey}>{t(`tab.${k}`)}</button>)}
+          </div>
+          <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+          {tab === "study" && <>
+          {docs !== null && (docs.length === 0 || subject.course_id) && uploadBox}
           <section aria-labelledby="lecs">
-            <h2 id="lecs">≣ {t("subj.lectures")}</h2>
+            <h2 id="lecs">{t("subj.lectures")}</h2>
             {docs === null ? <p className="muted">{t("loading")}</p> : docs.length === 0 ? <p className="muted">{t("subj.no_lectures")}</p> : (
               <ul className="lecture-list">
                 {docs.map((d) => (
                   <li key={d.id} className="lecture">
                     <button className="lecture-open" onClick={() => onOpenDoc(d.id)}>
                       <strong dir="auto">{d.title}</strong>
-                      <span className="muted">📖 {t("subj.pages", { n: d.page_count })}</span>
+                      <span className="muted">{t("subj.pages", { n: d.page_count })}</span>
                     </button>
                     {!subject.course_id && (shares[d.id]
                       ? <span className="share-code" role="status">{t("share.code")}: <b dir="ltr">{shares[d.id]}</b>
@@ -134,10 +153,15 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan, focusPay
               </ul>
             )}
           </section>
-          <Snap subjectId={subjectId} />
-          <Assessments subjectId={subjectId} courseId={subject.course_id} docs={docs ?? []} onPlan={onPlan} />
-          <Summary docs={docs ?? []} />
-          <Exams subjectId={subjectId} />
+          <Mastery subjectId={subjectId} courseId={subject.course_id} onOpenPart={(docId, idx) => onOpenDoc(docId, idx)} />
+          {docs?.length && !subject.course_id ? <details className="more-upload" open={busy || undefined}><summary>{t("subj.add_lecture")}</summary>
+{uploadBox}</details> : null}
+          <KindPicker subject={subject} hasDocs={!!docs?.length} onChange={(kind) => setSubject((x) => ({ ...x, kind }))} />
+          </>}
+          {tab === "exams" && <><Assessments subjectId={subjectId} courseId={subject.course_id} docs={docs ?? []} onPlan={onPlan} /><Exams subjectId={subjectId} /></>}
+          {tab === "summary" && <Summary docs={docs ?? []} />}
+          {tab === "snap" && <Snap subjectId={subjectId} />}
+          </div>
         </div>
         {(!paid || reviewOnly) && <aside id="unlock" tabIndex={-1} aria-label={t("pay.unlock")}><Payment subjectId={subjectId} onPaid={load} /></aside>}
       </div>

@@ -26,9 +26,9 @@ function FacebookIcon() {
 }
 
 /** Sign in / sign up / forgot password / set new password, plus the device notices. */
-export default function Auth({ notice = null, recovery = false, onRecovered }) {
+export default function Auth({ notice = null, recovery = false, onRecovered, startView = "signin" }) {
   useLang();
-  const [view, setView] = useState(recovery ? "reset" : "signin"); // signin | signup | forgot | reset
+  const [view, setView] = useState(recovery ? "reset" : startView); // signin | signup | forgot | reset
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -91,7 +91,7 @@ export default function Auth({ notice = null, recovery = false, onRecovered }) {
   return (
     <div className="auth-page">
       <header className="auth-top">
-        <Logo />
+        <a href="#" aria-label="Mo3ed"><Logo /></a>
         <LangSwitch />
       </header>
       <div className="auth-grid">
@@ -139,8 +139,7 @@ export default function Auth({ notice = null, recovery = false, onRecovered }) {
                 {msg && <p role="status" className={msg.ok ? "ok" : "err"}>{msg.text}</p>}
               </form>
               <div className="guest-entry">
-                <div className="divider"><span>{t("auth.or")}</span></div>
-                <button type="button" className="social-btn guest-btn" onClick={startGuest}>👀 {t(DASHBOARD ? "guest.try_dash" : "guest.try")}</button>
+                <button type="button" className="social-btn guest-btn" onClick={startGuest}>{t(DASHBOARD ? "guest.try_dash" : "guest.try")}</button>
                 <p className="hint">{t("guest.note")}</p>
               </div>
             </>
