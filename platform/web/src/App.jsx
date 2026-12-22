@@ -140,7 +140,7 @@ export default function App() {
   return (
     <>
       {skip}
-      <header className="top">
+      <header className={DASHBOARD ? "top top-dash" : "top"}>
         {!DASHBOARD && !["home", "login", "signup"].includes(route.page) && <button className="ghost small back-btn" onClick={() => (history.length > 1 ? history.back() : go(""))} aria-label={t("nav.back")}><span aria-hidden="true">{getLang() === "ar" ? "→" : "←"}</span> <span className="back-label">{t("nav.back")}</span></button>}
         <a href="#" className="logo-link" aria-label="Mo3ed"><Logo small /></a>
         {DASHBOARD && <span className="badge">{t("nav.admin")}</span>}

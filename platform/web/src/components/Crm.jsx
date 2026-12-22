@@ -1,28 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { getLang, t, useLang } from "../lib/i18n.js";
+import { waLink, waNumber } from "../lib/phone.js";
+import { messageFor } from "../lib/segments.js";
 import Icon from "./Icons.jsx";
 
 /** Stages, in the order a student moves through them. The server works the stage out from activity and payments. */
 export const STAGES = ["new", "trial", "trial_ending", "trial_over", "paid", "expired"];
 
-const SITE = "https://mo3ed.abp-ai.org";
 const today = () => new Date().toLocaleDateString("en-CA");   // YYYY-MM-DD, local
-const first = (name) => (name || "").trim().split(/\s+/)[0] || "";
-
-/** Egyptian numbers: 01xxxxxxxxx → 201xxxxxxxxx for wa.me. */
-function waNumber(phone) {
-  const d = (phone || "").replace(/\D/g, "");
-  if (!d) return "";
-  if (d.startsWith("20")) return d;
-  if (d.startsWith("0")) return `2${d}`;
-  return d;
-}
-
-/** A ready message for the student's stage (Egyptian Arabic). */
-function message(r) {
-  return t(`crm.msg.${r.stage}`, { name: first(r.name) || "", site: SITE });
-}
 
 function csv(rows) {
   const head = ["name", "email", "phone", "university", "faculty", "year", "stage", "subjects_paid", "lectures", "parts", "questions", "tags", "follow_up", "follow_up_note", "last_seen", "joined"];
@@ -39,10 +25,8 @@ function csv(rows) {
 }
 
 /** Student CRM: stages board or table, filters, follow-ups due, notes/tags/phone per student, CSV export. */
-export default function Crm({ onOpen }) {
+export default function Crm({ rows, err, reload: load, onOpen }) {
   useLang();
-  const [rows, setRows] = useState(null);
-  const [err, setErr] = useState("");
   const [view, setView] = useState("board");
   const [q, setQ] = useState("");
   const [stage, setStage] = useState("");
@@ -52,8 +36,6 @@ export default function Crm({ onOpen }) {
   const [sel, setSel] = useState(null);
   const locale = getLang() === "ar" ? "ar-EG" : "en-GB";
 
-  const load = () => api.adminCrm().then((r) => { setRows([...r]); setErr(""); }).catch((e) => setErr(errorText(e)));
-  useEffect(() => { load(); }, []);
 
   const unis = useMemo(() => [...new Set((rows ?? []).map((r) => r.university).filter(Boolean))].sort(), [rows]);
   const tags = useMemo(() => [...new Set((rows ?? []).flatMap((r) => r.tags || []))].sort(), [rows]);
@@ -119,6 +101,7 @@ export default function Crm({ onOpen }) {
                           <strong dir="auto">{r.name || r.email}</strong>
                           <span className="muted small-text" dir="auto">{r.university || t("crm.no_profile")}{r.study_year ? ` · ${r.study_year}` : ""}</span>
                           <span className="small-text">📄 {r.docs} · 📘 {r.parts} · ❓ {r.questions}</span>
+                          <span className={`small-text ${waNumber(r.phone) ? "muted" : "err"}`}>{waNumber(r.phone) ? (r.contacted_at ? t("crm.last_contact", { d: new Date(r.contacted_at).toLocaleDateString(locale) }) : t("crm.has_phone")) : t("crm.without_phone")}</span>
                           {(r.tags || []).length > 0 && <span className="crm-tags">{r.tags.map((x) => <span key={x} className="chip">{x}</span>)}</span>}
                           {r.follow_up_at && <span className={`small-text ${r.follow_up_at <= today() ? "err" : "muted"}`}>⏰ {r.follow_up_at}</span>}
                         </button>
@@ -171,7 +154,7 @@ function StudentPanel({ r, locale, onClose, onSaved, onDevices }) {
 
   useEffect(() => { ref.current?.showModal?.(); api.adminCrmNotes(r.id).then(setNotes).catch(() => {}); }, [r.id]);
   const close = () => { ref.current?.close?.(); onClose(); };
-  const text = message(r);
+  const [text, setText] = useState(() => messageFor(r));
   const wa = waNumber(phone);
 
   async function save(e) {
@@ -182,6 +165,7 @@ function StudentPanel({ r, locale, onClose, onSaved, onDevices }) {
       setMsg(t("admin.done")); onSaved();
     } catch (err) { setMsg(errorText(err)); } finally { setBusy(false); }
   }
+  const logContact = () => api.adminCrmAddNote(r.id, `واتساب: ${text}`.slice(0, 1000)).then(() => api.adminCrmNotes(r.id)).then((x) => { setNotes(x); onSaved(); }).catch((err) => setMsg(errorText(err)));
   async function addNote(e) {
     e.preventDefault();
     if (!note.trim()) return;
@@ -206,10 +190,12 @@ function StudentPanel({ r, locale, onClose, onSaved, onDevices }) {
       <p className="muted small-text">{t("stl.last")}: {r.last_seen ? new Date(r.last_seen).toLocaleString(locale) : "—"} · {t("stl.joined")}: {new Date(r.created_at).toLocaleDateString(locale)}</p>
 
       <h4>{t("crm.contact")}</h4>
-      <p className="crm-msg" dir="auto">{text}</p>
+      <label className="sr" htmlFor="crm-text">{t("send.msg")}</label>
+      <textarea id="crm-text" className="crm-msg" rows={4} dir="auto" value={text} onChange={(e) => setText(e.target.value)} />
+      {r.contacted_at && <p className="muted small-text">{t("crm.last_contact", { d: new Date(r.contacted_at).toLocaleDateString(locale) })}</p>}
       <div className="admin-actions">
-        {wa ? <a className="primary btn" href={`https://wa.me/${wa}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">{t("crm.whatsapp")}</a>
-          : <span className="muted small-text">{t("crm.no_phone")}</span>}
+        {wa ? <a className="primary btn" href={waLink(phone, text)} target="_blank" rel="noopener noreferrer" onClick={logContact}>{t("crm.whatsapp")}</a>
+          : <span className={phone.trim() ? "err small-text" : "muted small-text"}>{t(phone.trim() ? "crm.bad_phone" : "crm.no_phone")}</span>}
         <a className="ghost btn" href={`mailto:${r.email}?subject=${encodeURIComponent(t("crm.mail_subject"))}&body=${encodeURIComponent(text)}`}>{t("crm.email")}</a>
         <button className="ghost" onClick={() => navigator.clipboard?.writeText(text).then(() => setMsg(t("crm.copied")))}>{t("crm.copy")}</button>
         <button className="ghost" onClick={onDevices}>{t("admin.devices")}</button>

@@ -794,7 +794,8 @@ export const api = {
           { ...base, id: "c1", email: "student1@example.com", name: "طالب تجريبي", university: "جامعة سوهاج", study_year: 2, created_at: d(0), trial_ends: d(-7), stage: "new", docs: 0, last_seen: d(0) },
           { ...base, id: "c2", email: "student2@example.com", name: "طالبة تجريبية", university: "جامعة أسيوط", study_year: 3, created_at: d(2), trial_ends: d(-5), stage: "trial", docs: 3, parts: 6, questions: 4, last_seen: d(0), tags: ["مهتم"] },
           { ...base, id: "c3", email: "student3@example.com", name: "طالب تالت", university: "جامعة سوهاج", study_year: 1, created_at: d(6), trial_ends: d(-1), stage: "trial_ending", docs: 2, parts: 3, last_seen: d(1), phone: "01000000000", follow_up_at: new Date().toISOString().slice(0, 10), follow_up_note: "كلمه عن باقة الترم" },
-          { ...base, id: "c4", email: "student4@example.com", name: "طالبة رابعة", university: "جامعة أسيوط", study_year: 4, created_at: d(12), trial_ends: d(5), stage: "trial_over", docs: 1, parts: 1, last_seen: d(4) },
+          { ...base, id: "c4", email: "student4@example.com", name: "طالبة رابعة", university: "جامعة أسيوط", study_year: 4, created_at: d(12), trial_ends: d(5), stage: "trial_over", docs: 1, parts: 1, last_seen: d(4), phone: "1000000001" },
+          { ...base, id: "c6", email: "student6@example.com", name: "طالب سادس", university: "جامعة سوهاج", study_year: 2, created_at: d(15), trial_ends: d(8), stage: "trial_over", docs: 0, last_seen: d(15) },
           { ...base, id: "c5", email: "student5@example.com", name: "طالب مشترك", university: "جامعة سوهاج", study_year: 2, created_at: d(20), trial_ends: d(13), stage: "paid", docs: 6, parts: 20, questions: 15, paid: 1, last_seen: d(0), tags: ["سفير دفعة"] },
         ];
       }
@@ -816,7 +817,7 @@ export const api = {
     return data ?? [];
   },
   async adminCrmAddNote(userId, body) {
-    if (DEMO) { const n = (globalThis.__crmNotes ??= {}); (n[userId] ??= []).unshift({ id: Date.now(), body, created_at: new Date().toISOString() }); return; }
+    if (DEMO) { const n = (globalThis.__crmNotes ??= {}); (n[userId] ??= []).unshift({ id: Date.now(), body, created_at: new Date().toISOString() }); const row = globalThis.__crm?.find((r) => r.id === userId); if (row && body.startsWith("واتساب:")) row.contacted_at = new Date().toISOString(); return; }
     const { error } = await sb.rpc("admin_crm_add_note", { p_user: userId, p_body: body });
     if (error) throw new Error("forbidden");
   },
