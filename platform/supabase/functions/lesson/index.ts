@@ -1,4 +1,4 @@
-import { LESSON_SYSTEM as SYSTEM, validate } from "../_shared/lesson_core.ts";
+import { addDetail, LESSON_SYSTEM as SYSTEM, LESSON_VERSION, validate } from "../_shared/lesson_core.ts";
 import { asMaterial, json, LlmError, llmJson, serviceClient, str, studentClient } from "../_shared/common.ts";
 
 const DAILY_LESSONS = Number(Deno.env.get("DAILY_LESSON_LIMIT") ?? "25");
@@ -39,7 +39,20 @@ Deno.serve(async (req) => {
     }
     return json(req, { error: access === "review_only" ? "upgrade_required" : "payment_required" }, 402);
   }
-  if (cached) return json(req, { lesson: cached.content, cached: true });
+  if (cached) {
+    if (Number(cached.content?.v ?? 1) >= LESSON_VERSION) return json(req, { lesson: cached.content, cached: true });
+    // Older lesson: add examples and line-by-line code once. If that can't happen now, it opens as it was.
+    try {
+      const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "lesson", p_limit: DAILY_LESSONS });
+      if (!ok) return json(req, { lesson: cached.content, cached: true });
+      const better = await addDetail(cached.content, section.body);
+      await svc.from("lessons").update({ content: better }).eq("section_id", sectionId);
+      return json(req, { lesson: better, cached: true });
+    } catch (e) {
+      console.error("lesson_detail_failed", (e as Error).message);
+      return json(req, { lesson: cached.content, cached: true });
+    }
+  }
 
   const { data: allowed } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "lesson", p_limit: DAILY_LESSONS });
   if (!allowed) return json(req, { error: "daily_limit" }, 429);
@@ -47,7 +60,9 @@ Deno.serve(async (req) => {
   try {
     const prompt = `الجزء ده من صفحة ${section.page_from} لصفحة ${section.page_to}.\n${asMaterial(section.body)}`;
     const { data, model } = await llmJson(SYSTEM, prompt, 3000);
-    const lesson = validate(data, section.page_from, section.page_to);
+    let lesson: any = validate(data, section.page_from, section.page_to);
+    try { lesson = await addDetail(lesson, section.body); }
+    catch (e) { console.error("lesson_detail_failed", (e as Error).message); }   // retried on the next open
     await svc.from("lessons").upsert({ section_id: sectionId, user_id: student.userId, content: lesson, model });
     return json(req, { lesson, cached: false });
   } catch (e) {

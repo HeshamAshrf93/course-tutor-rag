@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { getLang, t, useLang } from "../lib/i18n.js";
 import { voice } from "../lib/voice.js";
+import { speech } from "../lib/speech.js";
 import Avatar from "./Avatar.jsx";
 import Lab from "./Lab.jsx";
 import Viz from "./Viz.jsx";
@@ -18,6 +19,9 @@ function groupByChapter(sections) {
 }
 
 import { bg } from "../lib/bgupload.js";
+
+// dir="auto" goes by the first letter, which flips Arabic sentences that open with an English term.
+const dirOf = (text) => (/[\u0600-\u06FF]/.test(text) ? "rtl" : "ltr");
 
 export default function Lesson({ documentId, startSection = 0, onBack, onUnlock }) {
   useLang();
@@ -77,10 +81,27 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
   const steps = lesson?.steps ?? [];
   const cur = steps[step];
 
+  // Read each step aloud as it opens: the explanation, the example, then the code line by line.
+  const [reading, setReading] = useState(null);   // null | "say" | "example" | "line:<i>"
+  const [hasVoice, setHasVoice] = useState(speech.available());
+  useEffect(() => speech.onVoices(() => setHasVoice(speech.available())), []);
+  function readStep() {
+    if (!cur) return;
+    const parts = [{ key: "say", text: cur.say }];
+    if (cur.example) parts.push({ key: "example", text: cur.example });
+    (cur.code_lines ?? []).forEach((l, i) => l.explain && parts.push({ key: `line:${i}`, text: l.explain }));
+    if (!voice.read(parts, { onPart: setReading, onEnd: () => setReading(null) })) setReading(null);
+    else setReading("say");
+  }
+  function stopReading() { speech.stop(); setReading(null); }
+  useEffect(() => {
+    if (phase === "steps" && cur && !muted && hasVoice) readStep();
+    return () => { if (phase === "steps") stopReading(); };
+  }, [phase, step, lesson, muted, hasVoice]);
+
   function next() {
     if (phase === "steps" && step < steps.length - 1) {
       setStep(step + 1);
-      if (steps[step + 1]?.board?.code) voice.play("board");
     } else if (phase === "steps") {
       if (lesson.check) { setPhase("check"); voice.play("beforeCheck"); } else finish();
     } else if (phase === "check" && picked !== null) setPhase("explain");
@@ -199,9 +220,20 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
               <>
                 <h2 className="board-h" dir="auto">{cur.board.heading}</h2>
                 {/* The tutor's words on the board itself, so the explanation is readable without sound or the side bubble. */}
-                <p className="board-say" dir="auto">{cur.say}</p>
+                <p className={`board-say ${reading === "say" ? "reading" : ""}`} dir={dirOf(cur.say)}>{cur.say}</p>
+                {hasVoice
+                  ? <button className="ghost small read-btn" onClick={() => { if (reading) { stopReading(); return; } if (muted) { voice.setMuted(false); setMuted(false); } else readStep(); }}>{reading ? `⏹ ${t("lesson.read_stop")}` : `🔊 ${t("lesson.read")}`}</button>
+                  : <p className="muted small-text">🔇 {t("lesson.no_voice")}</p>}
                 <ul className="board-points">{cur.board.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
-                {cur.board.code && <pre className="board-code" dir="ltr"><code>{cur.board.code}</code></pre>}
+                {cur.example && <div className={`board-example ${reading === "example" ? "reading" : ""}`}><strong>💡 {t("lesson.example")}</strong><p dir={dirOf(cur.example)}>{cur.example}</p></div>}
+                {cur.code_lines
+                  ? <><h3 className="mini-h">⌨️ {t("lesson.code_lines")}</h3>
+                      <ol className="code-lines">{cur.code_lines.map((l, i) => (
+                        <li key={i} className={reading === `line:${i}` ? "reading" : ""}>
+                          <pre dir="ltr"><code>{l.code}</code></pre>
+                          {l.explain && <p dir={dirOf(l.explain)}>{l.explain}</p>}
+                        </li>))}</ol></>
+                  : cur.board.code && <pre className="board-code" dir="ltr"><code>{cur.board.code}</code></pre>}
                 {cur.viz && <Viz viz={cur.viz} />}
                 <span className="source-tag">📖 {t("lesson.source", { page: cur.page })}</span>
               </>
