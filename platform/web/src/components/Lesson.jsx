@@ -37,6 +37,9 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
   const [muted, setMuted] = useState(voice.muted);
   const [reported, setReported] = useState(false);
   const stage = useRef(null);
+  // First-lesson guide: explains the 4 stages once, then never again on this device.
+  const [showTour, setShowTour] = useState(() => { try { return localStorage.getItem("mo3ed.tour.lesson") !== "1"; } catch { return true; } });
+  const closeTour = () => { try { localStorage.setItem("mo3ed.tour.lesson", "1"); } catch { /* shows again next time */ } setShowTour(false); stage.current?.focus(); };
   const [kind, setKind] = useState(null);
   useEffect(() => {
     api.document(documentId).then((d) => (d?.subject_id ? api.subject(d.subject_id) : null)).then((s) => setKind(s?.kind ?? null)).catch(() => {});
@@ -146,6 +149,19 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
       {lesson?._readOnly && (
         <p className="banner warn">📖 {t("lesson.read_only")} <button className="primary small" onClick={onUnlock ?? onBack}>{t("lesson.unlock")}</button></p>
       )}
+      {lesson && !lesson._readOnly && showTour && (
+        <aside className="lesson-tour" role="note" aria-labelledby="tour-h">
+          <h2 id="tour-h">👋 {t("tour.title")}</h2>
+          <ol>
+            <li><strong>{t("tour.s1")}</strong> {t("tour.s1_d")}</li>
+            <li><strong>{t("tour.s2")}</strong> {t("tour.s2_d")}</li>
+            <li><strong>{t("tour.s3")}</strong> {t("tour.s3_d")}</li>
+            <li><strong>{t("tour.s4")}</strong> {t("tour.s4_d")}</li>
+          </ol>
+          <p className="muted">{t("tour.more")}</p>
+          <button className="primary" onClick={closeTour}>{t("tour.ok")}</button>
+        </aside>
+      )}
       <section className="stage" ref={stage} tabIndex={-1} aria-label={t("lesson.nav")}>
         <div className="board-frame">
           <div className="board" aria-live="polite">
@@ -174,6 +190,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
                   </button>
                 ))}
                 {predicted !== null && <p className="ok" role="status">{t("lesson.predict_after")}</p>}
+                {predicted === null && <p className="muted small-text skip-ok">{t("lesson.skip_ok")}</p>}
                 <button className="primary start-explain" onClick={() => setPhase("steps")}>{t("lesson.start_explain")}</button>
               </fieldset>
               </>
