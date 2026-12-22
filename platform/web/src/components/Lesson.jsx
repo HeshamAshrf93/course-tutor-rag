@@ -179,7 +179,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
               <ol className="lesson-flow" aria-label={t("lesson.flow_label")}>
                 <li className="now" aria-current="step">{t("lesson.flow1")}</li><li>{t("lesson.flow2")}</li><li>{t("lesson.flow3")}</li><li>{t("lesson.flow4")}</li>
               </ol>
-              <p className="predict-tag">{t("lesson.predict_tag")}</p>
+              <p className="predict-tag">{t("lesson.predict_tag")} <button className="link" onClick={() => setPhase("steps")}>{t("lesson.skip_to_explain")}</button></p>
               <fieldset className="check predict">
                 <legend className="board-h">🤔 {t("lesson.predict_title")}</legend>
                 <p className="muted">{t("lesson.predict_lead")}</p>
