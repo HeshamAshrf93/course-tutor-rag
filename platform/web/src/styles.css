@@ -791,6 +791,6 @@ a.btn.ghost { border: 1px solid var(--line, #ddd); color: inherit; }
 
 /* First-lesson guide */
 .lesson-tour { background: #fff8e6; border: 2px solid #f2c14e; border-radius: 16px; padding: 18px 20px; margin: 0 0 16px; }
-.lesson-tour h2 { margin: 0 0 10px; font-size: 1.15rem; }
+.lesson-tour h2, .lesson-tour h3 { margin: 0 0 10px; font-size: 1.15rem; }
 .lesson-tour ol { margin: 0 0 10px; padding-inline-start: 0; list-style: none; display: grid; gap: 8px; line-height: 1.7; }
 .lesson-tour .primary { margin-top: 4px; }
