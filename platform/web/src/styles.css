@@ -619,7 +619,8 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 .lesson-flow li::before { content: counter(f) ". "; font-weight: 700; }
 .lesson-flow li.now { background: var(--primary); border-color: var(--primary); color: #fff; }
 .predict-tag { margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: #fff6dd; color: #713f12; font-weight: 600; }
-.start-explain { display: block; margin: 14px auto 0; min-width: 220px; }
+.start-explain { display: block; margin: 14px auto 0; min-width: 260px; padding: 14px 28px; font-size: 1.1rem; }
+.skip-ok { text-align: center; margin: 12px 0 0; }
 
 /* subject type */
 .kind-pick { text-align: center; margin: -6px 0 14px; }
@@ -787,3 +788,9 @@ a.btn.ghost { border: 1px solid var(--line, #ddd); color: inherit; }
 .catalog-search { width: 100%; max-width: 420px; margin: 8px 0 12px; }
 .catalog .subject-card { gap: 6px; }
 .catalog .subject-card[disabled] { opacity: .7; cursor: progress; }
+
+/* First-lesson guide */
+.lesson-tour { background: #fff8e6; border: 2px solid #f2c14e; border-radius: 16px; padding: 18px 20px; margin: 0 0 16px; }
+.lesson-tour h2 { margin: 0 0 10px; font-size: 1.15rem; }
+.lesson-tour ol { margin: 0 0 10px; padding-inline-start: 0; list-style: none; display: grid; gap: 8px; line-height: 1.7; }
+.lesson-tour .primary { margin-top: 4px; }
