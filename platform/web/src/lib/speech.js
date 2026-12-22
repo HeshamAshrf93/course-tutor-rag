@@ -14,8 +14,9 @@ function best() {
   return ar.sort((a, b) => score(b) - score(a))[0] ?? null;
 }
 
-// Long utterances get cut off in Chrome, so read sentence by sentence.
-const sentences = (text) => (text.match(/[^.!?\u061F\u061B\n]+[.!?\u061F\u061B\n]*/g) ?? [text]).map((x) => x.trim()).filter(Boolean);
+// Long utterances get cut off in Chrome, so read sentence by sentence. A dot or "!" inside code or a number
+// (s.push, 3.5, a != b) is not the end of a sentence: it only ends one before a space or the end of the text.
+export const sentences = (text) => (text.match(/(?:[^.!?\u061F\u061B\n]|[.!?](?![\s.!?]|$))+[.!?\u061F\u061B]*/g) ?? [text]).map((x) => x.trim()).filter(Boolean);
 
 export const speech = {
   available: () => !!best(),
