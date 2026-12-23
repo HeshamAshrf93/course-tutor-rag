@@ -13,7 +13,8 @@ jobs:
   migrate:
     runs-on: ubuntu-latest
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      # Its own token with Database read and write only, so the deploy token does not need database access.
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_DB_TOKEN || secrets.SUPABASE_ACCESS_TOKEN }}
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'ijtxpyvxzcyxpslflrie' }}
     steps:
       - uses: actions/checkout@v4
@@ -39,6 +40,14 @@ jobs:
           set -euo pipefail
           api() { jq -n --arg q "$1" '{query:$q}' | curl -sS --fail-with-body -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
                     -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-; }
+          # A token without database access fails here with 403: say so, instead of a jq error.
+          if ! check=$(api "select 1 as ok" 2>&1); then
+            case "$check" in
+              *403*) echo "::error::The Supabase token has no database access (403). Create a token with Database read and write and save it as the GitHub secret SUPABASE_DB_TOKEN." ;;
+              *) echo "::error::Supabase API failed: $(tail -c 300 <<<"$check" | tr '\n' ' ')" ;;
+            esac
+            exit 1
+          fi
           applied=$(api "select coalesce(json_agg(version), '[]') as v from supabase_migrations.schema_migrations" | jq -r '.[0].v[]')
           pending=0
           for f in $(ls platform/supabase/migrations/*.sql | sort); do
@@ -56,4 +65,4 @@ jobs:
           [ $pending = 1 ] || echo "No pending migrations."
       - name: Secrets missing
         if: env.SUPABASE_ACCESS_TOKEN == ''
-        run: echo "::warning::SUPABASE_ACCESS_TOKEN is not set, so no migrations were applied."
+        run: echo "::warning::SUPABASE_DB_TOKEN is not set, so no migrations were applied."
