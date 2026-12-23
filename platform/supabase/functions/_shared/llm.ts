@@ -2,9 +2,10 @@
 // (rate limit, outage, timeout) the same request goes to the backup providers that have keys set:
 //   CF_ACCOUNT_ID + CF_AI_TOKEN          -> Cloudflare Workers AI, models CF_AI_MODEL / CF_VISION_MODEL
 //   GEMINI_API_KEY                      -> Google Gemini (OpenAI-compatible endpoint), models GEMINI_MODEL
+//   REQUESTY_API_KEY                    -> Requesty free models, REQUESTY_MODELS
 //   OPENROUTER_API_KEY                  -> OpenRouter free models, OPENROUTER_MODELS
 //   MISTRAL_API_KEY                     -> Mistral, MISTRAL_MODELS
-// Order: providers that do not train on the data come first. The free tiers of Google, OpenRouter's hosts and Mistral may
+// Order: providers that do not train on the data come first. The free tiers of Google, Requesty, OpenRouter's hosts and Mistral may
 // use requests to improve their models (the privacy page says so).
 // A backup with no key is skipped, so nothing changes until a key is added in Supabase secrets.
 
@@ -16,6 +17,7 @@ type Target = { provider: string; url: string; key: string; model: string; extra
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 
+const REQUESTY_URL = "https://router.requesty.ai/v1/chat/completions";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 // NVIDIA's free API is for testing and evaluation, not production, and it may keep prompts: evals only, never student traffic.
 const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
@@ -56,6 +58,12 @@ export function targets(kind: Kind): Target[] {
       // Gemini "thinks" by default and that eats max_tokens; keep it short so the answer fits.
       out.push({ provider: "gemini", url: GEMINI_URL, key: gemini, model, extra: { reasoning_effort: "low" } });
     }
+  }
+
+  // Same model as OpenRouter's, but a separate daily allowance. List only free models here: others are billed.
+  const requesty = env("REQUESTY_API_KEY");
+  if (requesty) {
+    for (const model of list(Deno.env.get("REQUESTY_MODELS"), "google/gemma-4-31b-it")) out.push({ provider: "requesty", url: REQUESTY_URL, key: requesty, model });
   }
 
   const openrouter = env("OPENROUTER_API_KEY");
