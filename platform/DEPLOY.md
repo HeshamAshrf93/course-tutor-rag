@@ -46,6 +46,7 @@ npx supabase migration list --remote
 - **Cloudflare Workers AI:** `CF_ACCOUNT_ID` و`CF_AI_TOKEN` (توكن فيه صلاحية Workers AI). الموديلات: `CF_AI_MODEL`، وللصور `CF_VISION_MODEL`.
 - **Gemini:** `GEMINI_API_KEY` من aistudio.google.com. الموديلات: `GEMINI_MODEL`.
 - **OpenRouter:** `OPENROUTER_API_KEY` من openrouter.ai/keys. الموديلات: `OPENROUTER_MODELS`.
+- **NVIDIA (للـ evals بس):** `NVIDIA_API_KEY` من build.nvidia.com. بيشتغل حَكَم في الاختبارات. شروطه للتجربة والتقييم مش للإنتاج، فمش بيرد على الطلبة. الموديل: `NVIDIA_MODELS`.
 - **Mistral:** `MISTRAL_API_KEY` من console.mistral.ai. الموديلات: `MISTRAL_MODELS`.
 
 المفاتيح بتتحط من Supabase: Edge Functions ثم Secrets. أي قايمة موديلات بتتكتب مفصولة بفاصلة.

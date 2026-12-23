@@ -8,7 +8,8 @@
 // use requests to improve their models (the privacy page says so).
 // A backup with no key is skipped, so nothing changes until a key is added in Supabase secrets.
 
-export type Kind = "text" | "vision";
+/** "judge" = the evals' reviewer: NVIDIA first when it has a key, then the text models. */
+export type Kind = "text" | "vision" | "judge";
 
 type Target = { provider: string; url: string; key: string; model: string; extra?: Record<string, unknown> };
 
@@ -16,6 +17,8 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+// NVIDIA's free API is for testing and evaluation, not production, and it may keep prompts: evals only, never student traffic.
+const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 const MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions";
 /** With this many providers a chain of timeouts could outlive the function: after this long, stop and answer with an error. */
 const BUDGET_MS = 100_000;
@@ -25,6 +28,12 @@ const list = (v: string | undefined, d: string) => (v ?? d).split(",").map((s) =
 export function targets(kind: Kind): Target[] {
   const env = (k: string) => Deno.env.get(k) ?? "";
   const out: Target[] = [];
+  const nvidia = env("NVIDIA_API_KEY");
+  if (kind === "judge" && nvidia) {
+    // It reasons before it answers, so the reply needs more room than the caller's max_tokens.
+    for (const model of list(Deno.env.get("NVIDIA_MODELS"), "nvidia/nemotron-3-super-120b-a12b")) out.push({ provider: "nvidia", url: NVIDIA_URL, key: nvidia, model, extra: { max_tokens: 6000 } });
+  }
+
   const groq = env("GROQ_API_KEY");
   const groqModels = kind === "vision"
     ? list(Deno.env.get("VISION_MODELS"), "qwen/qwen3.8-27b")

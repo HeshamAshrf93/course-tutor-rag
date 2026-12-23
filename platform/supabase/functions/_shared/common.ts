@@ -55,13 +55,13 @@ export class LlmError extends Error {
 }
 
 /** Calls the AI (Groq first, then any backup provider with a key) and returns parsed JSON. */
-export async function llmJson(system: string, user: string, maxTokens: number): Promise<{ data: any; model: string }> {
+export async function llmJson(system: string, user: string, maxTokens: number, kind: "text" | "judge" = "text"): Promise<{ data: any; model: string }> {
   const r = await chat({
     temperature: 0.3,
     max_tokens: maxTokens,
     response_format: { type: "json_object" },
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
-  }, { tag: "json", accept: isJsonReply });
+  }, { kind, tag: "json", accept: isJsonReply });
   if ("error" in r) throw new LlmError(r.error, r.error);
   return { data: parseJson(r.msg.content), model: r.model };
 }
