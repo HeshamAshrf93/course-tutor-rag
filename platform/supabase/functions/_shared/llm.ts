@@ -1,7 +1,11 @@
 // One place that talks to the AI providers. Groq is the main provider; when every Groq model fails
 // (rate limit, outage, timeout) the same request goes to the backup providers that have keys set:
-//   GEMINI_API_KEY                      -> Google Gemini (OpenAI-compatible endpoint), model GEMINI_MODEL
-//   CF_ACCOUNT_ID + CF_AI_TOKEN          -> Cloudflare Workers AI, model CF_AI_MODEL
+//   CF_ACCOUNT_ID + CF_AI_TOKEN          -> Cloudflare Workers AI, models CF_AI_MODEL / CF_VISION_MODEL
+//   GEMINI_API_KEY                      -> Google Gemini (OpenAI-compatible endpoint), models GEMINI_MODEL
+//   OPENROUTER_API_KEY                  -> OpenRouter free models, OPENROUTER_MODELS
+//   MISTRAL_API_KEY                     -> Mistral, MISTRAL_MODELS
+// Order: providers that do not train on the data come first. The free tiers of Google, OpenRouter's hosts and Mistral may
+// use requests to improve their models (the privacy page says so).
 // A backup with no key is skipped, so nothing changes until a key is added in Supabase secrets.
 
 export type Kind = "text" | "vision";
@@ -10,6 +14,11 @@ type Target = { provider: string; url: string; key: string; model: string; extra
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions";
+/** With this many providers a chain of timeouts could outlive the function: after this long, stop and answer with an error. */
+const BUDGET_MS = 100_000;
 
 const list = (v: string | undefined, d: string) => (v ?? d).split(",").map((s) => s.trim()).filter(Boolean);
 
@@ -22,18 +31,32 @@ export function targets(kind: Kind): Target[] {
     : list(Deno.env.get("LLM_MODELS"), "openai/gpt-oss-120b,openai/gpt-oss-20b");
   if (groq) for (const model of groqModels) out.push({ provider: "groq", url: GROQ_URL, key: groq, model });
 
+  const cfAccount = env("CF_ACCOUNT_ID"), cfToken = env("CF_AI_TOKEN");
+  if (cfAccount && cfToken) {
+    const models = kind === "vision"
+      ? list(Deno.env.get("CF_VISION_MODEL"), "@cf/meta/llama-4-scout-17b-16e-instruct")
+      : list(Deno.env.get("CF_AI_MODEL"), "@cf/openai/gpt-oss-120b,@cf/google/gemma-4-26b-a4b-it");
+    for (const model of models) {
+      out.push({ provider: "cloudflare", url: `https://api.cloudflare.com/client/v4/accounts/${cfAccount}/ai/v1/chat/completions`, key: cfToken, model });
+    }
+  }
+
   const gemini = env("GEMINI_API_KEY");
   if (gemini) {
-    for (const model of list(Deno.env.get("GEMINI_MODEL"), "gemini-3.8-flash")) {
+    for (const model of list(Deno.env.get("GEMINI_MODEL"), "gemini-3.8-flash,gemini-3.5-flash-lite")) {
       // Gemini "thinks" by default and that eats max_tokens; keep it short so the answer fits.
       out.push({ provider: "gemini", url: GEMINI_URL, key: gemini, model, extra: { reasoning_effort: "low" } });
     }
   }
 
-  const cfAccount = env("CF_ACCOUNT_ID"), cfToken = env("CF_AI_TOKEN");
-  if (cfAccount && cfToken) {
-    const model = env("CF_AI_MODEL") || "@cf/meta/llama-4-scout-17b-16e-instruct";
-    out.push({ provider: "cloudflare", url: `https://api.cloudflare.com/client/v4/accounts/${cfAccount}/ai/v1/chat/completions`, key: cfToken, model });
+  const openrouter = env("OPENROUTER_API_KEY");
+  if (openrouter) {
+    for (const model of list(Deno.env.get("OPENROUTER_MODELS"), "google/gemma-4-31b-it:free")) out.push({ provider: "openrouter", url: OPENROUTER_URL, key: openrouter, model });
+  }
+
+  const mistral = env("MISTRAL_API_KEY");
+  if (mistral) {
+    for (const model of list(Deno.env.get("MISTRAL_MODELS"), "mistral-small-latest")) out.push({ provider: "mistral", url: MISTRAL_URL, key: mistral, model });
   }
   return out;
 }
@@ -52,7 +75,9 @@ export async function chat(
 ): Promise<ChatOk | ChatFail> {
   const all = targets(opts.kind ?? "text");
   let limited = 0, failed = 0;
+  const started = Date.now();
   for (const t of all) {
+    if (Date.now() - started > BUDGET_MS) { failed++; console.error("llm_budget", opts.tag ?? ""); break; }
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 45_000);
     try {
