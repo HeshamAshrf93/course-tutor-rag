@@ -90,8 +90,9 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
     const parts = [{ key: "say", text: cur.say }];
     if (cur.example) parts.push({ key: "example", text: cur.example });
     (cur.code_lines ?? []).forEach((l, i) => l.explain && parts.push({ key: `line:${i}`, text: l.explain }));
+    // Before read(): a browser that blocks sound until the first click fails at once, and that must win.
+    setReading("say");
     if (!voice.read(parts, { onPart: setReading, onEnd: () => setReading(null) })) setReading(null);
-    else setReading("say");
   }
   function stopReading() { speech.stop(); setReading(null); }
   useEffect(() => {
