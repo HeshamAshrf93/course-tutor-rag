@@ -42,9 +42,16 @@ npx supabase migration list --remote
 
 ## مزوّد AI احتياطي
 الكود بيجرب Groq الأول. لو كل موديلات Groq وقعت، بيبعت نفس الطلب للاحتياطي اللي له مفتاح:
-- **Gemini:** `npx supabase secrets set GEMINI_API_KEY=...` (المفتاح من aistudio.google.com).
-  الموديل الافتراضي `gemini-3.8-flash`، وتقدر تغيّره بـ `GEMINI_MODEL`.
-- **Cloudflare Workers AI (اختياري):** `CF_ACCOUNT_ID` و`CF_AI_TOKEN` (توكن فيه صلاحية Workers AI)، والموديل بـ `CF_AI_MODEL`.
+بالترتيب:
+- **Cloudflare Workers AI:** `CF_ACCOUNT_ID` و`CF_AI_TOKEN` (توكن فيه صلاحية Workers AI). الموديلات: `CF_AI_MODEL`، وللصور `CF_VISION_MODEL`.
+- **Gemini:** `GEMINI_API_KEY` من aistudio.google.com. الموديلات: `GEMINI_MODEL`.
+- **Requesty:** `REQUESTY_API_KEY` من app.requesty.ai. الموديلات: `REQUESTY_MODELS` (المجاني بس، غيره بيتحاسب).
+- **OpenRouter:** `OPENROUTER_API_KEY` من openrouter.ai/keys. الموديلات: `OPENROUTER_MODELS`.
+- **NVIDIA (للـ evals بس):** `NVIDIA_API_KEY` من build.nvidia.com. بيشتغل حَكَم في الاختبارات. شروطه للتجربة والتقييم مش للإنتاج، فمش بيرد على الطلبة. الموديل: `NVIDIA_MODELS`.
+- **Mistral:** `MISTRAL_API_KEY` من console.mistral.ai. الموديلات: `MISTRAL_MODELS`.
+
+المفاتيح بتتحط من Supabase: Edge Functions ثم Secrets. أي قايمة موديلات بتتكتب مفصولة بفاصلة.
+الباقات المجانية بتاعة Google وRequesty وOpenRouter وMistral ممكن تستخدم الطلبات في التدريب، وده مكتوب في صفحة الخصوصية.
 
 لو مفيش مفتاح احتياطي، كل حاجة بتشتغل زي ما هي على Groq بس. كل مرة الاحتياطي يشتغل بيتكتب في اللوج `llm_fallback`.
 
