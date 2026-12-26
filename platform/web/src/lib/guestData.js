@@ -149,7 +149,34 @@ const CODE_LINES = {
     ]
   }
 };
-const withDetail = (key) => ({ ...LESSONS[key], v: 2, steps: LESSONS[key].steps.map((s, i) => ({ ...s, example: EXAMPLES[key]?.[i] ?? null, code_lines: CODE_LINES[key]?.[i] ?? null })) });
+// The lecture's own sentence, its meaning, and the step's words: [text, meaning, [[term, meaning]]]
+const ENGLISH = {
+  "stack:0": [
+    ["A stack is a linear data structure that follows the LIFO principle: Last In, First Out.", "الـ stack طريقة لترتيب البيانات ورا بعض، وماشية بقاعدة: آخر حاجة دخلت هي أول حاجة تخرج.", [["linear", "ورا بعض في صف واحد"], ["principle", "قاعدة أو مبدأ"]]],
+    ["push(x) adds x to the top, pop() removes and returns the top element", "push بتحط x فوق خالص، و pop بتشيل العنصر اللي فوق وترجّعهولك.", [["removes", "بتشيل"], ["returns", "بترجّع القيمة"]]],
+    ["All of them run in O(1) time.", "كلهم بياخدوا وقت ثابت، مهما كان عدد العناصر.", [["run in", "بتاخد وقت قد إيه"]]],
+  ],
+  "stack:1": [
+    ["A stack can be implemented with an array and an integer top that stores the index of the top element.", "ممكن نبني الـ stack بـ array ومعاها رقم صحيح اسمه top، شايل مكان العنصر اللي فوق.", [["implemented", "اتنفّذ أو اتبنى بالكود"], ["index", "رقم المكان"]]],
+    ["if top == capacity - 1 the stack is full (overflow)", "لو top وصل لآخر مكان، يبقى الـ stack مليان، ودي حالة اسمها overflow.", [["capacity", "أقصى عدد عناصر"], ["overflow", "بتضيف وهو مليان"]]],
+    ["if top == -1 the stack is empty (underflow)", "لو top بيساوي -1 يبقى الـ stack فاضي، ولو شلت منه تبقى underflow.", [["underflow", "بتشيل وهو فاضي"]]],
+  ],
+  "stack:2": [
+    ["push every opening bracket, and on every closing bracket pop and check it matches", "كل قوس بيفتح حطه في الـ stack، وكل قوس بيقفل شيل اللي فوق وشوف هو من نفس النوع ولا لأ.", [["bracket", "قوس"], ["matches", "نفس النوع"]]],
+    ["The expression is balanced if every closing bracket matched and the stack is empty at the end.", "الأقواس تبقى متوازنة لو كل قوس بيقفل لقى شريكه، والـ stack فضي في الآخر.", [["balanced", "متوازن"]]],
+    ["Stacks are also used for undo in editors, the function call stack, and converting infix expressions to postfix.", "وبنستخدمه كمان في زرار التراجع، وفي ترتيب استدعاء الـ functions، وفي تحويل infix لـ postfix.", [["undo", "تراجع عن آخر حاجة"], ["converting", "تحويل"]]],
+  ],
+  "queue:0": [
+    ["A queue is a linear data structure that follows FIFO: First In, First Out.", "الـ queue بيانات ورا بعض، واللي يدخل الأول يخرج الأول.", [["queue", "طابور"]]],
+    ["Elements are added at the rear with enqueue(x) and removed from the front with dequeue().", "العناصر بتتضاف من ورا بـ enqueue، وبتتشال من قدام بـ dequeue.", [["rear", "الآخر، من ورا"], ["front", "الأول، من قدام"]]],
+  ],
+  "queue:1": [
+    ["In an array queue, dequeue leaves empty cells at the start.", "في الـ queue اللي معمول بـ array، كل dequeue بيسيب خانات فاضية في الأول.", [["cells", "خانات"]]],
+    ["The queue is full when (rear + 1) % capacity == front.", "الـ queue يبقى مليان لما المكان اللي بعد rear يطلع هو نفسه front.", [["circular", "دايري، بيلف ويرجع للأول"]]],
+  ],
+};
+const englishOf = (key, i) => { const e = ENGLISH[key]?.[i]; return e ? { en: { text: e[0], ar: e[1] }, terms: e[2].map(([en, ar]) => ({ en, ar })) } : {}; };
+const withDetail = (key) => ({ ...LESSONS[key], v: 3, steps: LESSONS[key].steps.map((s, i) => ({ ...s, ...englishOf(key, i), example: EXAMPLES[key]?.[i] ?? null, code_lines: CODE_LINES[key]?.[i] ?? null })) });
 
 const SUMMARIES = {
   stack: [

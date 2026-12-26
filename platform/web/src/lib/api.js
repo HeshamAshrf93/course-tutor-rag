@@ -264,9 +264,12 @@ export const api = {
   },
   async sections(documentId) {
     if (DEMO) return demo.sections.filter((s) => s.document_id === documentId).map(({ body, ...s }) => s);
-    const { data, error } = await sb.from("sections").select("id,idx,page_from,page_to,chapter").eq("document_id", documentId).order("idx");
+    const rows = (cols) => sb.from("sections").select(cols).eq("document_id", documentId).order("idx");
+    let { data, error } = await rows("id,idx,page_from,page_to,chapter,lessons(title:content->>title)");
+    if (error) ({ data, error } = await rows("id,idx,page_from,page_to,chapter"));   // titles are a nicety: never block the lecture on them
     if (error) throw error;
-    return data;
+    // Parts already explained are listed by what they are about, not only by page numbers.
+    return data.map(({ lessons, ...s }) => ({ ...s, title: (Array.isArray(lessons) ? lessons[0] : lessons)?.title ?? null }));
   },
   async lesson(sectionId) {
     if (DEMO) {

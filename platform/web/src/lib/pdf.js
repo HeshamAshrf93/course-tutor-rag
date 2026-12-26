@@ -9,7 +9,9 @@ const HEAD_PAGES = 12;
 const TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 export const MAX_OCR_PAGES = TOUCH ? 60 : 300;   // photographed pages read per upload (phones are slower and run hot)
 const SECTION_CHARS = 5500;
-const SECTION_PAGES = 4;
+const SECTION_PAGES = 4;       // a part closes after this many pages once it has enough text...
+const SECTION_MIN_CHARS = 3500; // ...so slides with a few words each are explained together, not slide by slide
+const SECTION_MAX_PAGES = 12;
 
 /**
  * Reads a PDF in the student's browser (the file itself never leaves the device)
@@ -125,7 +127,7 @@ function toSections(pages, chapters = [], offset = 0, idxStart = 0, requireText 
     const n = i + 1 + offset;
     if (text.length < 40) return;
     const newChapter = buf && chapters.some((c) => c.page === n);           // never mix two chapters in one part
-    if (buf && (newChapter || buf.length + text.length > SECTION_CHARS || n - from >= SECTION_PAGES)) flush();
+    if (buf && (newChapter || buf.length + text.length > SECTION_CHARS || n - from >= SECTION_MAX_PAGES || (n - from >= SECTION_PAGES && buf.length >= SECTION_MIN_CHARS))) flush();
     if (!from) from = n;
     buf += (buf ? "\n\n" : "") + text;
     last = n;

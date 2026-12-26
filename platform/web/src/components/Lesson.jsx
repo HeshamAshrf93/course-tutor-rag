@@ -39,6 +39,9 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
   const [explainRes, setExplainRes] = useState(null);   // null | "busy" | feedback | {error}
   const [picked, setPicked] = useState(null);
   const [muted, setMuted] = useState(voice.muted);
+  // English help (the lecture's sentence, its meaning, hard words): on by default, remembered on this device.
+  const [english, setEnglish] = useState(() => { try { return localStorage.getItem("mo3ed.english") !== "0"; } catch { return true; } });
+  const toggleEnglish = () => { const on = !english; try { localStorage.setItem("mo3ed.english", on ? "1" : "0"); } catch { /* this visit only */ } setEnglish(on); };
   const [reported, setReported] = useState(false);
   const stage = useRef(null);
   // First-lesson guide: explains the 4 stages once, then never again on this device.
@@ -71,6 +74,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
     try {
       const l = await api.lesson(section.id);
       setLesson(l);
+      if (l.title) setSections((all) => all.map((s) => (s.id === section.id ? { ...s, title: l.title } : s)));
       if (l.check && !l._readOnly) setPhase("predict");
       voice.play("lessonStart");
       stage.current?.focus();
@@ -88,6 +92,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
   function readStep() {
     if (!cur) return;
     const parts = [{ key: "say", text: cur.say }];
+    if (english && cur.en) parts.push({ key: "en", text: cur.en.ar });
     if (cur.example) parts.push({ key: "example", text: cur.example });
     (cur.code_lines ?? []).forEach((l, i) => l.explain && parts.push({ key: `line:${i}`, text: l.explain }));
     // Before read(): a browser that blocks sound until the first click fails at once, and that must win.
@@ -155,7 +160,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
             {groupByChapter(sections).map((g) => {
               const opts = g.items.map(({ s, i }) => (
                 <option key={s.id} value={i}>
-                  {t("lesson.part_opt", { n: i + 1, pages: s.page_to !== s.page_from ? `${s.page_from}–${s.page_to}` : s.page_from })}
+                  {t(s.title ? "lesson.part_named" : "lesson.part_opt", { title: s.title, n: i + 1, pages: s.page_to !== s.page_from ? `${s.page_from}–${s.page_to}` : s.page_from })}
                 </option>
               ));
               return g.chapter ? <optgroup key={g.key} label={g.chapter}>{opts}</optgroup> : opts;
@@ -166,6 +171,12 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
           <span className="toggle-track"><span className="toggle-dot" /></span>
           {muted ? t("lesson.sound_off") : t("lesson.sound_on")}
         </button>
+        {steps.some((s) => s.en || s.terms?.length) && (
+          <button className="toggle" role="switch" aria-checked={english} onClick={toggleEnglish}>
+            <span className="toggle-track"><span className="toggle-dot" /></span>
+            {t("lesson.english_help")}
+          </button>
+        )}
       </div>
 
       {lesson?._readOnly && (
@@ -225,6 +236,18 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
                 {hasVoice
                   ? <button className="ghost small read-btn" onClick={() => { if (reading) { stopReading(); return; } if (muted) { voice.setMuted(false); setMuted(false); } else readStep(); }}>{reading ? `⏹ ${t("lesson.read_stop")}` : `🔊 ${t("lesson.read")}`}</button>
                   : <p className="muted small-text">🔇 {t("lesson.no_voice")}</p>}
+                {english && cur.en && (
+                  <figure className={`lecture-line ${reading === "en" ? "reading" : ""}`}>
+                    <figcaption>📄 {t("lesson.lecture_line")}</figcaption>
+                    <blockquote dir="ltr" lang="en">{cur.en.text}</blockquote>
+                    <p dir={dirOf(cur.en.ar)}><strong>{t("lesson.means")}</strong> {cur.en.ar}</p>
+                  </figure>
+                )}
+                {english && cur.terms?.length > 0 && (
+                  <dl className="lecture-terms" aria-label={t("lesson.terms")}>
+                    {cur.terms.map((x) => <div key={x.en}><dt dir="ltr" lang="en">{x.en}</dt><dd dir={dirOf(x.ar)}>{x.ar}</dd></div>)}
+                  </dl>
+                )}
                 <ul className="board-points">{cur.board.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
                 {cur.example && <div className={`board-example ${reading === "example" ? "reading" : ""}`}><strong>💡 {t("lesson.example")}</strong><p dir={dirOf(cur.example)}>{cur.example}</p></div>}
                 {cur.code_lines
