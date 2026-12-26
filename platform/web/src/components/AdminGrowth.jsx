@@ -26,11 +26,17 @@ export function FraudBadge({ kind, id, fraud: initial }) {
   );
 }
 
+const MAX_OFF = { term: 600, summer: 350, review: 350, bundle3: 1500 };   // the server checks against the real prices
+const offText = (n, percent) => (percent ? (Number(n) >= 100 ? t("disc.free") : `${n}%`) : `${n} ${t("egp")}`);
+const scopeText = (count, category) => `${count ? t(`disc.n.${Math.min(count, 3)}`, { n: count }) : t("disc.n.all")} · ${category ? t(`plan.${category}`) : t("disc.any")}`;
+/** The stored list of plans back to the choice in the form ("" = any). */
+const categoryOf = (plans) => (!plans || plans.length > 2 ? "" : plans.includes("term") ? "term" : plans[0]);
+
 /** Personal discounts the admin gives to people he chooses. */
 export function Discounts() {
   useLang();
   const [rows, setRows] = useState(null);
-  const [f, setF] = useState({ email: "", type: "amount", amount: 100, note: "" });
+  const [f, setF] = useState({ email: "", type: "free", amount: 100, subjects: "1", category: "", note: "" });
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const load = () => api.adminDiscounts().then(setRows).catch(() => setRows([]));
@@ -39,7 +45,8 @@ export function Discounts() {
   async function grant(e) {
     e.preventDefault();
     setBusy(true); setMsg(null);
-    const value = f.type === "percent" ? { percent: Number(f.amount) } : { amount: Number(f.amount) };
+    const value = { ...(f.type === "free" ? { free: true } : f.type === "percent" ? { percent: Number(f.amount) } : { amount: Number(f.amount) }),
+      subjects: f.subjects === "all" ? "all" : Number(f.subjects), category: f.category };
     try { const r = await api.adminAction("admin_discount_grant", { email: f.email.trim(), ...value, note: f.note.trim() }); setMsg({ ok: true, text: r?.waiting_signup ? t("disc.granted_waiting") : t("disc.granted") }); setF({ ...f, email: "", note: "" }); load(); }
     catch (e2) { setMsg({ ok: false, text: errorText(e2) }); }
     finally { setBusy(false); }
@@ -51,27 +58,37 @@ export function Discounts() {
       <p className="muted small-text">{t("disc.lead")}</p>
       <form className="disc-form" onSubmit={grant}>
         <label>{t("disc.email")}<input type="email" required dir="ltr" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
-        <label>{t("disc.type")}<select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value, amount: e.target.value === "percent" ? 30 : 100 })}>
+        <label>{t("disc.type")}<select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value, amount: e.target.value === "percent" ? 30 : 100, subjects: f.subjects === "all" && e.target.value !== "percent" ? "1" : f.subjects })}>
+          <option value="free">{t("disc.type_free")}</option>
           <option value="amount">{t("disc.type_amount")}</option>
           <option value="percent">{t("disc.type_percent")}</option>
         </select></label>
-        <label>{f.type === "percent" ? t("disc.percent") : t("disc.amount")}<input type="number" required min={1} max={f.type === "percent" ? 100 : 100000} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
+        {f.type !== "free" && <label>{f.type === "percent" ? t("disc.percent") : t("disc.amount")}<input type="number" required min={1} max={f.type === "percent" ? 100 : MAX_OFF[f.category || "term"]} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>}
+        <label>{t("disc.subjects")}<select value={f.subjects} onChange={(e) => setF({ ...f, subjects: e.target.value })}>
+          {[1, 2, 3, 4, 5, 6].map((k) => <option key={k} value={k}>{t(`disc.n.${Math.min(k, 3)}`, { n: k })}</option>)}
+          {f.type === "percent" && <option value="all">{t("disc.n.all")}</option>}
+        </select></label>
+        <label>{t("disc.category")}<select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
+          <option value="">{t("disc.any")}</option>
+          {["term", "review", "summer", "bundle3"].map((k) => <option key={k} value={k}>{t(`plan.${k}`)}</option>)}
+        </select></label>
         <label>{t("disc.note")}<input maxLength={200} value={f.note} placeholder={t("disc.note_ph")} onChange={(e) => setF({ ...f, note: e.target.value })} dir="auto" /></label>
         <button className="primary" disabled={busy}>{t("disc.give")}</button>
       </form>
+      <p className="info-strip small">{t("disc.will", { off: offText(f.type === "free" ? 100 : f.amount, f.type !== "amount"), on: scopeText(f.subjects === "all" ? 0 : Number(f.subjects), f.category) })}</p>
       {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "ok" : "err"}>{msg.text}</p>}
       {rows === null ? <p className="muted">{t("loading")}</p> : rows.length === 0 ? <p className="muted">{t("disc.none")}</p> : (
         <div className="table-wrap" tabIndex={0} role="region" aria-label={t("disc.title")}>
           <table className="data-table">
-            <thead><tr><th>{t("disc.student")}</th><th>{t("disc.amount")}</th><th>{t("disc.kind")}</th><th>{t("disc.status")}</th><th>{t("disc.date")}</th><th /></tr></thead>
+            <thead><tr><th>{t("disc.student")}</th><th>{t("disc.off")}</th><th>{t("disc.kind")}</th><th>{t("disc.status")}</th><th>{t("disc.date")}</th><th /></tr></thead>
             <tbody>{rows.map((d) => (
               <tr key={d.id}>
                 <td dir="auto">{d.student?.full_name || "—"}<br /><span className="muted small-text" dir="ltr">{d.email}</span></td>
-                <td>{d.kind === "percent" ? t("disc.pct_every", { n: d.amount }) : `${d.amount} ${t("egp")}`}</td>
+                <td>{offText(d.amount, d.kind.startsWith("percent"))}<br /><span className="muted small-text">{scopeText(d.kind === "percent" ? 0 : d.subjects ?? 1, categoryOf(d.plans))}{d.subjects > 1 && d.status !== "revoked" ? ` · ${t("disc.left", { n: d.left })}` : ""}</span></td>
                 <td>{t(`disc.k.${d.kind}`)}{d.note && d.kind !== "share" ? <span className="muted small-text"> · {d.note}</span> : null}</td>
                 <td><span className={`chip ${d.status === "available" && !d.waiting_signup ? "ok" : ""}`}>{d.waiting_signup && d.status === "available" ? t("disc.s.waiting") : t(`disc.s.${d.status}`)}</span></td>
                 <td>{formatDate(d.created_at)}</td>
-                <td>{d.status === "available" && <button className="link" onClick={async () => { await api.adminAction("admin_discount_revoke", { id: d.id }).catch(() => {}); load(); }}>{t("disc.revoke")}</button>}</td>
+                <td>{d.status === "available" && <button className="link" onClick={async () => { setMsg(null); try { await api.adminAction("admin_discount_revoke", { id: d.id }); setMsg({ ok: true, text: t("disc.revoked_msg") }); } catch (e) { setMsg({ ok: false, text: errorText(e) }); } load(); }}>{t("disc.revoke")}</button>}</td>
               </tr>))}
             </tbody>
           </table>

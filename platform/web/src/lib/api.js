@@ -349,7 +349,8 @@ export const api = {
     return call("pay", { action, ...args });
   },
   async adminDiscounts() {
-    if (DEMO) return [];
+    if (DEMO) return [{ id: "d1", kind: "percent_once", amount: 100, plans: ["term", "upgrade"], batch: "b1", subjects: 3, left: 2, status: "available", note: "", created_at: new Date().toISOString(), email: "student1@example.com", student: { full_name: "طالب تجريبي" } },
+      { id: "d2", kind: "percent", amount: 30, plans: null, subjects: 1, left: 1, status: "available", note: "", created_at: new Date().toISOString(), email: "student2@example.com", student: { full_name: "طالبة تجريبية" } }];
     return (await call("pay", { action: "admin_discounts" })).discounts ?? [];
   },
   async evals(action, args = {}) {
@@ -400,6 +401,13 @@ export const api = {
     }
     const { data, error } = await sb.rpc("admin_live");
     if (error) throw new Error("forbidden");
+    return data;
+  },
+  /** The rows behind one dashboard number. */
+  async adminKpiRows(key, days = 30) {
+    if (DEMO) return demoKpiRows(key);
+    const { data, error } = await sb.rpc("admin_kpi_rows", { p_key: key, p_days: days });
+    if (error) throw new Error(/forbidden/.test(error.message) ? "forbidden" : "upstream");
     return data;
   },
   async amAdmin() {
@@ -857,6 +865,20 @@ async function claim(force) {
   });
   if (error) return "ok"; // never lock a student out on a network hiccup; RLS on the server still enforces the rules
   return typeof data === "string" ? data : "ok";
+}
+
+/** Made-up rows for the demo dashboard. */
+function demoKpiRows(key) {
+  const ago = (d) => new Date(Date.now() - d * 864e5).toISOString();
+  const st = [1, 2, 3, 4].map((i) => ({ name: `طالب تجريبي ${i}`, email: `student${i}@example.com`, university: i % 2 ? "جامعة سوهاج" : "جامعة أسيوط" }));
+  if (["revenue", "new_subs", "net"].includes(key)) return { type: "payments", total: 4, rows: st.map((s, i) => ({ ...s, subject: "Data Structures", plan: i ? "term" : "review", amount: i ? 600 - i * 100 : 350, price: i ? 600 : 350, at: ago(i * 3) })) };
+  if (["ai_cost", "ai_today", "lessons_today"].includes(key)) return { type: "usage", total: 4, rows: st.map((s, i) => ({ ...s, lessons: 30 - i * 6, questions: 12 - i * 2, cost: 13 - i * 2.5 })) };
+  if (["online", "active_today", "active_7d"].includes(key)) return { type: "active", total: key === "online" ? 2 : 4, rows: st.slice(0, key === "online" ? 2 : 4).map((s, i) => ({ ...s, last_seen: ago(i / 12), days: 6 - i })) };
+  if (key.startsWith("visitors")) {
+    const rows = Array.from({ length: key === "visitors_today" ? 1 : 7 }, (_, i) => ({ day: ago(i).slice(0, 10), visitors: 12 - i, signed_in: 4 }));
+    return { type: "visitors", total: 12, signed_in: 4, anonymous: 8, new: 7, returning: 5, rows };
+  }
+  return { type: "students", total: 4, rows: st.map((s, i) => ({ ...s, joined: ago(i + 1), trial_ends: ago(i - 6), lessons: 9 - i * 2, paid: key === "subscribed" || (key !== "trial_now" && i === 0) })) };
 }
 
 async function call(fn, body) {

@@ -3,6 +3,7 @@ import { Assistant, Discounts, ExamBank, FraudBadge, ShareClaims, TermDates } fr
 import Evals from "./Evals.jsx";
 import Crm from "./Crm.jsx";
 import SendList from "./SendList.jsx";
+import KpiDetail, { KpiCard } from "./KpiDetail.jsx";
 import AdminToday from "./AdminToday.jsx";
 import { api, errorText, GUEST } from "../lib/api.js";
 import { getLang, t, useLang } from "../lib/i18n.js";
@@ -21,15 +22,8 @@ function trend(cur, prev) {
   return Math.round(((cur - prev) / prev) * 100);
 }
 
-function Kpi({ icon, label, value, delta, note }) {
-  return (
-    <div className="kpi">
-      <div className="kpi-head"><span>{label}</span><Icon name={icon} /></div>
-      <div className="kpi-value">{value}</div>
-      {delta != null && <span className={`delta ${delta >= 0 ? "up" : "down"}`}>{delta >= 0 ? "↑" : "↓"} {Math.abs(delta)}%</span>}
-      <span className="muted small-text">{note ?? t("owner.vs_prev")}</span>
-    </div>
-  );
+function Kpi({ icon, note, ...rest }) {
+  return <KpiCard {...rest} icon={<Icon name={icon} />} note={note ?? t("owner.vs_prev")} />;
 }
 
 const AREAS = GUEST ? ["home", "students", "content", "quality"] : ["home", "students", "money", "content", "quality"];
@@ -42,6 +36,7 @@ export default function Admin() {
   const [days, setDays] = useState(30);
   const [ov, setOv] = useState(null);
   const [name, setName] = useState("");
+  const [detail, setDetail] = useState(null);   // the number whose rows are open
   const [area, setArea] = useState(() => { try { const x = sessionStorage.getItem("mo3ed.dash"); return AREAS.includes(x) ? x : "home"; } catch { return "home"; } });
   const [seg, setSeg] = useState(null);      // group preselected in the send list
   const [crm, setCrm] = useState(null);
@@ -58,6 +53,7 @@ export default function Admin() {
   const hour = new Date().getHours();
   const go = (k) => { setArea(k); try { sessionStorage.setItem("mo3ed.dash", k); } catch { /* fine */ } window.scrollTo(0, 0); };
   const send = (s) => { setSeg(s); go("students"); setTimeout(() => document.getElementById("send-list")?.scrollIntoView({ block: "start" }), 60); };
+  const show = (key, label, value, facts) => setDetail({ key, label, value, facts, days: ov?.days ?? days });
   const net = ov ? ov.revenue - ov.ai_cost - ov.university_share : null;
 
   return (
@@ -87,20 +83,21 @@ export default function Admin() {
         <AdminToday rows={crm} pending={GUEST ? 0 : ov?.pending_payments ?? 0} onGo={go} onSend={GUEST ? null : send} />
         {ov && <>
           <div className="kpi-grid">
-            {!GUEST && <Kpi icon="wallet" label={t("owner.revenue")} value={egp(ov.revenue)} delta={trend(ov.revenue, ov.revenue_prev)} />}
-            <Kpi icon="userPlus" label={t("owner.new_subs")} value={n(ov.new_subs)} delta={trend(ov.new_subs, ov.new_subs_prev)} />
-            <Kpi icon="book" label={t("owner.trial_now")} value={n(ov.trial_now)} delta={trend(ov.trial_now, ov.trial_now_prev)} />
-            <Kpi icon="funnel" label={t("owner.conversion")} value={ov.conversion == null ? "—" : `${ov.conversion}%`}
+            {!GUEST && <Kpi icon="wallet" label={t("owner.revenue")} value={egp(ov.revenue)} onOpen={() => show("revenue", t("owner.revenue"), egp(ov.revenue))} delta={trend(ov.revenue, ov.revenue_prev)} />}
+            <Kpi icon="userPlus" label={t("owner.new_subs")} value={n(ov.new_subs)} onOpen={() => show("new_subs", t("owner.new_subs"), n(ov.new_subs))} delta={trend(ov.new_subs, ov.new_subs_prev)} />
+            <Kpi icon="book" label={t("owner.trial_now")} value={n(ov.trial_now)} onOpen={() => show("trial_now", t("owner.trial_now"), n(ov.trial_now))} delta={trend(ov.trial_now, ov.trial_now_prev)} />
+            <Kpi icon="funnel" label={t("owner.conversion")} onOpen={() => show("conversion", t("owner.conversion"), ov.conversion == null ? "—" : `${ov.conversion}%`)} value={ov.conversion == null ? "—" : `${ov.conversion}%`}
               delta={ov.conversion != null && ov.conversion_prev != null ? ov.conversion - ov.conversion_prev : null} />
-            {!GUEST && <Kpi icon="chip" label={t("owner.ai_cost")} value={egp(ov.ai_cost)} delta={trend(ov.ai_cost, ov.ai_cost_prev)} note={t("owner.estimate")} />}
-            {!GUEST && <Kpi icon="bars" label={t("owner.net")} value={egp(net)} note={t("owner.net_note")} />}
+            {!GUEST && <Kpi icon="chip" label={t("owner.ai_cost")} value={egp(ov.ai_cost)} onOpen={() => show("ai_cost", t("owner.ai_cost"), egp(ov.ai_cost))} delta={trend(ov.ai_cost, ov.ai_cost_prev)} note={t("owner.estimate")} />}
+            {!GUEST && <Kpi icon="bars" label={t("owner.net")} value={egp(net)}
+              onOpen={() => show("net", t("owner.net"), egp(net), [[t("owner.revenue"), egp(ov.revenue)], [t("owner.ai_cost"), `− ${egp(ov.ai_cost)}`], [t("kd.uni_share"), `− ${egp(ov.university_share)}`]])} note={t("owner.net_note")} />}
           </div>
           <div className="chart-row">
             <section className="card" aria-labelledby="fun-h">
               <h2 id="fun-h" className="card-title"><Icon name="funnel" /> {t("owner.funnel")}</h2>
-              <Funnel label={t("owner.funnel")} steps={[
-                { label: t("owner.f_signed"), value: ov.funnel.signed }, { label: t("owner.f_started"), value: ov.funnel.started },
-                { label: t("owner.f_trial"), value: ov.funnel.trial_done }, { label: t("owner.f_subscribed"), value: ov.funnel.subscribed }]} />
+              <Funnel label={t("owner.funnel")} onOpen={(x) => show(x.key, x.label, n(x.value))} steps={[
+                { key: "signed", label: t("owner.f_signed"), value: ov.funnel.signed }, { key: "started", label: t("owner.f_started"), value: ov.funnel.started },
+                { key: "trial_done", label: t("owner.f_trial"), value: ov.funnel.trial_done }, { key: "subscribed", label: t("owner.f_subscribed"), value: ov.funnel.subscribed }]} />
               <p className="info-strip small">{t("owner.f_note", { pct: ov.funnel.trial_done ? Math.round((100 * ov.funnel.subscribed) / ov.funnel.trial_done) : 0, a: ov.funnel.subscribed, b: ov.funnel.trial_done })}</p>
             </section>
             <section className="card" aria-labelledby="al-h">
@@ -114,7 +111,7 @@ export default function Admin() {
             </section>
           </div>
         </>}
-        <Live />
+        <Live onOpen={show} />
         {!GUEST && <Assistant onChanged={() => { setTick((n) => n + 1); loadOv(); }} />}
       </>}
 
@@ -172,14 +169,15 @@ export default function Admin() {
         {ov && <section className="card" aria-labelledby="hl-h">
               <h2 id="hl-h" className="card-title"><Icon name="pulse" /> {t("owner.health")}</h2>
               <div className="kpi-grid mini">
-                <Kpi icon="db" label={t("owner.ai_today")} value={n(ov.health.ai_today)} note={t("owner.ai_today_note")} />
-                <Kpi icon="play" label={t("owner.lessons_today")} value={n(ov.health.lessons_today)} note={" "} />
+                <Kpi icon="db" label={t("owner.ai_today")} value={n(ov.health.ai_today)} onOpen={() => show("ai_today", t("owner.ai_today"), n(ov.health.ai_today))} note={t("owner.ai_today_note")} />
+                <Kpi icon="play" label={t("owner.lessons_today")} value={n(ov.health.lessons_today)} onOpen={() => show("lessons_today", t("owner.lessons_today"), n(ov.health.lessons_today))} note={" "} />
               </div>
               <Meter label={t("owner.db")} value={ov.health.db_bytes} max={500 * MB} text={`${Math.round(ov.health.db_bytes / MB)} / 500 MB`} />
               <Meter label={t("owner.storage")} value={ov.health.receipts_bytes} max={1024 * MB} text={`${Math.round(ov.health.receipts_bytes / MB)} MB / 1 GB`} />
             </section>}
       </>}
       </div>
+      {detail && <KpiDetail key={detail.key} item={detail} onClose={() => setDetail(null)} />}
     </main>
   );
 }
@@ -303,7 +301,7 @@ function StudentTools({ crm, crmErr, reloadCrm }) {
 
 
 /** Live: students on the platform right now (refreshes every 30 seconds), who opened it today, and site visitors. */
-function Live() {
+function Live({ onOpen }) {
   useLang();
   const [d, setD] = useState(null);
   const [err, setErr] = useState("");
@@ -324,10 +322,10 @@ function Live() {
       {!d ? (!err && <p className="muted">{t("loading")}</p>) : (
         <>
           <div className="kpi-grid">
-            <div className="kpi"><div className="kpi-head"><span>{t("live.now")}</span><span className="live-dot" aria-hidden="true" /></div><div className="kpi-value" aria-live="polite">{num(d.online_now)}</div><span className="muted small-text">{t("live.now_note")}</span></div>
-            <div className="kpi"><div className="kpi-head"><span>{t("live.today")}</span><Icon name="users" /></div><div className="kpi-value">{num(d.active_today)}</div><span className="muted small-text">{t("live.week", { n: num(d.active_7d) })}</span></div>
-            <div className="kpi"><div className="kpi-head"><span>{t("live.visitors_today")}</span><Icon name="trend" /></div><div className="kpi-value">{num(d.visitors_today)}</div><span className="muted small-text">{t("live.visitors_note")}</span></div>
-            <div className="kpi"><div className="kpi-head"><span>{t("live.visitors_range")}</span><Icon name="bars" /></div><div className="kpi-value">{num(d.visitors_7d)}</div><span className="muted small-text">{t("live.visitors_30", { n: num(d.visitors_30d) })}</span></div>
+            <KpiCard label={t("live.now")} value={num(d.online_now)} icon={<span className="live-dot" aria-hidden="true" />} note={t("live.now_note")} live onOpen={() => onOpen("online", t("live.now"), num(d.online_now))} />
+            <KpiCard label={t("live.today")} value={num(d.active_today)} icon={<Icon name="users" />} note={t("live.week", { n: num(d.active_7d) })} onOpen={() => onOpen("active_today", t("live.today"), num(d.active_today))} />
+            <KpiCard label={t("live.visitors_today")} value={num(d.visitors_today)} icon={<Icon name="trend" />} note={t("live.visitors_note")} onOpen={() => onOpen("visitors_today", t("live.visitors_today"), num(d.visitors_today))} />
+            <KpiCard label={t("live.visitors_range")} value={num(d.visitors_7d)} icon={<Icon name="bars" />} note={t("live.visitors_30", { n: num(d.visitors_30d) })} onOpen={() => onOpen("visitors_7d", t("live.visitors_range"), num(d.visitors_7d))} />
           </div>
           <h3>{t("live.chart")}</h3>
           <ul className="mini-bars" aria-label={t("live.chart")}>
