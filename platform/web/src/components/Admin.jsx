@@ -3,6 +3,7 @@ import { Assistant, Discounts, ExamBank, FraudBadge, ShareClaims, TermDates } fr
 import Evals from "./Evals.jsx";
 import Crm from "./Crm.jsx";
 import SendList from "./SendList.jsx";
+import AutoEmails from "./AutoEmails.jsx";
 import KpiDetail, { KpiCard } from "./KpiDetail.jsx";
 import AdminToday from "./AdminToday.jsx";
 import { api, errorText, GUEST } from "../lib/api.js";
@@ -117,6 +118,7 @@ export default function Admin() {
 
       {area === "students" && <>
         {crm && !GUEST && <SendList rows={crm} start={seg} onChanged={loadCrm} />}
+        {!GUEST && <AutoEmails />}
         <StudentTools crm={crm} crmErr={crmErr} reloadCrm={loadCrm} />
       </>}
 

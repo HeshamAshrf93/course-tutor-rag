@@ -34,3 +34,7 @@ verify_jwt = false
 # Google Calendar fetches this with no login; the feed token in ?t= is the secret.
 [functions.calendar]
 verify_jwt = false
+
+# The daily job (random key), the admin (checked inside) and one-click unsubscribe from mail apps.
+[functions.emails]
+verify_jwt = false
