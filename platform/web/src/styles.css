@@ -698,7 +698,11 @@ button.subject-card:hover { border-color: var(--primary); transform: translateY(
 @media (max-width: 760px) { .disc-form { grid-template-columns: 1fr; } }
 
 /* calendar sync */
-.cal-sync .admin-actions { flex-wrap: wrap; }
+.cal-exams { list-style: none; margin: 0 0 12px; padding: 0; }
+.cal-exams li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.cal-sync .admin-actions { flex-wrap: wrap; margin-bottom: 12px; }
+.cal-sync label.inline { white-space: nowrap; }
+.cal-sync label.inline select { width: auto; }
 .cal-sync a.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; padding: 8px 16px; }
 .cal-notes { margin: 8px 0 0; padding-inline-start: 18px; display: grid; gap: 4px; }
 

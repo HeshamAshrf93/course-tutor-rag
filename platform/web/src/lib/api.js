@@ -679,6 +679,14 @@ export const api = {
     if (error) throw new Error("upstream");
     return data;
   },
+  /** Every exam the student still has ahead, in all their subjects (row level security limits it to their own). */
+  async upcomingExams() {
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+    if (DEMO) return demo.assessments.filter((a) => a.due_date >= today).sort((a, b) => a.due_date.localeCompare(b.due_date));
+    const { data, error } = await sb.from("assessments").select("id,subject_id,course_id,kind,title,due_date").gte("due_date", today).order("due_date").limit(20);
+    if (error) throw new Error("upstream");
+    return data;
+  },
   async assessment(id) {
     if (DEMO) return demo.assessments.find((a) => a.id === id) ?? null;
     const { data } = await sb.from("assessments").select("*").eq("id", id).maybeSingle();
