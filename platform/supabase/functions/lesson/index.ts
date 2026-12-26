@@ -15,7 +15,7 @@ function before<T>(started: number, work: Promise<T>): Promise<T> {
 
 async function build(section: any): Promise<{ lesson: any; model: string }> {
   const prompt = `الجزء ده من صفحة ${section.page_from} لصفحة ${section.page_to}.\n${asMaterial(section.body)}`;
-  const { data, model } = await llmJson(SYSTEM, prompt, 3000);
+  const { data, model } = await llmJson(SYSTEM, prompt, 3000, "text", "low");
   return { lesson: validate(data, section.page_from, section.page_to), model };
 }
 

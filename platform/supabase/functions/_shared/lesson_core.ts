@@ -110,7 +110,7 @@ function englishOf(raw: any, material: string, seen: Set<string>) {
  *  so each request stays inside the provider's per-minute limits, and a failure here never costs the student the lesson. */
 export async function addDetail(lesson: any, material: string) {
   const outline = lesson.steps.map((s: any, n: number) => ({ n, say: s.say, heading: s.board?.heading, code: s.board?.code ?? null }));
-  const { data } = await llmJson(DETAIL_SYSTEM, `${asMaterial(material)}\n<lesson>\n${JSON.stringify(outline).replaceAll("<", "\\u003c")}\n</lesson>`, 3800);
+  const { data } = await llmJson(DETAIL_SYSTEM, `${asMaterial(material)}\n<lesson>\n${JSON.stringify(outline).replaceAll("<", "\\u003c")}\n</lesson>`, 3800, "text", "low");
   const got = new Map<number, any>((Array.isArray(data?.steps) ? data.steps : []).map((x: any) => [Number(x?.n), x]));
   const seen = new Set<string>();
   const steps = lesson.steps.map((s: any, n: number) => ({ ...s, ...englishOf(got.get(n), material, seen), example: str(got.get(n)?.example, 700) || null,

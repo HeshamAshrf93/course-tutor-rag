@@ -101,7 +101,7 @@ async function runCase(suite: Suite, c: any, ctx: any): Promise<{ pass: boolean;
   }
   if (suite === "lesson") {
     const [from, to] = c.pages;
-    const { data, model } = await llmJson(LESSON_SYSTEM, `الجزء ده من صفحة ${from} لصفحة ${to}.\n${asMaterial(c.text)}`, 3000);
+    const { data, model } = await llmJson(LESSON_SYSTEM, `الجزء ده من صفحة ${from} لصفحة ${to}.\n${asMaterial(c.text)}`, 3000, "text", "low");
     const lesson: any = await addDetail(validate(data, from, to), c.text);
     const { data: j, model: judge } = await llmJson(JUDGE_LESSON, `${asMaterial(c.text)}\n<lesson>\n${JSON.stringify(lesson)}\n</lesson>`, 1200, "judge");
     const needsViz = /stack|queue/i.test(c.text);
