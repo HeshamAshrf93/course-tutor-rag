@@ -7,19 +7,22 @@ const PER_STEP = 4;   // more than this in one step reads like a dictionary; the
 
 type Found = { term: string; key: string; end: number; explained: boolean };
 
+/** "Nodes" and "node" are one term: explained once. */
+export const termKey = (term: string) => term.toLowerCase().replace(/([^s])s$/, (m, c) => (term.length > 3 ? c : m));
+
 /** English terms in one text, in order. Skips single letters, calls like push(x), names with _ or digits, and whole English sentences. */
 export function termsIn(text: string): Found[] {
   const out: Found[] = [];
   for (const m of text.matchAll(/[A-Za-z][A-Za-z0-9_+#'’-]*(?: [A-Za-z][A-Za-z0-9_+#'’-]*)*/g)) {
     const term = m[0], start = m.index!, end = start + term.length, before = text.slice(0, start), after = text.slice(end);
     if (term.length < 2 || /[\d_]/.test(term) || term.split(" ").length > 4) continue;
-    if (/^[(\[]/.test(after) || /^\s?[=+*/%<>]/.test(after) || /[=+*/<>.]\s?$/.test(before)) continue;   // code or an equation
+    if (/^[(\[]/.test(after) || /^\s?[=+*/%<>]/.test(after) || /^\s?[-−]\s?[A-Za-z0-9(]/.test(after) || /[=+*/<>.]\s?\(*\s?$/.test(before) || /[A-Za-z0-9)]\s?[-−]\s?\(*$/.test(before)) continue;   // code or an equation
     const explained =
       /^\s?[،,:]?\s?(?:و?(?:يعني|معناه|معناها)|اللي (?:هو|هي)|أي)\s/.test(after) ||        // loop، يعني التكرار
       new RegExp(`^\\s?\\((?=[^)]*${AR.source})`).test(after) ||                              // loop (التكرار)
       (/[\u0600-\u06FF]\s?(?:الـ?\s?)?\(\s?(?:الـ?\s?)?$/.test(before) && /^\s?\)/.test(after)) ||   // التكرار (loop)
       (/[\u0600-\u06FF]\s?،?\s?يعني (?:الـ?\s?)?$/.test(before) && /^\s?(?:[.،,!؟?)]|$)/.test(after));   // آخر واحد دخل يطلع الأول، يعني LIFO.
-    out.push({ term, key: term.toLowerCase(), end, explained });
+    out.push({ term, key: termKey(term), end, explained });
   }
   return out;
 }
@@ -41,7 +44,7 @@ export function cleanMeaning(raw: unknown): string {
   return x && x.length <= 70 && AR.test(x) && !/[()<>{}\[\]]/.test(x) ? x : "";
 }
 
-/** Adds the meanings to the steps' text. `meanings` is keyed by the lower-case term. */
+/** Adds the meanings to the steps' text. `meanings` is keyed by termKey(). */
 export function explainTerms(says: string[], meanings: Map<string, string>): string[] {
   const done = new Set<string>();
   return says.map((say) => {
