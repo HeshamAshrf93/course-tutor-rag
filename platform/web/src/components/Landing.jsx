@@ -80,6 +80,12 @@ const jump = (id) => {
   el?.focus({ preventScroll: true });
 };
 
+/** "100+": rounded down, so what we say is always true (104 → 100+, 25 → 25+, 1,234 → 1,200+). */
+export const atLeast = (v) => {
+  const n = Number(v) || 0, step = n < 100 ? 5 : n < 1000 ? 10 : 100;
+  return n < 5 ? String(n) : `${(Math.floor(n / step) * step).toLocaleString("en-US")}+`;
+};
+
 /** Real totals from the database. The row keeps its place while loading, and goes away if they can't be read. */
 function Stats({ c }) {
   const [d, setD] = useState(undefined);
@@ -87,7 +93,7 @@ function Stats({ c }) {
   if (d === null) return null;
   return (
     <dl className="land-stats" aria-label={c.statsLabel} aria-busy={!d}>
-      {["visitors", "students", "lessons"].map((k) => <div key={k}><dt>{c.stats[k]}</dt><dd>{d ? Number(d[k]).toLocaleString("en-US") : "\u00a0"}</dd></div>)}
+      {["visitors", "students", "lessons"].map((k) => <div key={k}><dt>{c.stats[k]}</dt><dd>{d ? <bdi dir="ltr">{atLeast(d[k])}</bdi> : "\u00a0"}</dd></div>)}
     </dl>
   );
 }
