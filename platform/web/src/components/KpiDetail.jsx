@@ -33,6 +33,36 @@ const COLS = {
   visitors: [["day", (r) => day(`${r.day}T12:00:00`)], ["visitors", (r) => num(r.visitors)], ["signed_in", (r) => num(r.signed_in)], ["anonymous", (r) => num(r.visitors - r.signed_in)]],
 };
 
+/** Which signed-up students are behind a visitor number, with the days they came. Visitors without an account have no name. */
+function VisitStudents({ kpi }) {
+  const [rows, setRows] = useState(null);
+  const [pick, setPick] = useState("");
+  const [err, setErr] = useState("");
+  useEffect(() => { let off = false; api.adminVisitStudents(kpi).then((x) => !off && setRows(x)).catch((e) => !off && setErr(errorText(e))); return () => { off = true; }; }, [kpi]);
+  const days = [...new Set((rows ?? []).flatMap((r) => r.days))].sort().reverse();
+  const shown = (rows ?? []).filter((r) => !pick || r.days.includes(pick));
+  return (
+    <section aria-labelledby="kd-vs">
+      <h4 id="kd-vs">{t("kd.vs_title")}{rows && <> (<bdi>{shown.length}</bdi>)</>}</h4>
+      <p className="muted small-text">{t("kd.vs_note")}</p>
+      {err ? <p className="err" role="alert">{err}</p> : !rows ? <p className="muted" role="status">{t("loading")}</p> : rows.length === 0 ? <p className="muted">{t("kd.vs_empty")}</p> : (
+        <>
+          {days.length > 1 && <label className="inline">{t("kd.day")}
+            <select value={pick} onChange={(e) => setPick(e.target.value)}><option value="">{t("kd.all_days")}</option>{days.map((d) => <option key={d} value={d}>{day(`${d}T12:00:00`)}</option>)}</select>
+          </label>}
+          <div className="table-wrap" tabIndex={0} role="region" aria-labelledby="kd-vs">
+            <table className="data-table">
+              <thead><tr>{["student", "university", "came_on"].map((k) => <th key={k} scope="col">{t(`kd.${k}`)}</th>)}</tr></thead>
+              <tbody>{shown.map((r) => <tr key={r.email}><td><Who r={r} /></td><td><span dir="auto">{r.university || "—"}</span></td>
+                <td>{r.days.map((d) => new Date(`${d}T12:00:00`).toLocaleDateString(loc(), { day: "numeric", month: "short" })).join("، ")}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 /** The data behind a number: { key, label, value, days, facts: [[label, value]] }. */
 export default function KpiDetail({ item, onClose }) {
   useLang();
@@ -64,6 +94,7 @@ export default function KpiDetail({ item, onClose }) {
               <tbody>{d.rows.map((r, i) => <tr key={i}>{cols.map(([k, cell]) => <td key={k}>{cell(r)}</td>)}</tr>)}</tbody>
             </table>
           </div>
+          {d.type === "visitors" && <VisitStudents kpi={item.key} />}
           {d.type !== "visitors" && d.total > d.rows.length && <p className="muted small-text">{t("kd.first", { n: d.rows.length, total: d.total })}</p>}
         </>
       )}
