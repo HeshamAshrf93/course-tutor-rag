@@ -1,6 +1,6 @@
 // Lesson generation core (prompt + validation). Used by the lesson function and the evals.
 import { asMaterial, LlmError, llmJson, str } from "./common.ts";
-import { cleanMeaning, explainTerms, unexplained } from "./terms.ts";
+import { cleanMeaning, explainTerms, termKey, unexplained } from "./terms.ts";
 import { VIZ_SPEC, cleanViz } from "./viz.ts";
 
 export const LESSON_SYSTEM = `انت "مُعيد"، معيد جامعي مصري بيشرح لطالب ماتريال المحاضرة بتاعته خطوة بخطوة.
@@ -125,11 +125,11 @@ export async function addDetail(lesson: any, material: string) {
   const meanings = new Map<string, string>();
   const learn = (list: unknown, only?: Set<string>) => {
     for (const x of Array.isArray(list) ? list.slice(0, 40) : []) {
-      const key = str((x as any)?.en, 60).toLowerCase(), ar = cleanMeaning((x as any)?.ar);
-      if (ar && !meanings.has(key) && (!only || only.has(key))) meanings.set(key, ar);
+      const key = termKey(str((x as any)?.en, 60)), ar = cleanMeaning((x as any)?.ar);
+      if (ar && key && !ar.toLowerCase().includes(key) && !meanings.has(key) && (!only || only.has(key))) meanings.set(key, ar);
     }
   };
-  const asked = new Set(wanted.map((t) => t.toLowerCase()));
+  const asked = new Set(wanted.map(termKey));
 
   const data = await ask(outline, wanted);
   const got = byStep(data), seen = new Set<string>();
@@ -140,7 +140,7 @@ export async function addDetail(lesson: any, material: string) {
 
   const noCode = steps.flatMap((s: any, n: number) => (s.board?.code && !s.code_lines ? [n] : []));
   const noExample = steps.some((s: any) => s.example) ? [] : steps.map((_: any, n: number) => n).slice(steps.length > 1 ? 1 : 0, 3);
-  const noMeaning = wanted.filter((t) => !meanings.has(t.toLowerCase()));
+  const noMeaning = wanted.filter((t) => !meanings.has(termKey(t)));
   if (noCode.length || noExample.length || noMeaning.length) {
     try {
       const need = new Set<number>([...noCode, ...noExample]);
