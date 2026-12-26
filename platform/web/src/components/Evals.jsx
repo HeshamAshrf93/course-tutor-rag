@@ -25,8 +25,13 @@ export default function Evals() {
     try {
       let { run: r } = await api.evals("start", { suite });
       setActive((a) => ({ ...a, [suite]: r }));
+      let waits = 0;
       while (r.status === "running" && !stop.current) {
-        r = (await api.evals("step", { run_id: r.id })).run;
+        const res = await api.evals("step", { run_id: r.id, last_try: waits >= 4 });
+        r = res.run;
+        // The free models are busy: wait for their minute limit to reset, then try the same case again.
+        waits = res.wait ? waits + 1 : 0;
+        if (res.wait) await new Promise((ok) => setTimeout(ok, res.wait * 1000));
         setActive((a) => ({ ...a, [suite]: r }));
       }
     } catch (e) { setErr(errorText(e)); }
