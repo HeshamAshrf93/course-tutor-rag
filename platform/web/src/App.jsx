@@ -15,6 +15,7 @@ import Profile from "./components/Profile.jsx";
 import SnapPage from "./components/SnapPage.jsx";
 import UploadStatus from "./components/UploadStatus.jsx";
 import { PROFESSORS } from "./lib/features.js";
+import Unsubscribe from "./components/Unsubscribe.jsx";
 import Landing from "./components/Landing.jsx";
 import AccountMenu from "./components/AccountMenu.jsx";
 import { DASHBOARD, STUDENT_SITE } from "./lib/host.js";
@@ -35,6 +36,7 @@ const parseHash = () => {
   if (h === "#/snap") return { page: "snap" };
   if (h === "#/teach") return { page: "teach" };
   if ((m = h.match(/^#\/teach\/([0-9a-f-]{36})$/))) return { page: "teach", id: m[1] };
+  if ((m = h.match(/^#\/unsubscribe\/([0-9a-f]{48})$/))) return { page: "unsubscribe", id: m[1] };
   if (h === "#/login" || h === "#/signup") return { page: h.slice(2) };
   if (h === "#/privacy" || h === "#/terms") return { page: h.slice(2) };
   return { page: "home" };
@@ -108,6 +110,7 @@ export default function App() {
   const skip = <a href="#main" className="skip" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>{t("nav.skip")}</a>;
 
   if (route.page === "privacy" || route.page === "terms") return <>{skip}<Legal page={route.page} onBack={() => go("")} /></>;
+  if (route.page === "unsubscribe") return <>{skip}<Unsubscribe token={route.id} onHome={() => go("")} /></>;
   if (user === undefined) return null;
   // Visitors get the public home page; a sign-in problem, a password reset or a deep link goes to the form.
   if (!user && !recovery && !notice && !DASHBOARD && route.page === "home") return <>{skip}<Landing /></>;

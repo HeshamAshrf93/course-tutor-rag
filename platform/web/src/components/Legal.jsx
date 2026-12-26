@@ -1,7 +1,7 @@
 import { getLang, t, useLang } from "../lib/i18n.js";
 import { LangSwitch, Logo } from "./Brand.jsx";
 
-const UPDATED = "2026-12-01";
+const UPDATED = "2026-12-26";
 const CONTACT = "heshamashrf28@gmail.com";
 
 /* Plain-language policies. Not legal advice: review with a lawyer before signing university contracts. */
@@ -15,7 +15,7 @@ const DOCS = {
         ["بنستخدمها في إيه", "عشان نشرحلك ونجاوب أسئلتك من محاضراتك، ونأكد الدفع، ونطبّق قاعدة جهاز واحد في المرة، ونحسّن جودة الشرح، ونتواصل معاك على واتساب أو الإيميل بخصوص حسابك واشتراكك. مش بنبيع بياناتك لأي حد، ومش بنستخدمها في إعلانات."],
         ["الذكاء الاصطناعي", "النص اللي بتسأل عنه بيتبعت لمزوّد نموذج ذكاء اصطناعي عشان يطلع الشرح، وبيتبعت بس الجزء اللازم للسؤال. الأساسي Groq، ولو مشغول بنستخدم Cloudflare أو Google أو Requesty أو OpenRouter أو Mistral. بعض المزوّدين الاحتياطيين ممكن يستخدموا النص لتحسين نماذجهم، فما ترفعش محاضرات فيها بيانات شخصية أو سرية. الشرح ممكن يغلط، فراجع دايماً على المحاضرة نفسها، والصفحة مكتوبة جنب كل جملة."],
         ["مين يشوف بياناتك", "إنت بس. فريق المنصة بيشوف طلبات الدفع وبيانات الحساب عشان يراجعها. لو اشتركت عن طريق كلية أو دكتور، الدكتور بيشوف إحصائيات استخدامك للمادة دي (زي عدد الدروس ونسبة الإجابات الصح)، ومش بيشوف أسئلتك الشخصية."],
-        ["التخزين والأمان", "البيانات متخزنة عند Supabase بتشفير أثناء النقل، وكل طالب ميقدرش يوصل غير لبياناته. بنحتفظ بالبيانات طول ما حسابك شغال، ولما تطلب مسحه بنمسحها خلال 30 يوم، ما عدا سجلات الدفع اللي القانون بيطلب نحتفظ بيها."],
+        ["التخزين والأمان", "البيانات متخزنة عند Supabase بتشفير أثناء النقل، وكل طالب ميقدرش يوصل غير لبياناته. بنحتفظ بالبيانات طول ما حسابك شغال، ولما تطلب مسحه بنمسحها خلال 30 يوم، ما عدا سجلات الدفع اللي القانون بيطلب نحتفظ بيها. رسايل التذكير بتتبعت عن طريق Resend، وبيوصله إيميلك واسمك الأول بس، وتقدر توقفها من أي رسالة."],
         ["حقوقك", "من حقك تعرف إحنا محتفظين بإيه عنك، وتصححه، وتطلب مسحه، طبقاً لقانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020. ابعتلنا على الإيميل اللي تحت."],
         ["السن", "المنصة لطلبة الجامعة. لو سنك أقل من 18 سنة، استخدمها بموافقة ولي أمرك."],
     ],
@@ -28,7 +28,7 @@ const DOCS = {
         ["How we use it", "To explain lectures and answer your questions from them, confirm payments, enforce the one-device-at-a-time rule, improve explanation quality, and contact you on WhatsApp or email about your account and subscription. We never sell your data or use it for advertising."],
         ["AI", "The text needed for a question is sent to an AI model provider to generate the explanation. Groq is the main one; when it is busy we use Cloudflare, Google, Requesty, OpenRouter or Mistral. Some backup providers may use the text to improve their models, so do not upload lectures with personal or confidential data. Explanations can be wrong: always check the lecture itself; the page is shown next to every point."],
         ["Who sees your data", "Only you. Our team sees payment requests and account details to review them. If you joined through a faculty or professor, they see usage statistics for that course (such as lessons completed and correct-answer rate), not your private questions."],
-        ["Storage & security", "Data is stored with Supabase, encrypted in transit, and each student can only access their own data. We keep it while your account is active and delete it within 30 days of a deletion request, except payment records we are legally required to keep."],
+        ["Storage & security", "Data is stored with Supabase, encrypted in transit, and each student can only access their own data. We keep it while your account is active and delete it within 30 days of a deletion request, except payment records we are legally required to keep. Reminder emails are sent through Resend, which receives only your email address and first name; you can stop them from any email."],
         ["Your rights", "You may access, correct or delete your data under Egypt's Personal Data Protection Law No. 151 of 2020. Email us at the address below."],
         ["Age", "Mo3ed is for university students. If you are under 18, use it with a parent's or guardian's consent."],
       ],

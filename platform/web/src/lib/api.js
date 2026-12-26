@@ -353,6 +353,15 @@ export const api = {
       { id: "d2", kind: "percent", amount: 30, plans: null, subjects: 1, left: 1, status: "available", note: "", created_at: new Date().toISOString(), email: "student2@example.com", student: { full_name: "طالبة تجريبية" } }];
     return (await call("pay", { action: "admin_discounts" })).discounts ?? [];
   },
+  async emails(action, args = {}) {
+    if (DEMO) return { ready: true, enabled: !!args.on, sent: 4, failed: 0, stopped: 0 };
+    return call("emails", { action, ...args });
+  },
+  async emailUnsubscribe(token) {
+    if (DEMO) return;
+    const { error } = await sb.rpc("email_unsubscribe", { p_token: token });
+    if (error) throw new Error("upstream");
+  },
   async evals(action, args = {}) {
     if (DEMO) {
       if (action === "runs") return { runs: [{ id: "r1", suite: "grader", status: "done", total: 48, done: 48, passed: false, created_at: new Date().toISOString(),
