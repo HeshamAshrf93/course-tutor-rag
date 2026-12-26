@@ -394,6 +394,12 @@ export const api = {
       sessionStorage.setItem("mo3ed_visit", day);
     } catch { /* storage blocked or offline: skip */ }
   },
+  /** Totals for the public home page. Null when they can't be read: the page then simply leaves them out. */
+  async publicStats() {
+    if (DEMO) return { visitors: 104, students: 25, lessons: 61 };
+    const { data, error } = await sb.rpc("public_stats");
+    return error ? null : data;
+  },
   async adminLive() {
     if (DEMO) {
       const series = Array.from({ length: 14 }, (_, i) => ({ day: new Date(Date.now() - (13 - i) * 864e5).toISOString().slice(0, 10), visitors: 5 + ((i * 7) % 11), active: 2 + ((i * 3) % 5) }));

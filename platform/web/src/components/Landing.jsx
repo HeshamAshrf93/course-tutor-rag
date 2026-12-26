@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { api } from "../lib/api.js";
 import { startGuest } from "../lib/guest.js";
 import { getLang, useLang } from "../lib/i18n.js";
 import { LangSwitch, Logo } from "./Brand.jsx";
@@ -6,7 +8,13 @@ import TryBoard from "./TryBoard.jsx";
 const COPY = {
   ar: {
     signin: "دخول", h1: "ارفع محاضرتك، ومُعيد يشرحهالك بالمصري",
-    sub: "شرح خطوة بخطوة من ملفك إنت، بأمثلة، والكود سطر سطر. وبعدها يمتحنك ويقولك تركّز على إيه.",
+    sub: "حتى لو محاضرتك كلها إنجليزي: كل فكرة بمثال، وكل كلمة صعبة معناها جنبها، والكود سطر سطر.",
+    nav: [["flow", "الدرس"], ["after", "بعد الشرح"], ["price", "الأسعار"], ["faq", "الأسئلة"]], navLabel: "أقسام الصفحة",
+    stats: { visitors: "زاروا مُعيد لحد دلوقتي", students: "طالب سجّل", lessons: "درس اتشرح" }, statsLabel: "مُعيد بالأرقام",
+    langH: "محاضرتك بالإنجليزي، والشرح بلغتك", langP: "بنوريك الجملة زي ما الدكتور كاتبها، وتحتها معناها. فتفهم بالمصري، وتبقى عارف تكتبها بالإنجليزي في الامتحان.",
+    slide: "من محاضرتك، صفحة 3", board: "على سبورة مُعيد", mean: "الـ stack طريقة نرص بيها البيانات، والإضافة والشيل من ناحية واحدة بس: من فوق.",
+    words: [["linear", "ورا بعض في صف"], ["insertion", "إننا نضيف"], ["deletion", "إننا نشيل"]],
+    afterH: "وبعد الشرح؟ يذاكر معاك لحد الامتحان", afterTab: ["نقط ضعفك", "تصحيح الكود", "خطة الامتحان"],
     start: "ابدأ أسبوع مجاني", guest: "جرّب من غير حساب",
     flowH: "الدرس بيمشي إزاي", flow: [
       ["سؤال تخمين", "سؤال سريع يشغّل دماغك قبل الشرح. مش لازم تجاوب."],
@@ -33,7 +41,13 @@ const COPY = {
   },
   en: {
     signin: "Sign in", h1: "Upload your lecture and Mo3ed teaches it to you",
-    sub: "Step-by-step teaching in Egyptian Arabic from your own file, with examples and code explained line by line. Then it quizzes you and shows what to focus on.",
+    sub: "Even when the whole lecture is in English: every idea gets an example, every hard word gets its meaning in Egyptian Arabic, and code is explained line by line.",
+    nav: [["flow", "The lesson"], ["after", "After it"], ["price", "Prices"], ["faq", "Questions"]], navLabel: "Page sections",
+    stats: { visitors: "people have visited Mo3ed", students: "students signed up", lessons: "lessons explained" }, statsLabel: "Mo3ed in numbers",
+    langH: "Your lecture in English, explained in your language", langP: "You see the sentence as your professor wrote it, with its meaning underneath. You understand it in Egyptian Arabic and can still write it in English in the exam.",
+    slide: "From your lecture, page 3", board: "On Mo3ed's board", mean: "الـ stack طريقة نرص بيها البيانات، والإضافة والشيل من ناحية واحدة بس: من فوق.",
+    words: [["linear", "ورا بعض في صف"], ["insertion", "إننا نضيف"], ["deletion", "إننا نشيل"]],
+    afterH: "After the lesson, it studies with you until the exam", afterTab: ["Weak spots", "Code marking", "Exam plan"],
     start: "Start your free week", guest: "Try without an account",
     flowH: "How a lesson runs", flow: [
       ["Guess", "A quick question to wake your brain up. You can skip it."],
@@ -60,6 +74,70 @@ const COPY = {
   },
 };
 
+const jump = (id) => {
+  const el = document.getElementById(`land-${id}`);
+  el?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  el?.focus({ preventScroll: true });
+};
+
+/** "100+": rounded down, so what we say is always true (104 → 100+, 25 → 25+, 1,234 → 1,200+). */
+export const atLeast = (v) => {
+  const n = Number(v) || 0, step = n < 100 ? 5 : n < 1000 ? 10 : 100;
+  return n < 5 ? String(n) : `${(Math.floor(n / step) * step).toLocaleString("en-US")}+`;
+};
+
+/** Real totals from the database. The row keeps its place while loading, and goes away if they can't be read. */
+function Stats({ c }) {
+  const [d, setD] = useState(undefined);
+  useEffect(() => { let on = true; api.publicStats().catch(() => null).then((x) => on && setD(x)); return () => { on = false; }; }, []);
+  if (d === null) return null;
+  return (
+    <dl className="land-stats" aria-label={c.statsLabel} aria-busy={!d}>
+      {["visitors", "students", "lessons"].map((k) => <div key={k}><dt>{c.stats[k]}</dt><dd>{d ? <bdi dir="ltr">{atLeast(d[k])}</bdi> : "\u00a0"}</dd></div>)}
+    </dl>
+  );
+}
+
+/** What happens after a lesson: one tool at a time, each with a sample of the real screen. */
+function After({ c }) {
+  const [at, setAt] = useState(0);
+  const tools = [
+    [c.lvlH, c.lvlP, <figure key="l" className="land-sample"><figcaption>{c.sample}</figcaption>
+      <ul className="mastery-list">{c.lvl.map(([name, n, lv, tag]) => (
+        <li key={name} className={`mastery-row m-${lv}`}><span dir="auto">{name}</span><span className="m-tag">{tag} {n}%</span>
+          <span className="bar" aria-hidden="true"><span style={{ width: `${n}%` }} /></span></li>))}</ul>
+    </figure>],
+    [c.labH, c.labP, <figure key="c" className="land-sample dark"><figcaption>{c.sample}</figcaption>
+      <pre dir="ltr"><code>{"bool isBalanced(string s) {\n  stack<char> st;\n  for (char c : s) {\n    if (c == '(') st.push(c);\n"}<mark>{"    else st.pop();"}</mark>{"\n  }\n  return st.empty();\n}"}</code></pre>
+      <p className="land-pen">{c.labNote}</p>
+    </figure>],
+    [c.planH, c.planP, <figure key="p" className="land-sample"><figcaption>{c.sample}</figcaption>
+      <ol className="land-plan">{c.plan.map(([d, task, m]) => <li key={d}><b>{d}</b><span>{task}</span><small>{m}</small></li>)}</ol>
+    </figure>],
+  ];
+  const keys = (e) => {
+    const step = { ArrowLeft: 1, ArrowRight: -1, ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const rtl = getLang() === "ar" || e.key === "ArrowDown" || e.key === "ArrowUp" ? 1 : -1;
+    const next = (at + step * rtl + tools.length) % tools.length;
+    setAt(next);
+    document.getElementById(`after-t${next}`)?.focus();
+  };
+  return (
+    <section className="land-sec land-after" id="land-after" tabIndex={-1} aria-labelledby="after-h">
+      <h2 id="after-h">{c.afterH}</h2>
+      <div className="land-tabs" role="tablist" aria-labelledby="after-h" onKeyDown={keys}>
+        {c.afterTab.map((x, i) => <button key={x} type="button" role="tab" id={`after-t${i}`} aria-selected={at === i} aria-controls="after-p" tabIndex={at === i ? 0 : -1} onClick={() => setAt(i)}>{x}</button>)}
+      </div>
+      <div className="land-tool" role="tabpanel" id="after-p" aria-labelledby={`after-t${at}`}>
+        <div><h3>{tools[at][0]}</h3><p>{tools[at][1]}</p></div>
+        {tools[at][2]}
+      </div>
+    </section>
+  );
+}
+
 /** Public home page for visitors who are not signed in. */
 export default function Landing() {
   useLang();
@@ -73,54 +151,50 @@ export default function Landing() {
   return (
     <div className="land">
       <header className="land-top">
-        <Logo small />
-        <span className="spacer" />
-        <LangSwitch />
-        <a className="land-signin" href="#/login">{c.signin}</a>
+        <div className="land-bar">
+          <Logo small />
+          <nav className="land-nav" aria-label={c.navLabel}>{c.nav.map(([id, x]) => <button key={id} type="button" onClick={() => jump(id)}>{x}</button>)}</nav>
+          <span className="spacer" />
+          <LangSwitch />
+          <a className="land-signin" href="#/login">{c.signin}</a>
+        </div>
       </header>
       <main id="main" tabIndex={-1}>
         <section className="land-hero">
           <div><h1>{c.h1}</h1><p className="land-sub">{c.sub}</p>{cta}</div>
           <TryBoard />
         </section>
+        <Stats c={c} />
 
-        <section className="land-flow" aria-labelledby="flow-h">
+        <section className="land-sec land-lang" aria-labelledby="lang-h">
+          <div className="land-head"><h2 id="lang-h">{c.langH}</h2><p>{c.langP}</p></div>
+          <div className="land-pair">
+            <figure className="land-slide"><figcaption>{c.slide}</figcaption>
+              <blockquote dir="ltr" lang="en">A stack is a <u>linear</u> data structure where <u>insertion</u> and <u>deletion</u> happen at one end, called the top.</blockquote>
+            </figure>
+            <figure className="land-board"><figcaption>{c.board}</figcaption>
+              <p dir="rtl" lang="ar">{c.mean}</p>
+              <dl dir="rtl">{c.words.map(([en, ar]) => <div key={en}><dt dir="ltr" lang="en">{en}</dt><dd lang="ar">{ar}</dd></div>)}</dl>
+            </figure>
+          </div>
+        </section>
+
+        <section className="land-flow" id="land-flow" tabIndex={-1} aria-labelledby="flow-h">
           <h2 id="flow-h">{c.flowH}</h2>
           <ol>{c.flow.map(([h, p]) => <li key={h}><h3>{h}</h3><p>{p}</p></li>)}</ol>
         </section>
 
-        <section className="land-row">
-          <div><h2>{c.lvlH}</h2><p>{c.lvlP}</p></div>
-          <figure className="land-sample"><figcaption>{c.sample}</figcaption>
-            <ul className="mastery-list">{c.lvl.map(([name, n, lv, tag]) => (
-              <li key={name} className={`mastery-row m-${lv}`}><span dir="auto">{name}</span><span className="m-tag">{tag} {n}%</span>
-                <span className="bar" aria-hidden="true"><span style={{ width: `${n}%` }} /></span></li>))}</ul>
-          </figure>
+        <After c={c} />
+
+        <section className="land-sec" id="land-price" tabIndex={-1} aria-labelledby="price-h">
+          <div className="land-head"><h2 id="price-h">{c.priceH}</h2><p>{c.priceP}</p></div>
+          <dl className="land-prices">{c.prices.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          <p className="muted">{c.payNote}</p>
         </section>
 
-        <section className="land-row flip">
-          <div><h2>{c.labH}</h2><p>{c.labP}</p></div>
-          <figure className="land-sample dark"><figcaption>{c.sample}</figcaption>
-            <pre dir="ltr"><code>{"bool isBalanced(string s) {\n  stack<char> st;\n  for (char c : s) {\n    if (c == '(') st.push(c);\n"}<mark>{"    else st.pop();"}</mark>{"\n  }\n  return st.empty();\n}"}</code></pre>
-            <p className="land-pen">{c.labNote}</p>
-          </figure>
-        </section>
-
-        <section className="land-row">
-          <div><h2>{c.planH}</h2><p>{c.planP}</p></div>
-          <figure className="land-sample"><figcaption>{c.sample}</figcaption>
-            <ol className="land-plan">{c.plan.map(([d, task, m]) => <li key={d}><b>{d}</b><span>{task}</span><small>{m}</small></li>)}</ol>
-          </figure>
-        </section>
-
-        <section className="land-price" aria-labelledby="price-h">
-          <div><h2 id="price-h">{c.priceH}</h2><p>{c.priceP}</p><p className="muted">{c.payNote}</p></div>
-          <dl>{c.prices.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-        </section>
-
-        <section className="land-faq" aria-labelledby="faq-h">
+        <section className="land-sec land-faq" id="land-faq" tabIndex={-1} aria-labelledby="faq-h">
           <h2 id="faq-h">{c.faqH}</h2>
-          {c.faq.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
+          <div>{c.faq.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
         </section>
 
         <section className="land-end"><h2>{c.endH}</h2>{cta}</section>
