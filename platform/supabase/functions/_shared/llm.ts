@@ -88,17 +88,22 @@ export type ChatFail = { error: "rate_limited" | "upstream" };
  */
 export async function chat(
   body: Record<string, unknown>,
-  opts: { kind?: Kind; timeoutMs?: number; tag?: string; accept?: (msg: any) => boolean } = {},
+  opts: { kind?: Kind; effort?: "low"; timeoutMs?: number; tag?: string; accept?: (msg: any) => boolean } = {},
 ): Promise<ChatOk | ChatFail> {
   const all = targets(opts.kind ?? "text");
   let limited = 0, failed = 0;
   const started = Date.now();
-  for (const t of all) {
+  // gpt-oss thinks before it writes, and that counts against max_tokens: on a long task it can use them all and answer
+  // with nothing (Groq reports it as json_validate_failed). Then ask the same model once more with less thinking.
+  const less = new Set<Target>();
+  for (let n = 0; n < all.length; n++) {
+    const t = all[n], thinks = t.provider === "groq" && t.model.includes("gpt-oss");
+    const low = thinks && (opts.effort === "low" || less.has(t));
     if (Date.now() - started > BUDGET_MS) { failed++; console.error("llm_budget", opts.tag ?? ""); break; }
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 45_000);
     try {
-      const payload: Record<string, unknown> = { ...body, ...t.extra, model: t.model };
+      const payload: Record<string, unknown> = { ...body, ...t.extra, model: t.model, ...(low ? { reasoning_effort: "low" } : {}) };
       if (t.provider !== "groq") delete payload.response_format; // not every backup supports JSON mode; prompts already ask for JSON
       const res = await fetch(t.url, {
         method: "POST", signal: ctrl.signal,
@@ -107,8 +112,10 @@ export async function chat(
       });
       if (res.status === 429) { limited++; console.warn("llm_429", opts.tag ?? "", t.provider, t.model); continue; }
       if (!res.ok) {
+        const why = await res.text();
+        console.error("llm_http", opts.tag ?? "", t.provider, t.model, res.status, why.slice(0, 300));
+        if (thinks && !low && why.includes("json_validate_failed")) { less.add(t); n--; continue; }
         failed++;
-        console.error("llm_http", opts.tag ?? "", t.provider, t.model, res.status, (await res.text()).slice(0, 300));
         continue;
       }
       const data = await res.json();
