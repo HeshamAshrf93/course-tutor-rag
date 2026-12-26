@@ -416,6 +416,17 @@ export const api = {
     if (error) throw new Error(/forbidden/.test(error.message) ? "forbidden" : "upstream");
     return data;
   },
+  /** The signed-up students among the visitors: [{ name, email, university, days: ["2026-12-26", …] }]. */
+  async adminVisitStudents(key) {
+    if (DEMO) {
+      const ago = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+      const rows = [{ name: "طالب تجريبي", email: "student1@example.com", university: "جامعة سوهاج", days: [ago(0), ago(2)] }, { name: "طالبة تجريبية", email: "student2@example.com", university: "جامعة أسيوط", days: [ago(1)] }];
+      return key === "visitors_today" ? [{ ...rows[0], days: [ago(0)] }] : rows;
+    }
+    const { data, error } = await sb.rpc("admin_visit_students", { p_key: key });
+    if (error) throw new Error(/forbidden/.test(error.message) ? "forbidden" : "upstream");
+    return data;
+  },
   async amAdmin() {
     if (DEMO) return true;
     try { return (await call("pay", { action: "am_admin" })).admin; } catch { return false; }
