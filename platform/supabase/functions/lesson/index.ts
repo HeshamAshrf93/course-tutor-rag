@@ -1,4 +1,4 @@
-import { addDetail, LESSON_SYSTEM as SYSTEM, LESSON_VERSION, validate } from "../_shared/lesson_core.ts";
+import { addDetail, BASE_VERSION, LESSON_SYSTEM as SYSTEM, LESSON_VERSION, validate } from "../_shared/lesson_core.ts";
 import { asMaterial, json, LlmError, llmJson, serviceClient, str, studentClient } from "../_shared/common.ts";
 
 const DAILY_LESSONS = Number(Deno.env.get("DAILY_LESSON_LIMIT") ?? "25");
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
     try {
       const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "lesson", p_limit: DAILY_LESSONS });
       if (!ok) return json(req, { lesson: cached.content, cached: true });
-      let base = [cached.content, cached.content?.next].find((x) => Number(x?.base ?? 0) >= LESSON_VERSION), model: string | undefined;
+      let base = [cached.content, cached.content?.next].find((x) => Number(x?.base ?? 0) >= BASE_VERSION), model: string | undefined;
       if (!base) {
         ({ lesson: base, model } = await before(started, build(section)));
         // Keep the half-done rebuild beside the old lesson: if the next call fails, the next open continues from here.

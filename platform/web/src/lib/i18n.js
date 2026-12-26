@@ -871,3 +871,4 @@ Object.assign(DICT.ar, {"disc.revoked_msg": "اتلغى الخصم."});
 Object.assign(DICT.en, {"disc.revoked_msg": "Discount revoked."});
 Object.assign(DICT.ar, {"disc.off": "الخصم"});
 Object.assign(DICT.en, {"disc.off": "Discount"});
+Object.assign(DICT.ar, {"ev.m.terms_explained_rate": "المصطلحات معناها جنبها"});
