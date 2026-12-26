@@ -10,6 +10,7 @@ const CODE = [
 ];
 const SAY = {
   ar: {
+    title: "الـ Stack", what: "نوع من الـ data structures، يعني طريقة نرص بيها البيانات فوق بعض، زي رصة أطباق.", rule: "آخر واحد يدخل، أول واحد يخرج",
     start: "ده stack فاضي. دوس push وشوف إيه اللي هيحصل.",
     push: (x, below) => below === undefined ? `حطينا ${x}. هو لوحده، يبقى هو الـ top.` : `حطينا ${x} فوق ${below}. الـ top بقى ${x}، لأن آخر حاجة تدخل بتبقى فوق.`,
     pop: (x, now) => now === undefined ? `شلنا ${x}، والـ stack فضي تاني.` : `شلنا ${x} لأنه آخر واحد دخل. دلوقتي ${now} هو اللي فوق.`,
@@ -18,6 +19,7 @@ const SAY = {
     pushBtn: (x) => `push(${x})`, reset: "من الأول", label: "جرّب بنفسك: stack شغّال", state: "محتوى الـ stack",
   },
   en: {
+    title: "Stack", what: "A data structure: a way to pile data up, like a stack of plates.", rule: "last in, first out",
     start: "This stack is empty. Press push and see what happens.",
     push: (x, below) => below === undefined ? `We added ${x}. It's alone, so it's the top.` : `We put ${x} on ${below}. ${x} is now the top: the last one in sits on top.`,
     pop: (x, now) => now === undefined ? `We removed ${x}, and the stack is empty again.` : `We removed ${x} because it went in last. ${now} is on top now.`,
@@ -51,6 +53,11 @@ export default function TryBoard() {
   return (
     <section className="try-board" aria-label={L.label}>
       <div className="try-surface">
+        <div className="try-intro">
+          <h2>{L.title}</h2>
+          <p>{L.what}</p>
+          <p className="try-rule"><b dir="ltr">LIFO</b> {L.rule}</p>
+        </div>
         <div className="try-say">
           <img src="/img/tutor.webp" alt="" width="52" height="52" />
           <p aria-live="polite" dir={getLang() === "ar" ? "rtl" : "ltr"}>{say}</p>
