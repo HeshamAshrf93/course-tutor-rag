@@ -15,6 +15,11 @@ export function StatusChip({ subject, daysLeft }) {
 /** Home: the student's subjects. Each subject is bought once and holds its lectures. */
 import Welcome from "./Welcome.jsx";
 import Catalog from "./Catalog.jsx";
+import CalendarSync from "./CalendarSync.jsx";
+
+// The calendar card on the home page can be hidden (per device); it stays on the plan page.
+const CAL_HIDDEN = "mo3ed.cal_hidden";
+const calHidden = () => { try { return localStorage.getItem(CAL_HIDDEN) === "1"; } catch { return false; } };
 
 export default function Library({ profile, onOpenSubject, onReview, onPlan, onOpenDoc, onSnap }) {
   useLang();
@@ -27,11 +32,13 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan, onOp
   const [joinErr, setJoinErr] = useState("");
   const [due, setDue] = useState(0);
   const [todayTasks, setTodayTasks] = useState([]);
+  const [exams, setExams] = useState([]);
+  const [hideCal, setHideCal] = useState(calHidden);
   const [user, setUser] = useState(null);
   const [guide, setGuide] = useState(false);
 
   const load = () => api.subjects().then(setSubjects).catch(() => setSubjects([]));
-  useEffect(() => { load(); api.session().then((u) => { setUser(u); setDaysLeft(trialDaysLeft(u)); }); api.dueReviews().then((r) => setDue(r.length)).catch(() => {}); api.todayTasks().then(setTodayTasks).catch(() => {}); }, []);
+  useEffect(() => { load(); api.session().then((u) => { setUser(u); setDaysLeft(trialDaysLeft(u)); }); api.dueReviews().then((r) => setDue(r.length)).catch(() => {}); api.todayTasks().then(setTodayTasks).catch(() => {}); api.upcomingExams().then(setExams).catch(() => {}); }, []);
 
   async function add(e) {
     e.preventDefault();
@@ -61,6 +68,9 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan, onOp
       </div>
       <NextStep task={todayTasks.find((x) => x.status === "todo")} left={todayTasks.filter((x) => x.status === "todo")} due={due} subject={subjects?.[0]}
         onOpenDoc={onOpenDoc} onPlan={onPlan} onReview={onReview} onOpenSubject={onOpenSubject} />
+
+      {exams.length > 0 && !hideCal && <CalendarSync exams={exams} subjects={subjects ?? []}
+        onHide={() => { setHideCal(true); try { localStorage.setItem(CAL_HIDDEN, "1"); } catch { /* private mode: hidden until reload */ } }} />}
 
       <Catalog onOpenSubject={onOpenSubject} />
 

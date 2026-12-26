@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { formatDate, t, useLang } from "../lib/i18n.js";
 import Icon from "./Icons.jsx";
+import { ExamLink } from "./CalendarSync.jsx";
 
 export const KINDS = ["quiz", "midterm", "final", "practical", "other"];
 export const daysLeft = (due) => {
@@ -92,6 +93,7 @@ export default function Assessments({ subjectId = null, courseId = null, docs = 
                 </div>
                 <div className="admin-actions">
                   {!professor && <button className="primary small" onClick={() => onPlan(a.id)}>{t("coach.plan_btn")}</button>}
+                  {!professor && <ExamLink a={a} />}
                   {(!a.course_id || professor) && <button className="icon-btn danger" aria-label={`${t("subj.delete")} ${a.title}`}
                     onClick={async () => { if (confirm(t("coach.delete_confirm", { title: a.title }))) { await api.deleteAssessment(a.id); load(); } }}><Icon name="trash" size={18} /></button>}
                 </div>

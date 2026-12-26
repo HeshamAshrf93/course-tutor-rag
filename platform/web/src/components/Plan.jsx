@@ -83,7 +83,7 @@ export default function Plan({ assessmentId, onOpenLesson, onBack }) {
         </section>
       )}
 
-      {tasks.length > 0 && <CalendarSync />}
+      <CalendarSync />
 
       {tasks.length === 0 ? <p className="muted">{t("coach.empty")}</p> : (
         <>
