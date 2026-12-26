@@ -59,3 +59,9 @@ npx supabase migration list --remote
 ملفات الصوت (`public/voice/*.mp3`) مش في الريبو العام عن قصد. الـ workflow بيجيبها من الموقع اللايف قبل كل نشر
 (`scripts/fetch-voice.mjs` وقايمة الأسماء في `scripts/voice-files.txt`)، ولو ملف ناقص النشر بيقف.
 لو سجّلت جملة جديدة: ضيف اسمها في `voice-files.txt`، وانشر الواجهة مرة يدوي من جهازك وفيها الملف الجديد.
+
+## Automatic student emails (Resend)
+1. Verify the domain `abp-ai.org` at https://resend.com/domains and make an API key with "Sending access" only.
+2. Supabase > Edge Functions > Secrets: `RESEND_API_KEY` (optional: `EMAIL_FROM`, `EMAIL_REPLY_TO`).
+3. Dashboard > الطلبة والرسايل: send yourself a sample, then turn emails on. They are off by default.
+The database job `mo3ed-student-emails` runs daily at 15:00 UTC. To stop everything: turn them off in the same card.
