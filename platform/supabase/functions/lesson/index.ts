@@ -5,6 +5,14 @@ const DAILY_LESSONS = Number(Deno.env.get("DAILY_LESSON_LIMIT") ?? "25");
 const FREE_LESSONS = Number(Deno.env.get("FREE_TRIAL_LESSONS") ?? "3");
 const FREE_QUESTIONS = Number(Deno.env.get("FREE_TRIAL_QUESTIONS") ?? "5");
 
+// The platform kills a request at 150 s. Stop waiting well before that, so the student always gets an answer.
+const DEADLINE_MS = 110_000;
+function before<T>(started: number, work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, no) => { timer = setTimeout(() => no(new LlmError("rate_limited", "deadline")), Math.max(0, DEADLINE_MS - (Date.now() - started))); });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 async function build(section: any): Promise<{ lesson: any; model: string }> {
   const prompt = `الجزء ده من صفحة ${section.page_from} لصفحة ${section.page_to}.\n${asMaterial(section.body)}`;
   const { data, model } = await llmJson(SYSTEM, prompt, 3000);
@@ -15,6 +23,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return json(req, "ok");
   if (req.method !== "POST") return json(req, { error: "method" }, 405);
 
+  const started = Date.now();
   const student = await studentClient(req);
   if (!student) return json(req, { error: "unauthorized" }, 401);
 
@@ -50,9 +59,13 @@ Deno.serve(async (req) => {
     try {
       const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "lesson", p_limit: DAILY_LESSONS });
       if (!ok) return json(req, { lesson: cached.content, cached: true });
-      let base = cached.content, model: string | undefined;
-      if (Number(base?.base ?? 0) < LESSON_VERSION) ({ lesson: base, model } = await build(section));
-      const better = await addDetail(base, section.body);
+      let base = [cached.content, cached.content?.next].find((x) => Number(x?.base ?? 0) >= LESSON_VERSION), model: string | undefined;
+      if (!base) {
+        ({ lesson: base, model } = await before(started, build(section)));
+        // Keep the half-done rebuild beside the old lesson: if the next call fails, the next open continues from here.
+        await svc.from("lessons").update({ content: { ...cached.content, next: base } }).eq("section_id", sectionId);
+      }
+      const better = await before(started, addDetail(base, section.body));
       await svc.from("lessons").update({ content: better, ...(model ? { model } : {}) }).eq("section_id", sectionId);
       return json(req, { lesson: better, cached: true });
     } catch (e) {
@@ -65,8 +78,10 @@ Deno.serve(async (req) => {
   if (!allowed) return json(req, { error: "daily_limit" }, 429);
 
   try {
-    let { lesson, model } = await build(section);
-    try { lesson = await addDetail(lesson, section.body); }
+    let { lesson, model } = await before(started, build(section));
+    // Saved before the second call, so a slow provider never costs the student the explanation itself.
+    await svc.from("lessons").upsert({ section_id: sectionId, user_id: student.userId, content: lesson, model });
+    try { lesson = await before(started, addDetail(lesson, section.body)); }
     catch (e) { console.error("lesson_detail_failed", (e as Error).message); }   // retried on the next open
     await svc.from("lessons").upsert({ section_id: sectionId, user_id: student.userId, content: lesson, model });
     return json(req, { lesson, cached: false });

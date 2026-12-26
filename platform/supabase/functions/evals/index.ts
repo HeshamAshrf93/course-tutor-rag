@@ -277,11 +277,14 @@ Deno.serve(async (req) => {
       for (const [i, c] of batch.entries()) {
         const t0 = Date.now();
         let r: { pass: boolean; detail: any } = { pass: false, detail: { error: "not run" } };
-        for (let attempt = 0; attempt < 3; attempt++) {
+        // Lessons make three long calls: retrying inside one request outlives the platform's 150 s, so the page waits and asks again.
+        const inline = suite !== "lesson";
+        for (let attempt = 0; attempt < (inline ? 3 : 1); attempt++) {
           try { r = await runCase(suite, c, ctx); break; } catch (e) {
             const msg = String((e as Error).message ?? e);
             r = { pass: false, detail: { error: msg.slice(0, 300) } };
             if (!/429|rate|vision_unavailable|upstream|abort/i.test(msg)) break;
+            if (!inline) { if (body.last_try !== true) return json(req, { run, wait: 45 }); break; }
             // Groq's free tier limits tokens per MINUTE: wait long enough for the window to reset (15s, then 30s).
             await new Promise((ok) => setTimeout(ok, 15000 * (attempt + 1)));
           }
