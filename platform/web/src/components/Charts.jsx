@@ -84,15 +84,18 @@ export function BarChart({ bars, label, flag }) {
 }
 
 /** steps: [{ label, value }] — widths shrink with the value */
-export function Funnel({ steps, label }) {
+export function Funnel({ steps, label, onOpen }) {
   const top = Math.max(1, steps[0]?.value || 0);
   return (
-    <div className="funnel" role="img" aria-label={label}>
-      {steps.map((s, i) => (
-        <div key={i} className={`funnel-step s${i}`} style={{ width: `${Math.max(38, (s.value / top) * 100)}%` }}>
-          <span>{s.label}</span><b>{s.value.toLocaleString()}</b>
-        </div>
-      ))}
+    <div className="funnel" role={onOpen ? "group" : "img"} aria-label={label}>
+      {steps.map((s, i) => {
+        const Tag = onOpen ? "button" : "div";
+        return (
+          <Tag key={i} {...(onOpen ? { type: "button", "aria-haspopup": "dialog", onClick: () => onOpen(s) } : {})} className={`funnel-step s${i}`} style={{ width: `${Math.max(38, (s.value / top) * 100)}%` }}>
+            <span>{s.label}</span><b>{s.value.toLocaleString()}</b>
+          </Tag>
+        );
+      })}
     </div>
   );
 }

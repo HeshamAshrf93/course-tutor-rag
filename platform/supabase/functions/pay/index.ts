@@ -4,6 +4,7 @@
 import { json, serviceClient, str, studentClient } from "../_shared/common.ts";
 import { ADMIN_CHAT, notifyAdminForReview, reviewPayment, termSettings, tg } from "../_shared/payments.ts";
 import { accessUntil, cleanReview, cleanTerms, isPlan, PLANS, reviewWindow, type PlanId } from "../_shared/plans.ts";
+import { discountRows, pickDiscounts } from "../_shared/discounts.ts";
 import { fraudText, runFraudCheck, withFraud, type FraudKind } from "../_shared/fraud.ts";
 
 /** Fraud check after the response is sent; the result goes next to the request and to Telegram. */
@@ -45,7 +46,7 @@ Deno.serve(async (req) => {
 
   const svc = serviceClient();
   const uid = student.userId;
-  const action = str(body?.action, 20);
+  const action = str(body?.action, 40);
 
   // Expire stale requests on every call (cheap; keeps the queue clean without a cron job).
   const { data: expired } = await svc.from("payment_requests").update({ status: "expired" })
@@ -68,16 +69,15 @@ Deno.serve(async (req) => {
 
   if (action === "info") {
     await svc.rpc("claim_email_discounts", { p_user: uid });   // discounts given before this student signed up
-    const { data: ds } = await svc.from("discounts").select("id, kind, amount, note").eq("user_id", uid).eq("status", "available");
-    const fixedAvail = (ds ?? []).filter((d: any) => d.kind !== "percent").reduce((n: number, d: any) => n + d.amount, 0);
+    const { data: ds } = await svc.from("discounts").select("id, kind, amount, note, plans, batch").eq("user_id", uid).eq("status", "available").order("created_at");
     const pctAvail = Math.max(0, ...(ds ?? []).filter((d: any) => d.kind === "percent").map((d: any) => d.amount));
     // If this subject already has an open request, show the price that request really asks for.
     const infoSubject = str(body?.subject_id, 40);
     const { data: openReq } = UUID.test(infoSubject)
       ? await svc.from("payment_requests").select("amount, original_amount, plan").eq("user_id", uid).eq("subject_id", infoSubject).in("status", ["pending", "submitted"]).maybeSingle()
       : { data: null };
-    const offFor = (price: number) => Math.min(price, fixedAvail) + Math.round((Math.max(0, price - fixedAvail) * pctAvail) / 100);
-    const availableOff = offFor(PRICE);
+    const offFor = (id: PlanId) => PLANS[id].price - pickDiscounts(PLANS[id].price, id, [], ds ?? []).amount;
+    const availableOff = offFor("term");
     // Both ways to open the subject, each with its price, its discount and the date it would stay open until.
     const terms = await termSettings(svc);
     const now = new Date();
@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
     const ids: PlanId[] = isReview ? ["upgrade", "bundle3"] : ["term", "review", "summer", "bundle3"];
     const plans = ids.map((id) => ({
       id, price: PLANS[id].price, days: PLANS[id].days ?? null, credits: PLANS[id].credits ?? null,
-      discount: openReq?.plan === id ? (openReq.original_amount ?? PLANS[id].price) - openReq.amount : offFor(PLANS[id].price),
+      discount: openReq?.plan === id ? (openReq.original_amount ?? PLANS[id].price) - openReq.amount : offFor(id),
       until: (id === "review" && !review.open ? review.closes : accessUntil(id, now, null, terms)).toISOString(),
       available: id !== "review" || review.open,
       opens_at: id === "review" && !review.open ? review.opens.toISOString() : null,
@@ -255,23 +255,28 @@ Deno.serve(async (req) => {
 
   if (action === "admin_discount_grant") {
     const email = str(body?.email, 200).toLowerCase();
-    const percent = Math.round(Number(body?.percent));
-    const isPercent = percent >= 1 && percent <= 100;
-    const amount = isPercent ? percent : Math.round(Number(body?.amount));
     const note = str(body?.note, 200);
-    if (!email.includes("@") || !(isPercent || (amount >= 1 && amount <= PRICE))) return json(req, { error: "bad_request" }, 400);
+    const give = discountRows(body, PLANS);
+    if (!email.includes("@") || !give) return json(req, { error: "bad_request" }, 400);
     // No account yet: keep the discount on the email; it moves to the account when they sign up.
     const { data: target } = await svc.rpc("user_id_by_email", { p_email: email });
-    const { data, error } = await svc.from("discounts").insert({ user_id: target ?? null, email, kind: isPercent ? "percent" : "personal", amount, note, created_by: uid }).select("*").single();
+    const { data, error } = await svc.from("discounts").insert(give.map((g) => ({ ...g, user_id: target ?? null, email, note, created_by: uid }))).select("*");
     if (error) return json(req, { error: "upstream" }, 500);
     if (target) await svc.rpc("claim_email_discounts", { p_user: target });   // already signed up but email confirmed later
-    return json(req, { discount: data, waiting_signup: !target });
+    return json(req, { discount: data[0], count: data.length, waiting_signup: !target });
   }
 
   if (action === "admin_discounts") {
-    const { data } = await svc.from("discounts").select("id, user_id, email, kind, amount, note, status, created_at, used_at")
-      .order("created_at", { ascending: false }).limit(200);
-    const rows = await Promise.all((data ?? []).map(async (d: any) => {
+    const { data } = await svc.from("discounts").select("id, user_id, email, kind, amount, plans, batch, note, status, created_at, used_at")
+      .order("created_at", { ascending: false }).limit(500);
+    // Subjects given together show as one line with how many are left.
+    const groups = new Map<string, any>();
+    for (const d of data ?? []) {
+      const g = groups.get(d.batch ?? d.id);
+      if (!g) groups.set(d.batch ?? d.id, { ...d, subjects: 1, left: d.status === "available" ? 1 : 0 });
+      else { g.subjects++; if (d.status === "available") { g.left++; g.id = d.id; g.status = "available"; } else if (g.status !== "available" && d.status === "reserved") g.status = "reserved"; }
+    }
+    const rows = await Promise.all([...groups.values()].map(async (d: any) => {
       if (!d.user_id) return { ...d, student: null, waiting_signup: true };
       const { data: p } = await svc.from("profiles").select("full_name, university").eq("id", d.user_id).maybeSingle();
       const { data: e } = await svc.rpc("email_by_user_id", { p_user: d.user_id });
@@ -283,7 +288,8 @@ Deno.serve(async (req) => {
   if (action === "admin_discount_revoke") {
     const id = str(body?.id, 40);
     if (!UUID.test(id)) return json(req, { error: "bad_request" }, 400);
-    const { data } = await svc.from("discounts").update({ status: "revoked" }).eq("id", id).eq("status", "available").select("id").maybeSingle();
+    const { data } = await svc.from("discounts").update({ status: "revoked" }).eq("id", id).eq("status", "available").select("id, batch").maybeSingle();
+    if (data?.batch) await svc.from("discounts").update({ status: "revoked" }).eq("batch", data.batch).eq("status", "available");   // the subjects not used yet
     if (!data) return json(req, { error: "bad_state" }, 409);   // reserved/used discounts can't be revoked
     return json(req, { ok: true });
   }
@@ -331,20 +337,26 @@ Deno.serve(async (req) => {
 async function applyDiscounts(svc: any, uid: string, request: any): Promise<{ request: any; free: boolean }> {
   const price = request.original_amount ?? PRICE;
   await svc.rpc("claim_email_discounts", { p_user: uid });
-  // Fixed discounts (personal / share): used once. Reserved row by row so two requests can't share one.
-  const { data: mine } = await svc.from("discounts").select("amount").eq("request_id", request.id).eq("status", "reserved");
-  let fixed = (mine ?? []).reduce((n: number, d: any) => n + d.amount, 0);
-  const { data: ds } = await svc.from("discounts").select("id, kind, amount").eq("user_id", uid).eq("status", "available").order("created_at");
-  for (const d of (ds ?? []).filter((x: any) => x.kind !== "percent")) {
-    if (fixed >= price) break;
-    const { data: got } = await svc.from("discounts").update({ status: "reserved", request_id: request.id })
-      .eq("id", d.id).eq("status", "available").select("id").maybeSingle();
-    if (got) fixed += d.amount;
+  const cols = "id, kind, amount, plans, batch";
+  let amount = -1;
+  for (let round = 0; round < 4 && amount < 0; round++) {
+    const mine = await svc.from("discounts").select(cols).eq("request_id", request.id).eq("status", "reserved").order("created_at");
+    const free = await svc.from("discounts").select(cols).eq("user_id", uid).eq("status", "available").order("created_at");
+    if (mine.error || free.error) throw new Error("discounts_read");   // never quietly charge the full price
+    const pick = pickDiscounts(price, request.plan ?? "term", mine.data ?? [], free.data ?? []);
+    const have = new Set((mine.data ?? []).map((d: any) => d.id));
+    let all = true;
+    for (const id of pick.use.filter((x) => !have.has(x))) {
+      const { data: got } = await svc.from("discounts").update({ status: "reserved", request_id: request.id })
+        .eq("id", id).eq("status", "available").select("id").maybeSingle();
+      if (!got) all = false;   // another request took it first: look again
+    }
+    if (!all) continue;
+    const extra = [...have].filter((id) => !pick.use.includes(id as string));
+    if (extra.length) await svc.from("discounts").update({ status: "available", request_id: null }).in("id", extra).eq("request_id", request.id).eq("status", "reserved");
+    amount = pick.amount;
   }
-  // Percent discount: never used up, applies to every subject until the admin revokes it (the best one wins).
-  const pct = Math.max(0, ...(ds ?? []).filter((x: any) => x.kind === "percent").map((x: any) => x.amount));
-  const remaining = Math.max(0, price - fixed);
-  const amount = Math.max(0, remaining - Math.round((remaining * pct) / 100));
+  if (amount < 0) throw new Error("discounts_busy");
   if (amount === request.amount) return { request, free: false };
   if (amount > 0) {
     const { data } = await svc.from("payment_requests").update({ amount }).eq("id", request.id).eq("status", "pending").select("*").single();
