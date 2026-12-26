@@ -10,7 +10,7 @@ const CODE = [
 ];
 const SAY = {
   ar: {
-    title: "الـ Stack", what: "نوع من الـ data structures، يعني طريقة نرص بيها البيانات فوق بعض، زي رصة أطباق.", rule: "آخر واحد يدخل، أول واحد يخرج",
+    title: "الـ Stack", what: "نوع من الـ data structures، يعني طريقة نرص بيها البيانات فوق بعض، زي رصة أطباق.", rule: "دي القاعدة اللي بنستخدمها في الـ Stack: آخر واحد يدخل، أول واحد يخرج.",
     start: "ده stack فاضي. دوس push وشوف إيه اللي هيحصل.",
     push: (x, below) => below === undefined ? `حطينا ${x}. هو لوحده، يبقى هو الـ top.` : `حطينا ${x} فوق ${below}. الـ top بقى ${x}، لأن آخر حاجة تدخل بتبقى فوق.`,
     pop: (x, now) => now === undefined ? `شلنا ${x}، والـ stack فضي تاني.` : `شلنا ${x} لأنه آخر واحد دخل. دلوقتي ${now} هو اللي فوق.`,
@@ -19,7 +19,7 @@ const SAY = {
     pushBtn: (x) => `push(${x})`, reset: "من الأول", label: "جرّب بنفسك: stack شغّال", state: "محتوى الـ stack",
   },
   en: {
-    title: "Stack", what: "A data structure: a way to pile data up, like a stack of plates.", rule: "last in, first out",
+    title: "Stack", what: "A data structure: a way to pile data up, like a stack of plates.", rule: "The rule a stack uses: last in, first out.",
     start: "This stack is empty. Press push and see what happens.",
     push: (x, below) => below === undefined ? `We added ${x}. It's alone, so it's the top.` : `We put ${x} on ${below}. ${x} is now the top: the last one in sits on top.`,
     pop: (x, now) => now === undefined ? `We removed ${x}, and the stack is empty again.` : `We removed ${x} because it went in last. ${now} is on top now.`,
