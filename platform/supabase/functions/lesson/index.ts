@@ -5,6 +5,11 @@ const DAILY_LESSONS = Number(Deno.env.get("DAILY_LESSON_LIMIT") ?? "25");
 const FREE_LESSONS = Number(Deno.env.get("FREE_TRIAL_LESSONS") ?? "3");
 const FREE_QUESTIONS = Number(Deno.env.get("FREE_TRIAL_QUESTIONS") ?? "5");
 
+async function build(section: any): Promise<{ lesson: any; model: string }> {
+  const prompt = `الجزء ده من صفحة ${section.page_from} لصفحة ${section.page_to}.\n${asMaterial(section.body)}`;
+  const { data, model } = await llmJson(SYSTEM, prompt, 3000);
+  return { lesson: validate(data, section.page_from, section.page_to), model };
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return json(req, "ok");
@@ -41,12 +46,14 @@ Deno.serve(async (req) => {
   }
   if (cached) {
     if (Number(cached.content?.v ?? 1) >= LESSON_VERSION) return json(req, { lesson: cached.content, cached: true });
-    // Older lesson: add examples and line-by-line code once. If that can't happen now, it opens as it was.
+    // Older lesson: rebuild it once in the current style (or only add the missing detail). If that can't happen now, it opens as it was.
     try {
       const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "lesson", p_limit: DAILY_LESSONS });
       if (!ok) return json(req, { lesson: cached.content, cached: true });
-      const better = await addDetail(cached.content, section.body);
-      await svc.from("lessons").update({ content: better }).eq("section_id", sectionId);
+      let base = cached.content, model: string | undefined;
+      if (Number(base?.base ?? 0) < LESSON_VERSION) ({ lesson: base, model } = await build(section));
+      const better = await addDetail(base, section.body);
+      await svc.from("lessons").update({ content: better, ...(model ? { model } : {}) }).eq("section_id", sectionId);
       return json(req, { lesson: better, cached: true });
     } catch (e) {
       console.error("lesson_detail_failed", (e as Error).message);
@@ -58,9 +65,7 @@ Deno.serve(async (req) => {
   if (!allowed) return json(req, { error: "daily_limit" }, 429);
 
   try {
-    const prompt = `الجزء ده من صفحة ${section.page_from} لصفحة ${section.page_to}.\n${asMaterial(section.body)}`;
-    const { data, model } = await llmJson(SYSTEM, prompt, 3000);
-    let lesson: any = validate(data, section.page_from, section.page_to);
+    let { lesson, model } = await build(section);
     try { lesson = await addDetail(lesson, section.body); }
     catch (e) { console.error("lesson_detail_failed", (e as Error).message); }   // retried on the next open
     await svc.from("lessons").upsert({ section_id: sectionId, user_id: student.userId, content: lesson, model });
