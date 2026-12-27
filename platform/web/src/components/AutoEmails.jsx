@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, errorText } from "../lib/api.js";
-import { t, useLang } from "../lib/i18n.js";
+import { formatDate, t, useLang } from "../lib/i18n.js";
 
 /** Automatic student emails: see the state, send yourself a sample, then turn them on or off. */
 export default function AutoEmails() {
@@ -9,12 +9,14 @@ export default function AutoEmails() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [day, setDay] = useState(null);   // null = the saved date
   useEffect(() => { api.emails("status").then(setS).catch((e) => setErr(errorText(e))); }, []);
   async function run(action, args, note) {
     setBusy(true); setErr(""); setMsg("");
     try { setS(await api.emails(action, args)); setMsg(note); } catch (e) { setErr(errorText(e)); }
     setBusy(false);
   }
+  const c = s?.campaign, sendOn = day ?? c?.send_on ?? "";
   return (
     <section className="card" aria-labelledby="em-h">
       <h2 id="em-h" className="card-title">{t("em.title")}</h2>
@@ -25,6 +27,18 @@ export default function AutoEmails() {
           <button type="button" className="ghost" disabled={busy || !s.ready} onClick={() => run("test", {}, t("em.tested"))}>{t("em.test")}</button>
           <button type="button" className={s.enabled ? "ghost" : "primary"} disabled={busy || (!s.ready && !s.enabled)} onClick={() => run("enable", { on: !s.enabled }, t("em.saved"))}>{t(s.enabled ? "em.turn_off" : "em.turn_on")}</button>
         </div>
+        {c && <div className="em-campaign">
+          <h3>{t("em.c_title")}</h3>
+          <p className="muted">{t("em.c_lead")}</p>
+          <p><strong>{t(`em.c_${c.status}`, { date: formatDate(`${c.send_on}T12:00:00Z`) })}</strong></p>
+          {c.status !== "done" && <div className="admin-actions" style={{ alignItems: "end" }}>
+            {c.status === "draft" && <label>{t("em.c_day")} <input type="date" value={sendOn} onChange={(e) => setDay(e.target.value)} /></label>}
+            <button type="button" className="ghost" disabled={busy || !s.ready} onClick={() => run("test_campaign", {}, t("em.c_tested"))}>{t("em.test")}</button>
+            {c.status === "draft"
+              ? <button type="button" className="primary" disabled={busy || !s.ready || !sendOn} onClick={() => run("campaign", { on: true, send_on: sendOn }, t("em.saved"))}>{t("em.c_schedule")}</button>
+              : <button type="button" className="ghost" disabled={busy} onClick={() => run("campaign", { on: false }, t("em.saved"))}>{t("em.c_cancel")}</button>}
+          </div>}
+        </div>}
       </>}
       {msg && <p className="ok" role="status">{msg}</p>}
       {err && <p className="err" role="alert">{err}</p>}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, errorText, trialDaysLeft } from "../lib/api.js";
+import { api, errorText } from "../lib/api.js";
 import { daysText, formatDate, t, useLang } from "../lib/i18n.js";
 import UploadMenu from "./UploadMenu.jsx";
 import { PROFESSORS } from "../lib/features.js";
@@ -38,7 +38,7 @@ export default function Library({ profile, onOpenSubject, onReview, onPlan, onOp
   const [guide, setGuide] = useState(false);
 
   const load = () => api.subjects().then(setSubjects).catch(() => setSubjects([]));
-  useEffect(() => { load(); api.session().then((u) => { setUser(u); setDaysLeft(trialDaysLeft(u)); }); api.dueReviews().then((r) => setDue(r.length)).catch(() => {}); api.todayTasks().then(setTodayTasks).catch(() => {}); api.upcomingExams().then(setExams).catch(() => {}); }, []);
+  useEffect(() => { load(); api.session().then(setUser); api.trialDays().then(setDaysLeft).catch(() => {}); api.dueReviews().then((r) => setDue(r.length)).catch(() => {}); api.todayTasks().then(setTodayTasks).catch(() => {}); api.upcomingExams().then(setExams).catch(() => {}); }, []);
 
   async function add(e) {
     e.preventDefault();

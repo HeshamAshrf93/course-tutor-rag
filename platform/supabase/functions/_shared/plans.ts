@@ -17,7 +17,7 @@ PLANS.upgrade.price = Math.max(0, PLANS.term.price - PLANS.review.price);
 /** What the subject includes once a plan is approved. */
 export const ACCESS_OF: Record<PlanId, "term" | "summer" | "review"> = { term: "term", summer: "summer", review: "review", upgrade: "term", bundle3: "term" };
 export const DEFAULT_REVIEW: { opens: string[] } = { opens: ["12-13", "05-15"] };
-export const DEFAULT_TERMS: TermSettings = { ends: ["02-29", "09-30"], grace_days: 21 };
+export const DEFAULT_TERMS: TermSettings = { ends: ["02-29", "09-30"], grace_days: 30 };
 export const isPlan = (p: unknown): p is PlanId => typeof p === "string" && p in PLANS;
 const MD = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
