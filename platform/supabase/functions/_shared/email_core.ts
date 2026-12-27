@@ -1,6 +1,6 @@
 // Text of the automatic student emails. Pure functions, so they can be tested without sending anything.
 export type EmailKind = "start" | "trial_ending" | "term2";
-export interface EmailData { kind: EmailKind; name: string; started: boolean; site: string; unsubscribe: string; free_until?: string | null; prices?: { term: number; bundle3: number } }
+export interface EmailData { kind: EmailKind; name: string; started: boolean; site: string; unsubscribe: string; free_until?: string | null; news?: string[]; prices?: { term: number; bundle3: number } }
 interface Content { subject: string; button: string; lines: string[]; lists?: { title: string; items: string[] }[]; offer?: string; after?: string }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -24,7 +24,8 @@ function term2(d: EmailData): Content {
         "شرح بالصوت على السبورة، فكرة فكرة، بأمثلة محلولة.",
         "معنى المصطلحات الإنجليزي، والكود سطر سطر.",
         "اسأل في أي حتة مش واضحة، أو صوّر مسألة وخد شرحها.",
-        "ملخص لكل درس، وخطة مذاكرة على ميعاد امتحانك."] }],
+        "ملخص لكل درس، وخطة مذاكرة على ميعاد امتحانك."] },
+      ...(d.news?.length ? [{ title: "الجديد على مُعيد", items: d.news }] : [])],
     offer: d.free_until ? `هدية بداية الترم: أسبوع مجاني جديد، مفتوح ليك من دلوقتي لحد ${day(d.free_until)}.` : undefined,
     after: d.prices ? `لو حبيت تكمّل: المادة ${d.prices.term} جنيه لآخر الترم، أو 3 مواد بـ ${d.prices.bundle3} جنيه.` : undefined,
   };
