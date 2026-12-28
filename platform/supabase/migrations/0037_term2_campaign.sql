@@ -154,6 +154,7 @@ select cron.schedule('mo3ed-student-emails', '0 15 * * *', $job$
 $job$);
 
 -- ---------- term end ----------
--- With 21 days, a term subject paid on 6 or 7 February closed on 28 February instead of 30 September.
-update public.app_settings set value = jsonb_set(value, '{grace_days}', '30'), updated_at = now()
- where key = 'term_ends' and (value->>'grace_days')::int < 30;
+-- Hesham, 28 Dec 2026: the second term closes on 15 July (it was 30 September), so the summer course is its own package.
+-- With 21 days, a term subject paid on 6 or 7 February closed on 28 February; 30 days gives it the second term.
+-- Only new payments use this. Subjects already paid keep the end date saved with them.
+update public.app_settings set value = '{"ends": ["02-29", "07-15"], "grace_days": 30}'::jsonb, updated_at = now() where key = 'term_ends';

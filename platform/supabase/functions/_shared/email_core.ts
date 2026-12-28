@@ -1,6 +1,6 @@
 // Text of the automatic student emails. Pure functions, so they can be tested without sending anything.
 export type EmailKind = "start" | "trial_ending" | "term2";
-export interface EmailData { kind: EmailKind; name: string; started: boolean; site: string; unsubscribe: string; free_until?: string | null; news?: string[]; prices?: { term: number; bundle3: number } }
+export interface EmailData { kind: EmailKind; name: string; started: boolean; site: string; unsubscribe: string; free_until?: string | null; news?: string[]; paid_until?: string; prices?: { term: number; bundle3: number } }
 interface Content { subject: string; button: string; lines: string[]; lists?: { title: string; items: string[] }[]; offer?: string; after?: string }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -8,6 +8,8 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 export const firstName = (s: string) => { const n = s.trim().split(/\s+/)[0]?.slice(0, 30) ?? ""; return /[.:/@<>]/.test(n) ? "" : n; };
 
 const day = (iso: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Cairo" }).format(new Date(iso));
+
+const date = (iso: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "long", timeZone: "Africa/Cairo" }).format(new Date(iso));
 
 /** Start of the second term: what the student gains, what Mo3ed gives, and the free week when they got one. */
 function term2(d: EmailData): Content {
@@ -27,7 +29,7 @@ function term2(d: EmailData): Content {
         "ملخص لكل درس، وخطة مذاكرة على ميعاد امتحانك."] },
       ...(d.news?.length ? [{ title: "الجديد على مُعيد", items: d.news }] : [])],
     offer: d.free_until ? `هدية بداية الترم: أسبوع مجاني جديد، مفتوح ليك من دلوقتي لحد ${day(d.free_until)}.` : undefined,
-    after: d.prices ? `لو حبيت تكمّل: المادة ${d.prices.term} جنيه لآخر الترم، أو 3 مواد بـ ${d.prices.bundle3} جنيه.` : undefined,
+    after: d.prices ? `لو حبيت تكمّل: المادة ${d.prices.term} جنيه، أو 3 مواد بـ ${d.prices.bundle3} جنيه، ${d.paid_until ? `ومفتوحين ليك من يوم الاشتراك لحد ${date(d.paid_until)}` : "لآخر الترم"}.` : undefined,
   };
 }
 

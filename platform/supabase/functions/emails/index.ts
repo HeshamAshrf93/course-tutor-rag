@@ -6,7 +6,8 @@
 import { json, serviceClient, studentClient } from "../_shared/common.ts";
 import { buildEmail, type EmailData } from "../_shared/email_core.ts";
 import { latestNews } from "../_shared/news.ts";
-import { PLANS } from "../_shared/plans.ts";
+import { termSettings } from "../_shared/payments.ts";
+import { PLANS, termEnd } from "../_shared/plans.ts";
 
 const KEY = Deno.env.get("RESEND_API_KEY") ?? "";
 const FROM = Deno.env.get("EMAIL_FROM") ?? "Mo3ed <mo3ed@abp-ai.org>";
@@ -80,7 +81,8 @@ Deno.serve(async (req) => {
     if (campaign?.status === "scheduled" && campaign.send_on <= cairoDay()) {
       const { data: rows, error } = await svc.rpc("claim_term_campaign", { p_limit: BATCH });
       if (error) { console.error("campaign_claim_failed", error.message); return json(req, { error: "upstream" }, 502); }
-      const list = rows ?? [], sent = await deliver(list, (m) => ({ kind: "term2", name: m.name, started: true, free_until: m.free_until, news: latestNews(cairoDay()), prices }));
+      const paid_until = termEnd(new Date(), await termSettings(svc)).toISOString();
+      const list = rows ?? [], sent = await deliver(list, (m) => ({ kind: "term2", name: m.name, started: true, free_until: m.free_until, news: latestNews(cairoDay()), prices, paid_until }));
       // Finished when everyone got it, or after 7 days if an address keeps failing. Then the automatic emails start.
       const late = campaign.send_on <= cairoDay(-7);
       if (late || (list.length < BATCH && sent === list.length)) {
@@ -122,7 +124,8 @@ Deno.serve(async (req) => {
     if (!data.user?.email) return json(req, { error: "bad_request" }, 400);
     const day = campaign && campaign.send_on > cairoDay() ? campaign.send_on : cairoDay();
     const free_until = new Date(new Date(`${day}T12:00:00Z`).getTime() + 7 * 86400e3).toISOString();
-    const why = await send(data.user.email, { kind: "term2", name: "هشام", started: true, free_until, news: latestNews(cairoDay()), prices }, "0".repeat(48), crypto.randomUUID());
+    const paid_until = termEnd(new Date(`${day}T15:00:00Z`), await termSettings(svc)).toISOString();
+    const why = await send(data.user.email, { kind: "term2", name: "هشام", started: true, free_until, news: latestNews(cairoDay()), prices, paid_until }, "0".repeat(48), crypto.randomUUID());
     if (why) { console.error("test_email_failed", why); return json(req, { error: "email_failed", detail: why }, 502); }
   } else if (body?.action === "campaign") {
     if (typeof body.on !== "boolean" || !campaign || campaign.status === "done") return json(req, { error: "bad_request" }, 400);

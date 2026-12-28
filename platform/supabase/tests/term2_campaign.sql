@@ -16,6 +16,7 @@ do $$
 declare n int; r record; a text; old uuid := '00000000-0000-0000-0000-0000000000a1'; doc uuid := '00000000-0000-0000-0000-0000000000c1';
 begin
   assert (select (value->>'grace_days')::int from app_settings where key = 'term_ends') = 30, 'grace';
+  assert (select value->'ends' from app_settings where key = 'term_ends') = '["02-29", "07-15"]'::jsonb, 'term ends';
   assert document_access(old, doc, 'lesson', 0, 0) = 'locked', 'locked before';
   select count(*) into n from claim_term_campaign(80); assert n = 0, 'draft sends nothing';
   update app_settings set value = value || jsonb_build_object('status', 'scheduled', 'send_on', ((now() at time zone 'Africa/Cairo')::date + 1)::text) where key = 'email_campaign';
