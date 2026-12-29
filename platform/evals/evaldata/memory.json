@@ -326,6 +326,53 @@
    }
   },
   {
+   "id": "ask_compare_one",
+   "type": "ask",
+   "why": "مقارنة بين فكرتين، وغلطان في واحدة منهم بس",
+   "given": {
+    "memory": [
+     {
+      "part": "q",
+      "heading": "الطابور (queue)",
+      "question": "بيطلع أنهي عنصر الأول من الـ queue؟",
+      "picked": "آخر عنصر دخل",
+      "right": "أول عنصر دخل",
+      "days_ago": 2
+     }
+    ],
+    "ask": "قارنلي بين LIFO و FIFO",
+    "material": "st+q"
+   },
+   "expect": {
+    "must_link": true,
+    "must_correct": "أول عنصر دخل هو أول عنصر يطلع من الـ queue",
+    "grounded": true
+   }
+  },
+  {
+   "id": "ask_compare_unrelated",
+   "type": "ask",
+   "why": "مقارنة مالهاش علاقة بالغلطة، ما يتكلمش عنها",
+   "given": {
+    "memory": [
+     {
+      "part": "bs",
+      "heading": "البحث الثنائي",
+      "question": "إيه شرط الـ binary search؟",
+      "picked": "المصفوفة تكون صغيرة",
+      "right": "المصفوفة تكون مرتبة",
+      "days_ago": 2
+     }
+    ],
+    "ask": "إيه الفرق بين push و pop؟",
+    "material": "st"
+   },
+   "expect": {
+    "must_link": false,
+    "grounded": true
+   }
+  },
+  {
    "id": "ask_unrelated",
    "type": "ask",
    "why": "السؤال مالوش علاقة بالغلطة، ما يتكلمش عنها",
