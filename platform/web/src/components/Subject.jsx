@@ -1,6 +1,6 @@
 import Mastery from "./Mastery.jsx";
 import { useEffect, useRef, useState } from "react";
-import { api, errorText, trialDaysLeft } from "../lib/api.js";
+import { api, errorText } from "../lib/api.js";
 import { getLang, daysText, formatDate, t, useLang } from "../lib/i18n.js";
 import { isPaid } from "./Library.jsx";
 import Payment from "./Payment.jsx";
@@ -29,7 +29,7 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan, focusPay
     });
   };
   useEffect(load, [subjectId]);
-  useEffect(() => { api.session().then((u) => setDaysLeft(trialDaysLeft(u))); }, []);
+  useEffect(() => { api.trialDays().then(setDaysLeft).catch(() => {}); }, []);
   // Arriving from "افتح المادة" in a lesson: bring the payment card into view once it exists.
   useEffect(() => {
     if (!focusPay || !subject) return;

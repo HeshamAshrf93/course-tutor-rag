@@ -2,7 +2,7 @@
 // a midterm with a study plan, and lecture summaries. Everything is pre-written; no AI call is made.
 
 // The subject shows as open until the end of the current term, like a real paid subject.
-const termEnd = () => { const d = new Date(); const y = d.getMonth() < 2 || d.getMonth() >= 9 ? d.getFullYear() + (d.getMonth() >= 9 ? 1 : 0) : d.getFullYear(); return d.getMonth() < 2 || d.getMonth() >= 9 ? `${y}-02-28T21:59:59Z` : `${y}-09-30T20:59:59Z`; };
+const termEnd = () => { const d = new Date(); const m = d.getMonth(), y = d.getFullYear(); return m < 1 || m >= 6 ? `${m >= 6 ? y + 1 : y}-02-28T21:59:59Z` : `${y}-07-15T20:59:59Z`; };
 const cairoDay = (offset = 0) => new Date(Date.now() + offset * 864e5).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 
 const STACK_SECTIONS = [

@@ -53,6 +53,13 @@ export function trialDaysLeft(user) {
 
 /* ---------------- Public API used by the UI ---------------- */
 export const api = {
+  /** Days left in the free week, counting a week given again by the server. */
+  async trialDays() {
+    const user = await this.session();
+    if (DEMO || !user) return trialDaysLeft(user);
+    const { data, error } = await sb.rpc("my_trial_until");
+    return error || !data ? trialDaysLeft(user) : Math.max(0, Math.ceil((new Date(data).getTime() - Date.now()) / 86400e3));
+  },
   async session() {
     if (DEMO) return demo.user;
     const { data } = await sb.auth.getSession();
@@ -343,7 +350,7 @@ export const api = {
       if (action === "admin_share_claims") return { claims: [{ id: "c1", post_url: "https://www.facebook.com/demo/posts/1", created_at: new Date().toISOString(), student: { full_name: "أحمد علي", university: "جامعة سوهاج" }, fraud: { score: 10, level: "low", reasons: [{ detail: "الشير للأصدقاء بس مش Public. ده مقبول لو انت شايف كده." }] } }] };
       if (action === "admin_fraud_recheck") return { fraud: { score: 0, level: "low", reasons: [] } };
       if (action === "admin_bank") return { exams: [{ id: "x1", university: "جامعة سوهاج", subject_name: "Data Structures", year: 2025, title: "فاينل", body: "Q1: Explain stack operations...\nQ2: Compare arrays and linked lists.", status: "pending", created_at: new Date().toISOString() }] };
-      if (action === "admin_terms") return { terms: args.value ?? { ends: ["02-29", "09-30"], grace_days: 21 }, review: args.review ?? { opens: ["12-13", "05-15"] }, review_now: { open: false, opens: "2026-12-12T22:00:00Z", closes: "2027-02-28T21:59:59Z" }, prices: { term: { price: 600 }, summer: { price: 350, days: 35 } }, term_until_now: "2027-02-28T21:59:59Z" };
+      if (action === "admin_terms") return { terms: args.value ?? { ends: ["02-29", "07-15"], grace_days: 30 }, review: args.review ?? { opens: ["12-13", "05-15"] }, review_now: { open: false, opens: "2026-12-12T22:00:00Z", closes: "2027-02-28T21:59:59Z" }, prices: { term: { price: 600 }, summer: { price: 350, days: 35 } }, term_until_now: "2027-02-28T21:59:59Z" };
       return { ok: true };
     }
     return call("pay", { action, ...args });
@@ -354,7 +361,7 @@ export const api = {
     return (await call("pay", { action: "admin_discounts" })).discounts ?? [];
   },
   async emails(action, args = {}) {
-    if (DEMO) return { ready: true, enabled: !!args.on, sent: 4, failed: 0, stopped: 0 };
+    if (DEMO) return { ready: true, enabled: action === "enable" && !!args.on, sent: 4, failed: 0, stopped: 0, campaign: { send_on: args.send_on ?? "2027-02-08", status: action === "campaign" && args.on ? "scheduled" : "draft" } };
     return call("emails", { action, ...args });
   },
   async emailUnsubscribe(token) {

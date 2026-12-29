@@ -17,7 +17,7 @@ PLANS.upgrade.price = Math.max(0, PLANS.term.price - PLANS.review.price);
 /** What the subject includes once a plan is approved. */
 export const ACCESS_OF: Record<PlanId, "term" | "summer" | "review"> = { term: "term", summer: "summer", review: "review", upgrade: "term", bundle3: "term" };
 export const DEFAULT_REVIEW: { opens: string[] } = { opens: ["12-13", "05-15"] };
-export const DEFAULT_TERMS: TermSettings = { ends: ["02-29", "09-30"], grace_days: 21 };
+export const DEFAULT_TERMS: TermSettings = { ends: ["02-29", "07-15"], grace_days: 30 };
 export const isPlan = (p: unknown): p is PlanId => typeof p === "string" && p in PLANS;
 const MD = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
@@ -27,11 +27,13 @@ export function cleanTerms(v: any): TermSettings {
   return { ends: ends.length ? ends : DEFAULT_TERMS.ends, grace_days: Number.isFinite(grace) ? Math.min(60, Math.max(0, Math.round(grace))) : DEFAULT_TERMS.grace_days };
 }
 
-/** End of a Cairo calendar day (23:59:59 local) as an instant. Cairo is UTC+2 or +3; using +2 keeps it ≥ local midnight. */
+/** End of a Cairo calendar day (23:59:59 local) as an instant, in winter (UTC+2) and summer time (UTC+3). */
 function endOfCairoDay(year: number, md: string): Date {
   const [m, d] = md.split("-").map(Number);
   const last = new Date(Date.UTC(year, m, 0)).getUTCDate();          // clamp e.g. 02-30 → 02-28/29
-  return new Date(Date.UTC(year, m - 1, Math.min(d, last), 21, 59, 59));
+  const winter = new Date(Date.UTC(year, m - 1, Math.min(d, last), 21, 59, 59));
+  const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "2-digit", hourCycle: "h23", timeZone: "Africa/Cairo" }).format(winter));
+  return hour === 23 ? winter : new Date(winter.getTime() - 3600e3);
 }
 
 /** The first term end that is at least `grace_days` away. */
