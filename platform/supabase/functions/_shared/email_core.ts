@@ -1,6 +1,6 @@
 // Text of the automatic student emails. Pure functions, so they can be tested without sending anything.
-export type EmailKind = "start" | "trial_ending" | "term2";
-export interface EmailData { kind: EmailKind; name: string; started: boolean; site: string; unsubscribe: string; free_until?: string | null; news?: string[]; paid_until?: string; prices?: { term: number; bundle3: number } }
+export type EmailKind = "start" | "trial_ending" | "term2" | "review" | "summer";
+export interface EmailData { kind: EmailKind; name: string; started: boolean; site: string; unsubscribe: string; free_until?: string | null; news?: string[]; paid_until?: string; prices?: { term: number; bundle3: number; review: number; summer: number } }
 interface Content { subject: string; button: string; lines: string[]; lists?: { title: string; items: string[] }[]; offer?: string; after?: string }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -33,9 +33,48 @@ function term2(d: EmailData): Content {
   };
 }
 
+/** Before the exams: the final review package. No free week, and nothing here that needs the shared past-exams bank. */
+function review(d: EmailData): Content {
+  return {
+    subject: "امتحاناتك قربت؟ لمّ المادة كلها في مكان واحد", button: "ابدأ المراجعة",
+    lines: ["الامتحانات على الأبواب. لو المادة كبيرة والوقت ضيق، المراجعة النهائية على مُعيد معمولة للأيام دي."],
+    lists: [
+      { title: "هتستفيد إيه؟", items: [
+        "تراجع المادة كلها من ملخص واحد، بدل ما تلف على كل المحاضرات.",
+        "تعرف إيه اللي شكله هييجي في الامتحان، وتركّز عليه.",
+        "تدخل اللجنة وإنت مجرّب أسئلة شبه الامتحان."] },
+      { title: "مُعيد بيوفرلك إيه؟", items: [
+        "ملخص لكل محاضرة ترفعها: أهم النقط والمصطلحات، وتقدر تطبعه.",
+        "امتحانات تجريبية بأسلوب دكتورك: الصق امتحان سنة فاتت، ومُعيد يعملك أسئلة شبهه من محاضراتك.",
+        "اسأل في أي نقطة وقفت معاك.",
+        "خطة مذاكرة على ميعاد امتحانك."] }],
+    after: d.prices ? `المراجعة النهائية: ${d.prices.review} جنيه للمادة، ${d.paid_until ? `ومفتوحة ليك لحد ${date(d.paid_until)}` : "لآخر الترم"}.` : undefined,
+  };
+}
+
+/** After the exams: the summer course. The first line lets students without one skip it. */
+function summer(d: EmailData): Content {
+  return {
+    subject: "عندك مادة صيفي؟ خلّصها وإنت فاهم", button: "ابدأ مادة الصيفي",
+    lines: ["لو عندك مادة صيفي السنة دي، الوقت قصير والمحاضرات كتير. مُعيد يمشي معاك فيها خطوة خطوة."],
+    lists: [
+      { title: "هتستفيد إيه؟", items: [
+        "تفهم المادة من الأول بالمصري، حتى لو ما حضرتش.",
+        "تعرف نقط ضعفك بدري، وتلحق تصلّحها قبل الامتحان.",
+        "تمشي بخطة على قد الأسابيع اللي معاك."] },
+      { title: "مُعيد بيوفرلك إيه؟", items: [
+        "شرح لمحاضراتك إنت بالصوت على السبورة، فكرة فكرة، بأمثلة محلولة.",
+        "معنى المصطلحات الإنجليزي، والكود سطر سطر.",
+        "أسئلة وتدريب بعد كل درس.",
+        "ملخص للمادة، وخطة على ميعاد امتحانك."] },
+      ...(d.news?.length ? [{ title: "الجديد على مُعيد", items: d.news }] : [])],
+    after: d.prices ? `الكورس الصيفي: ${d.prices.summer} جنيه للمادة، ومفتوحة ليك 5 أسابيع من يوم الاشتراك.` : undefined,
+  };
+}
+
 export function buildEmail(d: EmailData): { subject: string; html: string; text: string } {
   const n = firstName(d.name), hi = n ? `أهلاً ${n}،` : "أهلاً،";
-  const c: Content = d.kind === "term2" ? term2(d) : d.kind === "start"
+  const c: Content = d.kind === "term2" ? term2(d) : d.kind === "review" ? review(d) : d.kind === "summer" ? summer(d) : d.kind === "start"
     ? { subject: "أول درس ليك على مُعيد لسه مستنيك", button: "ابدأ أول درس",
         lines: ["سجّلت في مُعيد ولسه ما بدأتش أول درس.", "ارفع محاضرة واحدة، حتى لو بالإنجليزي، ومُعيد هيشرحهالك بالمصري فكرة فكرة.", "أسبوعك المجاني شغال دلوقتي."] }
     : { subject: "أسبوعك المجاني على مُعيد قرّب يخلص", button: d.started ? "كمّل مذاكرة" : "جرّب دلوقتي",

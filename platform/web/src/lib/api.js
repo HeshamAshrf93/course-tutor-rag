@@ -361,7 +361,8 @@ export const api = {
     return (await call("pay", { action: "admin_discounts" })).discounts ?? [];
   },
   async emails(action, args = {}) {
-    if (DEMO) return { ready: true, enabled: action === "enable" && !!args.on, sent: 4, failed: 0, stopped: 0, campaign: { send_on: args.send_on ?? "2027-02-08", status: action === "campaign" && args.on ? "scheduled" : "draft" } };
+    if (DEMO) return { ready: true, enabled: action === "enable" && !!args.on, sent: 4, failed: 0, stopped: 0, campaigns: [["review_t1_2027", "2026-12-30"], ["term2_2027", "2027-02-08"], ["review_t2_2027", "2027-05-15"], ["summer_2027", "2027-07-01"]]
+      .map(([kind, send_on]) => ({ kind, send_on: args.kind === kind && args.send_on ? args.send_on : send_on, status: action === "campaign" && args.on && args.kind === kind ? "scheduled" : "draft" })) };
     return call("emails", { action, ...args });
   },
   async emailUnsubscribe(token) {
