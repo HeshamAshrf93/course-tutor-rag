@@ -43,6 +43,9 @@ begin
   assert (select array_agg(email) from rev) = array['new@x.com'], 'review skips open term subjects';
   assert (select bool_and(free_until is null) from rev), 'review gives no free week';
   select count(*) into n from claim_campaign('summer_2027', 80); assert n = 0, 'summer is still a draft';
+  -- the dashboard list: who got what, admins only
+  assert (select count(*) from email_log_list() where kind = 'review_t1_2027' and email = 'new@x.com' and status = 'sending') = 1, 'log shows the review email';
+  assert not has_function_privilege('authenticated', 'public.email_log_list(int)', 'execute'), 'students cannot read the log';
   assert not has_table_privilege('authenticated', 'public.trial_extensions', 'insert'), 'student cannot extend';
   assert not has_function_privilege('authenticated', 'public.claim_campaign(text, int)', 'execute'), 'student cannot claim';
   assert not has_function_privilege('authenticated', 'public.trial_until(uuid)', 'execute'), 'only own date';

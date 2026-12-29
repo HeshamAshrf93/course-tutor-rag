@@ -90,7 +90,7 @@ export function buildEmail(d: EmailData): { subject: string; html: string; text:
   const offer = c.offer ? `<p style="margin:18px 0;padding:14px 16px;background:#fff4dc;border-radius:12px;font-size:16px;line-height:1.7;font-weight:bold">${esc(c.offer)}</p>` : "";
   const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(c.subject)}</title></head>
 <body style="margin:0;padding:24px 12px;background:#f6f8f7;font-family:Tahoma,Arial,sans-serif;color:#16322b"><div dir="rtl" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:16px;padding:28px 24px;text-align:right">
-<p style="margin:0 0 18px;font-size:22px;font-weight:bold;color:#1f6f5c">مُعيد</p>
+<p style="margin:0 0 20px;font-size:22px;font-weight:bold;color:#1f6f5c"><a href="${esc(d.site)}" style="color:#1f6f5c;text-decoration:none"><img src="${esc(d.site)}/email-logo.png" width="132" height="48" alt="مُعيد" style="display:block;border:0;width:132px;height:48px"></a></p>
 ${p(hi)}${c.lines.map(p).join("")}${lists.map(ul).join("")}${offer}<p style="margin:22px 0"><a href="${esc(d.site)}" style="display:inline-block;background:#1f6f5c;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:13px 26px;border-radius:12px">${esc(c.button)}</a></p>
 ${c.after ? p(c.after) : ""}${p(help)}<p style="margin:24px 0 0;padding-top:14px;border-top:1px solid #dfe7e4;font-size:13px;color:#52665f">${esc(stop)} <a href="${esc(d.unsubscribe)}" style="color:#1f6f5c">إيقاف الإيميلات</a></p></div></body></html>`;
   return { subject: c.subject, html, text };

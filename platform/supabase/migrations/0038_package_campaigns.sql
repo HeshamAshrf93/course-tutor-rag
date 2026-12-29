@@ -65,6 +65,17 @@ revoke all on function public.claim_campaign(text, int) from public, anon, authe
 grant execute on function public.claim_campaign(text, int) to service_role;
 drop function if exists public.claim_term_campaign(int);
 
+-- Who got which email, newest first. The emails function calls it after checking that the caller is an admin.
+create or replace function public.email_log_list(p_limit int default 500)
+returns table (id bigint, name text, email text, kind text, status text, at timestamptz)
+language sql stable security definer set search_path = public, auth as $$
+  select l.id, coalesce(p.full_name, ''), u.email::text, l.kind, l.status, l.created_at
+  from public.email_log l join auth.users u on u.id = l.user_id left join public.profiles p on p.id = l.user_id
+  order by l.created_at desc, l.id desc limit greatest(1, least(p_limit, 1000))
+$$;
+revoke all on function public.email_log_list(int) from public, anon, authenticated;
+grant execute on function public.email_log_list(int) to service_role;
+
 select cron.schedule('mo3ed-student-emails', '0 15 * * *', $job$
   select net.http_post(
     url := 'https://ijtxpyvxzcyxpslflrie.supabase.co/functions/v1/emails',

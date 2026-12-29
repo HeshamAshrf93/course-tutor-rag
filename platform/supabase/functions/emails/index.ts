@@ -1,6 +1,6 @@
 // Automatic student emails (Resend). Callers:
 //   the daily database job  {action:"run"} with the x-job-key header
-//   the admin               status | enable | test | test_campaign {kind} (tests go to the admin's own address only)
+//   the admin               log: who got which email; status | enable | test | test_campaign {kind} (tests go to the admin's own address only)
 //                           campaign {kind, on, send_on}: schedule or cancel one package email
 //   mail apps               POST ?u=<token> (one-click unsubscribe, RFC 8058)
 import { json, serviceClient, studentClient } from "../_shared/common.ts";
@@ -119,6 +119,10 @@ Deno.serve(async (req) => {
   const { data: admin } = await svc.from("admins").select("user_id").eq("user_id", me.userId).maybeSingle();
   if (!admin) return json(req, { error: "forbidden" }, 403);
 
+  if (body?.action === "log") {
+    const { data, error } = await svc.rpc("email_log_list", { p_limit: 500 });
+    return error ? json(req, { error: "upstream" }, 502) : json(req, { log: data ?? [] });
+  }
   if (body?.action === "enable") {
     if (typeof body.on !== "boolean") return json(req, { error: "bad_request" }, 400);
     if (body.on && !KEY) return json(req, { error: "email_not_ready" }, 400);
