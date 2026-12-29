@@ -9,11 +9,11 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 do $$
 declare f uuid := '00000000-0000-0000-0000-0000000000f1'; b uuid; ok boolean := false;
 begin
-  assert (select count(*) from public.exam_bank where status = 'pending') = 13, 'all wait for approval';
+  assert (select count(*) from public.exam_bank where status = 'pending') = 22, 'all wait for approval';
   set local role authenticated;
   assert (select count(*) from public.bank_exams(f)) = 0, 'nothing shows before approval';
   reset role; update public.exam_bank set status = 'approved'; set local role authenticated;
-  assert (select count(*) from public.bank_exams(f)) = 2, 'an Arabic subject name finds the English exams';
+  assert (select count(*) from public.bank_exams(f)) = 4, 'an Arabic subject name finds the English exams';
   assert (select same_university from public.bank_exams(f) limit 1), 'own university first';
   assert (select count(*) from public.bank_exams('00000000-0000-0000-0000-0000000000f2')) = 0, 'another subject finds nothing';
   select id into b from public.bank_exams(f) limit 1;

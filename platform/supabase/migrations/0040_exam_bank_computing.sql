@@ -19,7 +19,10 @@ insert into public.subject_aliases (key, canon)
   ('Computer Security', 'Software Security'), ('Information Security', 'Software Security'), ('أمن المعلومات', 'Software Security'), ('أمن الحاسبات', 'Software Security'),
   ('AI', 'Artificial Intelligence'), ('ذكاء اصطناعي', 'Artificial Intelligence'), ('الذكاء الاصطناعي', 'Artificial Intelligence'),
   ('Signals & Systems', 'Signals and Systems'), ('Signals', 'Signals and Systems'), ('إشارات ونظم', 'Signals and Systems'),
-  ('Introduction to Software Engineering', 'Software Engineering'), ('SE', 'Software Engineering'), ('هندسة البرمجيات', 'Software Engineering'), ('هندسة برمجيات', 'Software Engineering')
+  ('Introduction to Software Engineering', 'Software Engineering'), ('SE', 'Software Engineering'), ('هندسة البرمجيات', 'Software Engineering'), ('هندسة برمجيات', 'Software Engineering'),
+  ('Algorithm', 'Algorithms'), ('Introduction to Algorithms', 'Algorithms'), ('Design and Analysis of Algorithms', 'Algorithms'), ('Analysis and Design of Algorithms', 'Algorithms'), ('Algorithms Analysis and Design', 'Algorithms'), ('الخوارزميات', 'Algorithms'), ('خوارزميات', 'Algorithms'), ('تحليل وتصميم الخوارزميات', 'Algorithms'), ('تصميم وتحليل الخوارزميات', 'Algorithms'),
+  ('Computer Network', 'Computer Networks'), ('Networks', 'Computer Networks'), ('شبكات الحاسب', 'Computer Networks'), ('شبكات الحاسبات', 'Computer Networks'), ('شبكات حاسب', 'Computer Networks'), ('الشبكات', 'Computer Networks'), ('شبكات', 'Computer Networks'),
+  ('C# .NET', 'Visual Programming'), ('البرمجة المرئية', 'Visual Programming'), ('برمجة مرئية', 'Visual Programming')
   ) v(name, canon) on conflict (key) do nothing;
 
 create or replace function public.subject_canon(p_key text) returns text
@@ -144,5 +147,64 @@ insert into public.exam_bank (university, subject_name, subject_key, year, title
 2. المواضيع: مراحل عملية البرمجيات، plan-driven و agile و Scrum، جودة البرمجيات، prototyping.
 3. المتطلبات: جمعها وتحليلها وكتابتها والتأكد منها، functional و non-functional، feasibility.
 4. رسومات النمذجة: context و use case و sequence و class و state، والفرق بين verification و validation، وأخلاقيات المهنة.
-الورقة الأصلية على موقع الجامعة: https://ci.tanta.edu.eg/files/stu2025/2024/%D8%A7%D9%84%D9%81%D8%B1%D9%82%D8%A9%20%D8%A7%D9%84%D8%AB%D8%A7%D9%86%D9%8A%D8%A9%20%D8%AA%D8%B1%D9%85%20%D8%AB%D8%A7%D9%86%D9%89%202024.pdf')
+الورقة الأصلية على موقع الجامعة: https://ci.tanta.edu.eg/files/stu2025/2024/%D8%A7%D9%84%D9%81%D8%B1%D9%82%D8%A9%20%D8%A7%D9%84%D8%AB%D8%A7%D9%86%D9%8A%D8%A9%20%D8%AA%D8%B1%D9%85%20%D8%AB%D8%A7%D9%86%D9%89%202024.pdf'),
+  ('جامعة أسيوط', 'Databases', 2024, 'فاينل، علوم، المستوى التالت، كود MC357 (2024)', 'وصف الامتحان (المواضيع وشكل الأسئلة، مش نص الورقة):
+ساعتين، 50 درجة، كله أسئلة موضوعية.
+1. 25 اختيار من متعدد.
+2. 25 صح وغلط.
+3. المواضيع: أوامر SQL وأجزاء الاستعلام، خواص ACID، معمارية الـ DBMS والـ schemas، الـ ER والـ data models، normalization، indexing.
+الورقة الأصلية على موقع الجامعة: https://b.aun.edu.eg/science/sites/default/files/pdf/lib_exams/second_term2024/IM2-3.pdf'),
+  ('جامعة أسيوط', 'Algorithms', 2024, 'فاينل، علوم، المستوى التالت، كود MC353 (2024)', 'وصف الامتحان (المواضيع وشكل الأسئلة، مش نص الورقة):
+3 ساعات، 50 درجة، كله أسئلة موضوعية.
+1. 25 اختيار من متعدد.
+2. 25 صح وغلط.
+3. المواضيع: Big-O، خوارزميات الترتيب والبحث، recursion و recursion trees، Master Theorem، divide and conquer.
+الورقة الأصلية على موقع الجامعة: https://b.aun.edu.eg/science/sites/default/files/pdf/lib_exams/second_term2024/IM2-3.pdf'),
+  ('جامعة أسيوط', 'Computer Networks', 2024, 'فاينل شبكات الحاسب (2024)', 'وصف الامتحان (المواضيع وشكل الأسئلة، مش نص الورقة):
+ساعتين، 50 اختيار من متعدد.
+1. المواضيع: أطراف الشبكة وقلبها، packet switching، DSL، طبقات OSI و TCP/IP.
+2. حسابات delay و throughput.
+3. بروتوكولات HTTP و SMTP و DNS، الفرق بين TCP و UDP، وهجمات DoS.
+الورقة الأصلية على موقع الجامعة: https://b.aun.edu.eg/science/sites/default/files/pdf/lib_exams/second_term2024/IM2-3.pdf'),
+  ('جامعة أسيوط', 'Visual Programming', 2024, 'فاينل C# و .NET، حاسبات ومعلومات (يناير 2024)', 'وصف الامتحان (المواضيع وشكل الأسئلة، مش نص الورقة):
+ساعتين، 50 درجة، 25 اختيار من متعدد.
+1. المواضيع: أساسيات C# و .NET، البرمجة الشيئية.
+2. Razor Pages، نموذج client-server، HSTS.
+الورقة الأصلية على موقع الجامعة: https://b.aun.edu.eg/science/sites/default/files/pdf/lib_exams/second_term2024/IM2-3.pdf'),
+  ('جامعة أسيوط', 'Operating Systems', 2024, 'فاينل، حاسبات ومعلومات، كود CS321 (يناير 2024)', 'وصف الامتحان (المواضيع وشكل الأسئلة، مش نص الورقة):
+ساعتين، 50 درجة، 25 اختيار من متعدد.
+1. المواضيع: الـ processes والـ system calls، virtualization، address space، إدارة الذاكرة.
+2. حسابات scheduling: FIFO و SJF و PSJF و RR، مع completion time و response time.
+الورقة الأصلية على موقع الجامعة: https://b.aun.edu.eg/science/sites/default/files/pdf/lib_exams/second_term2024/IM2-3.pdf'),
+  ('جامعة الملك سعود', 'Operating Systems', 2016, 'فاينل، كود CSC 227 (خريف 2016)', 'وصف الامتحان (المواضيع وشكل الأسئلة، مش نص الورقة):
+40 درجة، 9 أسئلة. فيه إجابات لجزء منه.
+1. 10 درجات: 20 اختيار من متعدد.
+2. 12 درجة، إجابات قصيرة: caching و clustering، تراكيب نظام التشغيل، الـ PCB والـ schedulers، multithreading.
+3. 3 درجات: خوارزمية Peterson.
+4. 7 درجات: Gantt chart و turnaround لـ FCFS و SJF.
+5. 8 درجات: segmentation و two-level paging، وتوزيع الذاكرة بـ first و best و worst fit.
+الورقة الأصلية على موقع الجامعة: https://faculty.ksu.edu.sa/sites/default/files/solution_csc227fall2016_finalexam.pdf'),
+  ('MIT', 'Algorithms', 2020, 'فاينل Introduction to Algorithms، كود 6.006 (ربيع 2020)', 'وصف الامتحان (المواضيع وشكل الأسئلة، مش نص الورقة):
+3 ساعات، 180 درجة. مستوى صعب، وأغلبه تصميم خوارزمية مع تبرير.
+1. 40 درجة: 10 صح وغلط مع التعليل.
+2. 38 درجة: ترتيب في وقت خطي، وإيجاد أربع عناصر في O(n²).
+3. 20 درجة: تصميم data structure.
+4. 32 درجة، graphs: connectivity، وأقصر مسار على graph ملوّن.
+5. 48 درجة، dynamic programming: رحلة بميزانية، عدّ مجموعات جزئية، ترتيب قعدة.
+الورقة الأصلية على موقع الجامعة: https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/e03194e510866d81da1071da884876e3_MIT6_006S20_final.pdf'),
+  ('جامعة بنها', 'Algorithms', 2018, 'فاينل، علوم، المستوى التالت، كود 353 (ديسمبر 2018)', 'وصف الامتحان (المواضيع وشكل الأسئلة، مش نص الورقة):
+ساعتين، 80 درجة، 4 أسئلة كل واحد 20. فيه نموذج إجابة للخوارزميات.
+كل سؤال: اكتب الخوارزمية وارسم الـ flowchart.
+1. بحث خطي في array ببعدين، ومجموع متسلسلة.
+2. أكبر رقم في مجموعة، ودالة متعددة القاعدة.
+3. bubble sort تصاعدي، واختبار العدد الأولي.
+4. insertion sort.
+الورقة الأصلية على موقع الجامعة: https://fsci.bu.edu.eg/images/namazeg2018-2019/3/Algorithms.pdf'),
+  ('University of Central Florida', 'Data Structures', 2024, 'امتحان Computer Science Foundation (أغسطس 2024)', 'وصف الامتحان (المواضيع وشكل الأسئلة، مش نص الورقة):
+100 درجة، 12 سؤال في 4 أقسام، كل قسم 25. من غير آلة حاسبة.
+1. أساسيات، كود C: نسخ array في ذاكرة dynamic، نقل نص linked list للآخر، تتبّع queue.
+2. متقدم: تتبّع دالة recursive على binary tree، hash table بـ linear probing، رسم AVL tree.
+3. تحليل: Big-O، تقدير وقت التشغيل لما n يكبر، حساب summation.
+4. خوارزميات: عدّ بالـ recursion، تكملة quicksort على linked list، bitwise operators.
+الورقة الأصلية على موقع الجامعة: https://www.cs.ucf.edu/registration/exm/fall2024/FE-Aug24.pdf')
   ) v(university, subject_name, year, title, body);
