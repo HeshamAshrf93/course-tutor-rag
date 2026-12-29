@@ -1,5 +1,6 @@
 // Lesson generation core (prompt + validation). Used by the lesson function and the evals.
 import { asMaterial, LlmError, llmJson, str } from "./common.ts";
+import { cleanCheck, verifyCheck } from "./check_core.ts";
 import { cleanMeaning, explainTerms, termKey, unexplained } from "./terms.ts";
 import { VIZ_SPEC, cleanViz } from "./viz.ts";
 
@@ -42,8 +43,9 @@ export const LESSON_SYSTEM = `انت "مُعيد"، معيد جامعي مصري
 
 /** v2: worked examples and line-by-line code. v3: explained by idea (not slide by slide), with the lecture's own English
  *  sentence, its meaning and its terms in every step. v4: every English term is explained where it is first said, and missing examples are asked for again.
+ *  v5: the quiz question is solved again before a student sees it, and missing English lecture sentences are asked for again.
  *  Older lessons are brought up to date the next time they are opened. */
-export const LESSON_VERSION = 4;
+export const LESSON_VERSION = 5;
 /** The explanation itself last changed here: a lesson with this base only needs its detail again, not a full rebuild. */
 export const BASE_VERSION = 3;
 
@@ -131,6 +133,8 @@ export async function addDetail(lesson: any, material: string) {
   };
   const asked = new Set(wanted.map(termKey));
 
+  // Side by side with the detail, with its own time limit, so it can't cost the student the detail.
+  const verifying = verifyCheck(lesson.check ?? null, material);
   const data = await ask(outline, wanted);
   const got = byStep(data), seen = new Set<string>();
   const steps = lesson.steps.map((s: any, n: number) => ({ ...s, ...englishOf(got.get(n), material, seen), example: str(got.get(n)?.example, 700) || null,
@@ -141,23 +145,30 @@ export async function addDetail(lesson: any, material: string) {
   const noCode = steps.flatMap((s: any, n: number) => (s.board?.code && !s.code_lines ? [n] : []));
   const noExample = steps.some((s: any) => s.example) ? [] : steps.map((_: any, n: number) => n).slice(steps.length > 1 ? 1 : 0, 3);
   const noMeaning = wanted.filter((t) => !meanings.has(termKey(t)));
-  if (noCode.length || noExample.length || noMeaning.length) {
+  const count = (re: RegExp) => (material.match(re) ?? []).length;
+  const withEnglish = steps.filter((s: any) => s.en).length;
+  const noEnglish = count(/[a-z]/gi) > count(/[\u0600-\u06FF]/g) && withEnglish * 2 < steps.length ? steps.flatMap((s: any, n: number) => (s.en ? [] : [n])) : [];
+  if (noCode.length || noExample.length || noMeaning.length || noEnglish.length) {
     try {
-      const need = new Set<number>([...noCode, ...noExample]);
+      const need = new Set<number>([...noCode, ...noExample, ...noEnglish]);
       const more = await ask(outline.filter((x: any) => need.has(x.n)), noMeaning, `\nالمطلوب المرة دي بس: ${[
         noCode.length ? `code_lines لكل سطر في الخطوات ${noCode.join(", ")}` : "", noExample.length ? `example للخطوات ${noExample.join(", ")}` : "",
-        noMeaning.length ? "glossary لكل كلمة في <terms>" : ""].filter(Boolean).join("، ")}. سيب en و en_meaning و terms فاضيين.`);
+        noMeaning.length ? "glossary لكل كلمة في <terms>" : "",
+        noEnglish.length ? `en و en_meaning للخطوات ${noEnglish.join(", ")}: جملة كاملة منسوخة حرف بحرف من <material>، غير الجمل دي: ${JSON.stringify(steps.map((s: any) => s.en?.text).filter(Boolean)).replaceAll("<", "\\u003c")}` : "",
+      ].filter(Boolean).join("، ")}. ${noEnglish.length ? "سيب terms فاضية." : "سيب en و en_meaning و terms فاضيين."}`);
       const extra = byStep(more);
       for (const n of need) {
         steps[n].example ??= str(extra.get(n)?.example, 700) || null;
         steps[n].code_lines ??= pairCodeLines(steps[n].board?.code ?? null, extra.get(n)?.code_lines);
       }
+      for (const n of noEnglish) steps[n].en = englishOf({ ...extra.get(n), terms: [] }, material, seen).en;
       learn(more?.glossary, asked);
     } catch (e) { console.error("lesson_detail_gaps", (e as Error).message); }
   }
   if (!steps.some((s: any) => s.example || s.code_lines || s.en)) throw new LlmError("bad_output", "no detail");
   explainTerms(says, meanings).forEach((say, n) => { steps[n].say = say; });
-  return { ...lesson, steps, v: LESSON_VERSION };
+  const verified = await verifying;
+  return { ...lesson, steps, check: verified.check, check_status: verified.status, v: LESSON_VERSION };
 }
 
 export function validate(raw: any, pageFrom: number, pageTo: number) {
@@ -177,12 +188,7 @@ export function validate(raw: any, pageFrom: number, pageTo: number) {
   })).filter((s: any) => s.say);
   if (steps.length === 0) throw new LlmError("bad_output", "no steps");
 
-  const c = raw?.check;
-  const options = (Array.isArray(c?.options) ? c.options : []).slice(0, 4).map((o: unknown) => str(o, 200));
-  const ai = Number(c?.answer_index);
-  const check = options.length >= 2 && options.every(Boolean) && Number.isInteger(ai) && ai >= 0 && ai < options.length
-    ? { question: str(c.question, 300), options, answer_index: ai, explain: str(c.explain, 500) }
-    : null;
+  const check = cleanCheck(raw?.check);
 
   return {
     base: BASE_VERSION,   // the explanation itself is current; `v` is set once the detail is in too
