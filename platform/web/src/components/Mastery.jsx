@@ -46,6 +46,7 @@ export default function Mastery({ subjectId, courseId = null, onOpenPart }) {
       )}
       <div className="mastery-actions">
         {weak.length > 0 && <button className="primary" onClick={() => onOpenPart(weak[0].document_id, weak[0].idx)}>🎯 {t("mastery.study_weak")}</button>}
+        <a href="#/memory" className="ghost small btn-link">🧠 {t("mem.title")}</a>
         {sorted.length > 5 && answered.length > 0 && <button className="ghost small" onClick={() => setShowAll(!showAll)}>{showAll ? t("mastery.less") : t("mastery.all", { n: sorted.length })}</button>}
       </div>
     </section>

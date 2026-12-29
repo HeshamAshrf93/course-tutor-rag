@@ -5,6 +5,7 @@ export interface News { since: string; text: string }   // since = the day it we
 
 export const NEWS: News[] = [
   { since: "2026-12-26", text: "ضيف ميعاد امتحانك على تقويم جوجل من جوه مُعيد." },
+  { since: "2026-12-30", text: "مُعيد بقى فاكر غلطاتك: بيفكّرك بآخر غلطة قبل الدرس اللي بعده، وتقدر تشوفها وتمسحها في أي وقت." },
 ];
 
 /** The newest `max` lines that are live on `today`, newest first. */

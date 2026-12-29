@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api.js";
 import { t, useLang } from "../lib/i18n.js";
 import { voice } from "../lib/voice.js";
+import { optionOrder } from "../lib/shuffle.js";
 
 /** Spaced review: today's due check questions. Right answers push the next review further away; wrong ones bring it back tomorrow. */
 export default function Review({ onBack }) {
@@ -10,15 +11,16 @@ export default function Review({ onBack }) {
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState(null);
   useEffect(() => { api.dueReviews().then(setItems).catch(() => setItems([])); }, []);
+  // A new order each time, so the student remembers the answer and not its place. `j` below is always the original index.
+  const order = useMemo(() => (items?.[i] ? optionOrder(items[i].check) : []), [items, i]);
 
   if (items === null) return <main className="wide" id="main"><p className="muted">{t("loading")}</p></main>;
   const it = items[i];
   const choose = (j) => {
     if (picked !== null) return;
     setPicked(j);
-    const ok = j === it.check.answer_index;
-    voice.play(ok ? "correct" : "wrong");
-    api.recordLearning(it.section_id, ok ? "review_right" : "review_wrong");
+    voice.play(j === it.check.answer_index ? "correct" : "wrong");
+    api.recordAnswer(it.section_id, "review", j, it.check);
   };
 
   return (
@@ -30,7 +32,8 @@ export default function Review({ onBack }) {
           <p className="muted">{t("review.of", { i: i + 1, n: items.length })}{it.title ? ` · ${it.title}` : ""}</p>
           <fieldset className="check">
             <legend className="board-h" dir="auto">{it.check.question}</legend>
-            {it.check.options.map((o, j) => {
+            {order.map((j) => {
+              const o = it.check.options[j];
               const state = picked === null ? "" : j === it.check.answer_index ? "right" : j === picked ? "wrong" : "";
               return (
                 <button key={j} className={`opt ${state}`} aria-pressed={picked === j} disabled={picked !== null} onClick={() => choose(j)} dir="auto">

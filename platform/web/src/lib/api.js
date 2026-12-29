@@ -510,6 +510,60 @@ export const api = {
     }
     try { await sb.rpc("record_learning", { p_section: sectionId, p_kind: kind }); } catch { /* best effort */ }
   },
+  /** An answer to a part's check question. Only the option's number is sent: the server decides right or wrong from the saved
+   *  lesson and remembers a wrong one. kind: "check" (after the explanation) or "review". */
+  async recordAnswer(sectionId, kind, picked, check) {
+    const right = picked === check.answer_index;
+    if (DEMO) {
+      await api.recordLearning(sectionId, `${kind}_${right ? "right" : "wrong"}`);
+      const all = (demo.mistakes ??= {}), old = all[sectionId], now = new Date().toISOString();
+      if (right) { if (old && !old.fixed_at) old.fixed_at = now; return; }
+      const sec = demo.sections.find((s) => s.id === sectionId), subj = demo.subjects.find((x) => x.id === demo.docs.find((d) => d.id === sec?.document_id)?.subject_id);
+      if (subj) all[sectionId] = { section_id: sectionId, subject_id: subj.id, subject: subj.name, document_id: sec.document_id, idx: sec.idx, heading: demo.lessons[sectionId]?.title ?? "",
+        question: check.question, picked: check.options[picked], right_answer: check.options[check.answer_index], times: (old?.times ?? 0) + 1, last_wrong_at: now, fixed_at: null };
+      return;
+    }
+    try {
+      const { error } = await sb.rpc("record_answer", { p_section: sectionId, p_kind: kind, p_picked: picked });
+      // The site can go live a minute before the database: until then, record it the old way.
+      if (error?.code === "PGRST202") await api.recordLearning(sectionId, `${kind}_${right ? "right" : "wrong"}`);
+    } catch { /* best effort */ }
+  },
+  /** The student's newest open mistake in the same subject, not counting this part itself. Null when there is none. */
+  async lessonHint(sectionId) {
+    if (DEMO) {
+      const sec = demo.sections.find((s) => s.id === sectionId), subject = demo.docs.find((d) => d.id === sec?.document_id)?.subject_id;
+      return Object.values(demo.mistakes ?? {}).filter((m) => !m.fixed_at && m.subject_id === subject && m.section_id !== sectionId)
+        .sort((a, b) => b.last_wrong_at.localeCompare(a.last_wrong_at))[0] ?? null;
+    }
+    const { data } = await sb.rpc("my_open_mistakes", { p_section: sectionId, p_limit: 1, p_others: true });
+    return data?.[0] ?? null;
+  },
+  /** Everything Mo3ed remembers about this student: open mistakes first, newest first. */
+  async memory() {
+    const order = (rows) => rows.sort((a, b) => !!a.fixed_at - !!b.fixed_at || b.last_wrong_at.localeCompare(a.last_wrong_at));
+    if (DEMO) return order(Object.values(demo.mistakes ?? {}));
+    const { data, error } = await sb.from("student_mistakes")
+      .select("section_id,subject_id,heading,question,picked,right_answer,times,last_wrong_at,fixed_at,subjects(name),sections(document_id,idx)")
+      .order("last_wrong_at", { ascending: false }).limit(500);
+    if (error) throw new Error("upstream");
+    return order(data.map(({ subjects, sections, ...r }) => ({ ...r, subject: subjects?.name ?? "", document_id: sections?.document_id, idx: sections?.idx })));
+  },
+  /** Erases one remembered mistake, or all of them. */
+  async forget(sectionId = null) {
+    if (DEMO) { if (sectionId) delete demo.mistakes?.[sectionId]; else demo.mistakes = {}; return; }
+    const user = await api.session();
+    let q = sb.from("student_mistakes").delete().eq("user_id", user.id);
+    if (sectionId) q = q.eq("section_id", sectionId);
+    const { error } = await q;
+    if (error) throw new Error("upstream");
+  },
+  async adminMemoryStats() {
+    if (DEMO) return { target: 70, before: { wrong: 40, asked: 24, right: 13 }, after: { wrong: 0, asked: 0, right: 0 } };
+    const { data, error } = await sb.rpc("admin_memory_stats");
+    if (error) throw new Error("upstream");
+    return data;
+  },
   /** Sections due for review today, with their check question. */
   async dueReviews() {
     if (DEMO) {

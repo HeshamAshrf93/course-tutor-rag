@@ -9,6 +9,7 @@ import Library from "./components/Library.jsx";
 import Subject from "./components/Subject.jsx";
 import Lesson from "./components/Lesson.jsx";
 import Legal from "./components/Legal.jsx";
+import Memory from "./components/Memory.jsx";
 import Review from "./components/Review.jsx";
 import Plan from "./components/Plan.jsx";
 import Profile from "./components/Profile.jsx";
@@ -32,6 +33,7 @@ const parseHash = () => {
   if ((m = h.match(/^#\/subject\/([0-9a-f-]{36})(\/pay)?$/))) return { page: "subject", id: m[1], pay: !!m[2] };
   if (h === "#/admin") return { page: "admin" };
   if (h === "#/review") return { page: "review" };
+  if (h === "#/memory") return { page: "memory" };
   if (h === "#/profile") return { page: "profile" };
   if (h === "#/snap") return { page: "snap" };
   if (h === "#/teach") return { page: "teach" };
@@ -134,6 +136,7 @@ export default function App() {
   else if (route.page === "profile") page = <Profile profile={profile} onSaved={setProfile} onBack={() => go("")} />;
   else if (route.page === "admin") page = <Admin />;
   else if (route.page === "review") page = <Review onBack={() => go("")} />;
+  else if (route.page === "memory") page = <Memory onBack={() => (history.length > 1 ? history.back() : go(""))} onOpenPart={(id, idx) => go(`#/doc/${id}${idx ? `/${idx}` : ""}`)} />;
   else if (route.page === "teach" && (PROFESSORS || admin)) page = <Teach isAdmin={admin} courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} />;
   else if (route.page === "doc") page = <Lesson key={route.id + ":" + route.section} documentId={route.id} startSection={route.section} onBack={() => backFromDoc(route.id)} onUnlock={() => backFromDoc(route.id, true)} />;
   else if (route.page === "plan") page = <Plan key={route.id} assessmentId={route.id} onOpenLesson={(id, idx) => go(`#/doc/${id}/${idx}`)} onBack={() => history.back()} />;
@@ -153,7 +156,7 @@ export default function App() {
         {DASHBOARD && <a href={STUDENT_SITE} className="ghost small btn-link" target="_blank" rel="noopener">{t("nav.open_site")}</a>}
         {!DASHBOARD && profile
           ? <AccountMenu profile={profile} signOutLabel={t(GUEST ? "guest.exit" : "nav.signout")} onSignOut={signOut}
-              links={[["#/profile", t("prof.title")], teacher && (PROFESSORS || admin) && ["#/teach", t("nav.teach")], admin && ["#/admin", t("nav.admin")]].filter(Boolean)} />
+              links={[["#/profile", t("prof.title")], ["#/memory", t("mem.title")], teacher && (PROFESSORS || admin) && ["#/teach", t("nav.teach")], admin && ["#/admin", t("nav.admin")]].filter(Boolean)} />
           : <button className="ghost small" onClick={signOut}>{t(GUEST ? "guest.exit" : "nav.signout")}</button>}
       </header>
       {GUEST && <p className="banner ok guest-banner" role="note">👀 {t(DASHBOARD ? "guest.banner_dash" : "guest.banner")} <button className="link" onClick={endGuest}>{t("guest.signup")}</button></p>}
