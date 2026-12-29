@@ -2,7 +2,7 @@
 begin;
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000e1', 'e@x.com', now());
 insert into public.active_sessions (user_id, session_id) values ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000e1');
-insert into public.profiles (id, full_name, university) values ('00000000-0000-0000-0000-0000000000e1', 'Test', 'جامعة طنطا') on conflict (id) do update set university = excluded.university;
+insert into public.profiles (id, full_name, university, faculty, study_year) values ('00000000-0000-0000-0000-0000000000e1', 'Test', 'جامعة طنطا', 'حاسبات ومعلومات', 2) on conflict (id) do update set university = excluded.university;
 insert into public.subjects (id, user_id, name) values ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000e1', 'نظم التشغيل'),
   ('00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000e1', 'Biology');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1","role":"authenticated","session_id":"00000000-0000-0000-0000-0000000000e1"}', true);
