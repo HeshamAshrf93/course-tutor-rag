@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Assistant, Discounts, ExamBank, FraudBadge, ShareClaims, TermDates } from "./AdminGrowth.jsx";
+import MemoryStats from "./MemoryStats.jsx";
 import Evals from "./Evals.jsx";
 import Crm from "./Crm.jsx";
 import SendList from "./SendList.jsx";
@@ -167,6 +168,7 @@ export default function Admin() {
       </>}
 
       {area === "quality" && <>
+        <MemoryStats />
         <Evals />
         {ov && <section className="card" aria-labelledby="hl-h">
               <h2 id="hl-h" className="card-title"><Icon name="pulse" /> {t("owner.health")}</h2>

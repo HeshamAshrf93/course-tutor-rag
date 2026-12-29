@@ -82,6 +82,15 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
   }
   useEffect(() => { loadLesson(); }, [section?.id]);
 
+  // One reminder before the lesson: the newest mistake still open in this subject. Ready-made text, no AI call.
+  const [hint, setHint] = useState(null);
+  useEffect(() => {
+    let stale = false;
+    setHint(null);
+    if (section) api.lessonHint(section.id).then((h) => !stale && setHint(h)).catch(() => {});
+    return () => { stale = true; };
+  }, [section?.id]);
+
   const steps = lesson?.steps ?? [];
   const cur = steps[step];
 
@@ -134,7 +143,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
     if (picked !== null) return;
     setPicked(i);
     voice.play(i === lesson.check.answer_index ? "correct" : "wrong");
-    api.recordLearning(section.id, i === lesson.check.answer_index ? "check_right" : "check_wrong");
+    api.recordAnswer(section.id, "check", i, lesson.check);
   }
   function onKey(e) {
     if (e.target.closest("textarea,input,select") || phase === "predict" || phase === "explain") return;
@@ -194,6 +203,9 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
           <p className="muted">{t("tour.more")}</p>
           <button className="primary" onClick={closeTour}>{t("tour.ok")}</button>
         </aside>
+      )}
+      {hint && lesson && !lesson._readOnly && (phase === "predict" || (phase === "steps" && step === 0)) && (
+        <p className="mem-hint" role="note">🧠 {t("mem.hint")} <bdi>{hint.question}</bdi> {t("mem.hint_picked")} «<bdi>{hint.picked}</bdi>»، {t("mem.hint_right")} «<bdi>{hint.right_answer}</bdi>». <a href="#/memory">{t("mem.see")}</a></p>
       )}
       <section className="stage" ref={stage} tabIndex={-1} aria-label={t("lesson.nav")}>
         <div className="board-frame">

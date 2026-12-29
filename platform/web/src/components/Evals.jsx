@@ -3,7 +3,7 @@ import { api, errorText } from "../lib/api.js";
 import { formatDate, t, useLang } from "../lib/i18n.js";
 import Icon from "./Icons.jsx";
 
-const SUITES = ["grader", "fraud", "lesson", "labgen", "assistant", "coach", "summary"];
+const SUITES = ["grader", "fraud", "lesson", "labgen", "assistant", "coach", "summary", "memory"];
 const pct = (v) => `${Math.round(v * 100)}%`;
 const fmt = (k, v) => (v === undefined || v === null ? "—" : /_rate$/.test(k) || k.endsWith("_accuracy") || k === "viz_when_needed" ? pct(v) : String(v));
 
