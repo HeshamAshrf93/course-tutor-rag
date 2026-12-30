@@ -26,7 +26,7 @@ export function FraudBadge({ kind, id, fraud: initial }) {
   );
 }
 
-const MAX_OFF = { term: 600, summer: 350, review: 350, bundle3: 1500 };   // the server checks against the real prices
+const MAX_OFF = { term: 600, summer: 350, review: 150 };   // the server checks against the real prices
 const offText = (n, percent) => (percent ? (Number(n) >= 100 ? t("disc.free") : `${n}%`) : `${n} ${t("egp")}`);
 const scopeText = (count, category) => `${count ? t(`disc.n.${Math.min(count, 3)}`, { n: count }) : t("disc.n.all")} · ${category ? t(`plan.${category}`) : t("disc.any")}`;
 /** The stored list of plans back to the choice in the form ("" = any). */
@@ -70,7 +70,7 @@ export function Discounts() {
         </select></label>
         <label>{t("disc.category")}<select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
           <option value="">{t("disc.any")}</option>
-          {["term", "review", "summer", "bundle3"].map((k) => <option key={k} value={k}>{t(`plan.${k}`)}</option>)}
+          {["term", "review", "summer"].map((k) => <option key={k} value={k}>{t(`plan.${k}`)}</option>)}
         </select></label>
         <label>{t("disc.note")}<input maxLength={200} value={f.note} placeholder={t("disc.note_ph")} onChange={(e) => setF({ ...f, note: e.target.value })} dir="auto" /></label>
         <button className="primary" disabled={busy}>{t("disc.give")}</button>
@@ -224,7 +224,7 @@ export function TermDates() {
   return (
     <section className="card" aria-labelledby="terms-h">
       <h2 id="terms-h" className="card-title"><Icon name="clock" /> {t("terms.title")}</h2>
-      <p className="muted">{t("terms.lead", { term: d.prices.term.price, summer: d.prices.summer.price, weeks: Math.round(d.prices.summer.days / 7) })}</p>
+      <p className="muted">{t("terms.lead", { term: d.offer?.price ?? d.prices.term.price, review: d.prices.review.price, summer: d.prices.summer.price, weeks: Math.round(d.prices.summer.days / 7) })}</p>
       <form className="terms-form" onSubmit={save}>
         {ends.map((md, i) => {
           const [m, day] = md.split("-");

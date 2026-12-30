@@ -1,3 +1,5 @@
+import { record } from "./usage.ts";
+
 // One place that talks to the AI providers. Groq is the main provider; when every Groq model fails
 // (rate limit, outage, timeout) the same request goes to the backup providers that have keys set:
 //   CF_ACCOUNT_ID + CF_AI_TOKEN          -> Cloudflare Workers AI, models CF_AI_MODEL / CF_VISION_MODEL
@@ -119,6 +121,7 @@ export async function chat(
         continue;
       }
       const data = await res.json();
+      record(t.provider, t.model, data?.usage);   // paid for even when the reply below is rejected
       const msg = data?.choices?.[0]?.message;
       if (!msg || (opts.accept && !opts.accept(msg))) { failed++; console.warn("llm_reject", opts.tag ?? "", t.provider, t.model); continue; }
       if (t.provider !== "groq") console.log(JSON.stringify({ event: "llm_fallback", tag: opts.tag ?? "", provider: t.provider, model: t.model }));

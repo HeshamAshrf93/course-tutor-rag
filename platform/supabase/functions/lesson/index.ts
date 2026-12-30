@@ -1,5 +1,5 @@
 import { addDetail, BASE_VERSION, LESSON_SYSTEM as SYSTEM, LESSON_VERSION, validate } from "../_shared/lesson_core.ts";
-import { asMaterial, json, LlmError, llmJson, serviceClient, str, studentClient } from "../_shared/common.ts";
+import { asMaterial, json, LlmError, llmJson, serviceClient, str, studentClient, serve, overLimit, giveBack } from "../_shared/common.ts";
 
 const DAILY_LESSONS = Number(Deno.env.get("DAILY_LESSON_LIMIT") ?? "25");
 const FREE_LESSONS = Number(Deno.env.get("FREE_TRIAL_LESSONS") ?? "3");
@@ -19,7 +19,7 @@ async function build(section: any): Promise<{ lesson: any; model: string }> {
   return { lesson: validate(data, section.page_from, section.page_to), model };
 }
 
-Deno.serve(async (req) => {
+serve("lesson", async (req) => {
   if (req.method === "OPTIONS") return json(req, "ok");
   if (req.method !== "POST") return json(req, { error: "method" }, 405);
 
@@ -57,8 +57,8 @@ Deno.serve(async (req) => {
     if (Number(cached.content?.v ?? 1) >= LESSON_VERSION) return json(req, { lesson: cached.content, cached: true });
     // Older lesson: rebuild it once in the current style (or only add the missing detail). If that can't happen now, it opens as it was.
     try {
-      const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "lesson", p_limit: DAILY_LESSONS });
-      if (!ok) return json(req, { lesson: cached.content, cached: true });
+      const over = await overLimit(svc, student.userId, "lesson", DAILY_LESSONS);
+      if (over) return json(req, { lesson: cached.content, cached: true });
       let base = [cached.content, cached.content?.next].find((x) => Number(x?.base ?? 0) >= BASE_VERSION), model: string | undefined;
       if (!base) {
         ({ lesson: base, model } = await before(started, build(section)));
@@ -74,8 +74,8 @@ Deno.serve(async (req) => {
     }
   }
 
-  const { data: allowed } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "lesson", p_limit: DAILY_LESSONS });
-  if (!allowed) return json(req, { error: "daily_limit" }, 429);
+  const over = await overLimit(svc, student.userId, "lesson", DAILY_LESSONS);
+  if (over) return json(req, { error: over }, over === "upstream" ? 503 : 429);
 
   try {
     let { lesson, model } = await before(started, build(section));
@@ -87,6 +87,7 @@ Deno.serve(async (req) => {
     return json(req, { lesson, cached: false });
   } catch (e) {
     const code = e instanceof LlmError ? e.code : "upstream";
+    await giveBack(svc, student.userId, "lesson");
     console.error("lesson_failed", code, (e as Error).message);
     return json(req, { error: code }, code === "rate_limited" ? 503 : 502);
   }

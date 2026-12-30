@@ -1,7 +1,7 @@
 // Vision: (1) reads photographed lecture pages the on-device OCR couldn't read well, and
 // (2) "explain this problem": a student photographs a problem from the board/sheet and Mo3ed explains it step by step.
 // Images arrive as small JPEG data URLs (resized in the browser) and are never stored.
-import { json, serviceClient, str, studentClient } from "../_shared/common.ts";
+import { json, serviceClient, str, studentClient, serve, overLimit } from "../_shared/common.ts";
 import { chat, isJsonReply, parseJson } from "../_shared/llm.ts";
 
 const DAILY_VISION = Number(Deno.env.get("DAILY_VISION_LIMIT") ?? "60");
@@ -34,7 +34,7 @@ async function vision(messages: any[], maxTokens: number, jsonMode: boolean) {
 
 const image = (url: string) => ({ type: "image_url", image_url: { url } });
 
-Deno.serve(async (req) => {
+serve("vision", async (req) => {
   if (req.method === "OPTIONS") return json(req, "ok");
   if (req.method !== "POST") return json(req, { error: "method" }, 405);
   const student = await studentClient(req);
@@ -46,8 +46,8 @@ Deno.serve(async (req) => {
   if (body?.action === "ocr") {
     const img = String(body.image ?? "");
     if (img.length > MAX_IMAGE || !DATA_URL.test(img)) return json(req, { error: "bad_image" }, 400);
-    const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "vision", p_limit: DAILY_VISION });
-    if (!ok) return json(req, { error: "daily_limit" }, 429);
+    const over = await overLimit(svc, student.userId, "vision", DAILY_VISION);
+    if (over) return json(req, { error: over }, over === "upstream" ? 503 : 429);
     const r = await vision([{ role: "user", content: [{ type: "text", text: OCR_PROMPT }, image(img)] }], 2500, false);
     if ("error" in r) return json(req, { error: r.error }, r.error === "rate_limited" ? 429 : 502);
     console.log(JSON.stringify({ event: "vision_ocr", model: r.model, usage: r.usage }));
@@ -64,8 +64,8 @@ Deno.serve(async (req) => {
       const { data: s } = await student.db.from("subjects").select("name").eq("id", subjectId).maybeSingle();
       subjectName = s?.name ?? "";
     }
-    const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "vision", p_limit: DAILY_VISION });
-    if (!ok) return json(req, { error: "daily_limit" }, 429);
+    const over = await overLimit(svc, student.userId, "vision", DAILY_VISION);
+    if (over) return json(req, { error: over }, over === "upstream" ? 503 : 429);
     const userText = `${subjectName ? `المادة: ${subjectName}\n` : ""}سؤال الطالب: ${question || "اشرحلي المسألة دي خطوة بخطوة."}`;
     const r = await vision([
       { role: "system", content: EXPLAIN_SYSTEM },

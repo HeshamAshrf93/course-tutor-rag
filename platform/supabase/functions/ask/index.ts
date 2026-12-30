@@ -1,5 +1,5 @@
 import { type Mistake, runAsk } from "../_shared/ask_core.ts";
-import { json, LlmError, serviceClient, str, studentClient } from "../_shared/common.ts";
+import { json, LlmError, serviceClient, str, studentClient, serve, overLimit, giveBack } from "../_shared/common.ts";
 
 const DAILY_QUESTIONS = Number(Deno.env.get("DAILY_QUESTION_LIMIT") ?? "60");
 const FREE_LESSONS = Number(Deno.env.get("FREE_TRIAL_LESSONS") ?? "3");
@@ -20,7 +20,7 @@ async function memoryFor(student: any, svc: any, sectionId: string): Promise<Mis
 
 const WORD = /[\p{L}\p{N}]{3,}/gu;
 
-Deno.serve(async (req) => {
+serve("ask", async (req) => {
   if (req.method === "OPTIONS") return json(req, "ok");
   if (req.method !== "POST") return json(req, { error: "method" }, 405);
 
@@ -54,8 +54,8 @@ Deno.serve(async (req) => {
   });
   if (access !== "paid" && access !== "trial") return json(req, { error: "payment_required" }, 402);
 
-  const { data: allowed } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "question", p_limit: DAILY_QUESTIONS });
-  if (!allowed) return json(req, { error: "daily_limit" }, 429);
+  const over = await overLimit(svc, student.userId, "question", DAILY_QUESTIONS);
+  if (over) return json(req, { error: over }, over === "upstream" ? 503 : 429);
 
   const context = [...picked.values()]
     .map((s) => `[صفحات ${s.page_from}-${s.page_to}]\n${s.body.slice(0, 4500)}`).join("\n\n");
@@ -69,6 +69,7 @@ Deno.serve(async (req) => {
     return json(req, { answer });
   } catch (e) {
     const code = e instanceof LlmError ? e.code : "upstream";
+    await giveBack(svc, student.userId, "question");
     console.error("ask_failed", code, (e as Error).message);
     return json(req, { error: code }, code === "rate_limited" ? 503 : 502);
   }

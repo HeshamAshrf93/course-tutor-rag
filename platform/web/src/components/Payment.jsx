@@ -3,9 +3,9 @@ import { api, errorText } from "../lib/api.js";
 import { formatDate, t, useLang } from "../lib/i18n.js";
 import ShareDiscount from "./ShareDiscount.jsx";
 
-const METHODS = ["instapay", "vodafone_cash"];
+const METHODS = ["easykash", "instapay", "vodafone_cash"];
 
-/** Manual payment: the server issues a reference + amount, the student transfers and submits proof, an admin confirms. */
+/** Online payment (EasyKash's own page, opens by itself), or manual: the server issues a reference + amount, the student transfers and submits proof, an admin confirms. */
 export default function Payment({ subjectId, onPaid }) {
   useLang();
   const [info, setInfo] = useState(null);
@@ -34,15 +34,24 @@ export default function Payment({ subjectId, onPaid }) {
       if (last) setReq(last);
       if (last?.status === "approved") onPaid();
       // An open request picks up any discount that arrived after it was made (the server recomputes the amount).
+      if (last?.method === "easykash" && ["pending", "expired"].includes(last.status) && last.checkout_url) { check(last); return; }
       if (last?.status === "pending") {
         api.payCreate(subjectId, last.method, last.plan ?? "term").then((r) => { if (r.free) onPaid(); else { setReq(r.request); setPayTo(r.pay_to); } }).catch(() => {});
       }
     });
   }, [subjectId]);
 
+  /** Asks the server whether an online payment arrived; quiet when it hasn't. */
+  async function check(r, loud = false) {
+    setBusy(true); setErr("");
+    try { const { request } = await api.payOnlineCheck(r.id); setReq({ ...r, ...request }); if (request?.status === "approved") { onPaid(); return; } if (loud) setErr(t("pay.not_yet")); }
+    catch (e) { if (loud) setErr(errorText(e)); }
+    finally { setBusy(false); }
+  }
+
   async function start(method) {
     setBusy(true); setErr("");
-    try { const r = await api.payCreate(subjectId, method, plan); if (r.free) { onPaid(); return; } setReq(r.request); setPayTo(r.pay_to); }
+    try { const r = await api.payCreate(subjectId, method, plan); if (r.free) { onPaid(); return; } if (r.checkout_url) { location.assign(r.checkout_url); return; } setReq(r.request); setPayTo(r.pay_to); }
     catch (e) { setErr(errorText(e)); }
     finally { setBusy(false); }
   }
@@ -67,7 +76,22 @@ export default function Payment({ subjectId, onPaid }) {
     );
   }
 
-  if (req?.status === "pending" && (payTo || info.pay_to?.[req.method])) {
+  if (req?.status === "pending" && req.method === "easykash" && req.checkout_url) {
+    return (
+      <section className="card pay">
+        <h2>{t("pay.online_title", { amount: req.amount })}</h2>
+        <p>{t("pay.online_body")}</p>
+        <div className="methods">
+          <a className="primary btn-pay" href={req.checkout_url} rel="noopener">{t("pay.online_go")}</a>
+          <button className="ghost" disabled={busy} onClick={() => check(req, true)}>{busy ? t("auth.wait") : t("pay.online_check")}</button>
+        </div>
+        {err && <p role="alert" className="err">{err}</p>}
+        <button type="button" className="link" onClick={() => { setErr(""); setReq(null); }}>{t("pay.other_way")}</button>
+      </section>
+    );
+  }
+
+  if (req?.status === "pending" && req.method !== "easykash" && (payTo || info.pay_to?.[req.method])) {
     const to = payTo || info.pay_to[req.method];
     const link = info.pay_links?.[req.method];
     return (
@@ -98,6 +122,7 @@ export default function Payment({ subjectId, onPaid }) {
           {err && <p role="alert" className="err">{err}</p>}
         </form>
         <p className="hint">{t("pay.valid")}</p>
+        <button type="button" className="link" onClick={() => { setErr(""); setReq(null); setPayTo(""); }}>{t("pay.other_way")}</button>
       </section>
     );
   }
@@ -120,9 +145,10 @@ export default function Payment({ subjectId, onPaid }) {
               <span className="plan-name">{t(`plan.${p.id}`)}</span>
               <span className="small-text">{t(`plan.${p.id}_what`)}</span>
               <span className="price">
-                {p.discount > 0 && <s className="muted">{t("pay.price", { price: p.price })}</s>} {t("pay.price", { price: final })}
+                {(p.discount > 0 || p.list > p.price) && <s className="muted">{t("pay.price", { price: Math.max(p.list || 0, p.price) })}</s>} {t("pay.price", { price: final })}
                 {p.discount > 0 && <span className="chip ok">{t("pay.discount", { n: Math.min(p.discount, p.price) })}</span>}
               </span>
+              {p.places_left > 0 && <span className="small-text"><strong>{t("plan.launch", { n: p.places_left })}</strong></span>}
               <span className="muted small-text">{p.available === false ? t("plan.opens_on", { date: formatDate(p.opens_at) })
                 : p.id === "summer" ? t("plan.summer_until", { n: Math.round((p.days || 35) / 7) }) : t("plan.term_until", { date: formatDate(p.until.slice(0, 10)) })}</span>
               {final === 0 && <span className="ok small-text">{t("pay.free")}</span>}
@@ -134,7 +160,7 @@ export default function Payment({ subjectId, onPaid }) {
       {req?.status === "expired" && <p className="muted">{t("pay.expired")}</p>}
       <p className="pay-choose">{t("pay.choose")}</p>
       <div className="methods" role="group" aria-label={t("pay.choose")}>
-        {METHODS.filter((k) => info.pay_to?.[k]).map((k) => (
+        {METHODS.filter((k) => (k === "easykash" ? info.online : info.pay_to?.[k])).map((k) => (
           <button key={k} className="method" disabled={busy || (info.plans ?? []).find((p) => p.id === plan)?.available === false} onClick={() => start(k)}>{methodName(k)}</button>
         ))}
       </div>

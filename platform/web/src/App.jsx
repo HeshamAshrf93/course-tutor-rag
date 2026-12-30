@@ -43,6 +43,11 @@ const parseHash = () => {
   if (h === "#/privacy" || h === "#/terms") return { page: h.slice(2) };
   return { page: "home" };
 };
+// Back from the online payment page: open the subject's payment card, which asks the server whether the money arrived.
+{
+  const back = new URLSearchParams(location.search).get("pay_back")?.match(/^[0-9a-f-]{36}/)?.[0];
+  if (back) history.replaceState(null, "", `${location.pathname}#/subject/${back}/pay`);
+}
 // The dashboard site only shows the admin panel (and the legal pages).
 const currentRoute = () => {
   const r = parseHash();

@@ -1,19 +1,21 @@
 // How long a paid subject stays open.
-//   term   → until the end of the current term (fixed month-day dates, Cairo), same for every student
-//   summer → a fixed number of days from approval
+//   term, review → every subject the student has, until the end of the current term (fixed month-day dates, Cairo)
+//   summer → one subject, a fixed number of days from approval
 // Prices are set here (env can override); term end dates come from app_settings so the admin can change them.
 
 export type PlanId = "term" | "summer" | "review" | "upgrade" | "bundle3";
 export type TermSettings = { ends: string[]; grace_days: number };
 
 export const PLANS: Record<PlanId, { price: number; days?: number; credits?: number }> = {
-  term: { price: Number(Deno.env.get("SUBJECT_PRICE_EGP") ?? "600") },
+  term: { price: Number(Deno.env.get("TERM_PRICE_EGP") ?? "600") },
   summer: { price: Number(Deno.env.get("SUMMER_PRICE_EGP") ?? "350"), days: Number(Deno.env.get("SUMMER_DAYS") ?? "35") },
-  review: { price: Number(Deno.env.get("REVIEW_PRICE_EGP") ?? "350") },
-  bundle3: { price: Number(Deno.env.get("BUNDLE3_PRICE_EGP") ?? "1500"), credits: 3 },
+  review: { price: Number(Deno.env.get("REVIEW_ALL_PRICE_EGP") ?? "150") },
+  bundle3: { price: Number(Deno.env.get("BUNDLE3_PRICE_EGP") ?? "1500"), credits: 3 },   // no longer sold; kept so old requests and credits still work
   upgrade: { price: 0 },   // review → term: priced as the difference at request time
 };
 PLANS.upgrade.price = Math.max(0, PLANS.term.price - PLANS.review.price);
+/** Plans that open all of the student's subjects, not only the one he paid from. */
+export const ALL_SUBJECTS: PlanId[] = ["term", "review", "upgrade"];
 /** What the subject includes once a plan is approved. */
 export const ACCESS_OF: Record<PlanId, "term" | "summer" | "review"> = { term: "term", summer: "summer", review: "review", upgrade: "term", bundle3: "term" };
 export const DEFAULT_REVIEW: { opens: string[] } = { opens: ["12-13", "05-15"] };

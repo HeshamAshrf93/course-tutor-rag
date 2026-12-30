@@ -28,9 +28,10 @@ const COPY = {
     sample: "مثال",
     labH: "بيصحّح الكود بتاعك سطر سطر", labP: "أسئلة تتبّع وتمارين كود زي الامتحان. اكتب حلك، ومُعيد يشاورلك على السطر اللي فيه الغلطة، ويديك تلميح قبل ما يوريك الحل. والمواد الحسابية ليها مسائل بأرقام جديدة.",
     labNote: "السطر ده بيشيل من stack فاضي. اتأكد إنه مش فاضي الأول.",
-    priceH: "الأسعار", priceP: "أول أسبوع مجاني وكل حاجة فيه مفتوحة. بعدها بتدفع على المادة اللي محتاجها بس.",
-    prices: [["مادة للترم كله", "600 جنيه"], ["3 مواد", "1500 جنيه"], ["المراجعة النهائية لمادة", "350 جنيه"]],
-    payNote: "الدفع بفودافون كاش أو إنستا باي.",
+    priceH: "الأسعار", priceP: "أول أسبوع مجاني: 15 درس و40 سؤال، وكل المميزات مفتوحة. بعده اشتراك واحد بيفتح كل موادك لآخر الترم.",
+    prices: [["الترم كله، كل موادك", 600], ["المراجعة النهائية، كل موادك", 150], ["كورس صيفي، مادة واحدة", 350]], money: (n) => `${n} جنيه`,
+    launch: (n) => `سعر البداية، فاضل ${n} مكان`,
+    payNote: "الدفع بفودافون كاش أو إنستا باي. الاشتراك فيه 150 درس و200 سؤال كل شهر، والضعف في شهور الامتحانات.",
     faqH: "أسئلة بتتسأل كتير", faq: [
       ["مُعيد بيجيب الشرح منين؟", "من المحاضرة اللي رفعتها. كل خطوة مكتوب تحتها رقم الصفحة، فتقدر ترجعلها وتتأكد."],
       ["ممكن يغلط؟", "أيوه، ده ذكاء اصطناعي وممكن يغلط. راجع على المحاضرة، ولو لقيت غلطة دوس «الشرح ده غلط؟» تحت الدرس."],
@@ -61,9 +62,10 @@ const COPY = {
     sample: "Example",
     labH: "It marks your code line by line", labP: "Trace questions and coding exercises like the exam. Write your answer and Mo3ed points at the line with the mistake, with a hint before the solution. Maths-style subjects get problems with new numbers.",
     labNote: "This line pops from an empty stack. Check it isn't empty first.",
-    priceH: "Prices", priceP: "The first week is free with everything open. After that you pay only for the subjects you need.",
-    prices: [["One subject, full term", "EGP 600"], ["3 subjects", "EGP 1500"], ["Final review, one subject", "EGP 350"]],
-    payNote: "Pay with Vodafone Cash or InstaPay.",
+    priceH: "Prices", priceP: "The first week is free: 15 lessons and 40 questions, with every feature open. After that, one subscription opens all your subjects until the end of the term.",
+    prices: [["Full term, all your subjects", 600], ["Final review, all your subjects", 150], ["Summer course, one subject", 350]], money: (n) => `EGP ${n}`,
+    launch: (n) => `Launch price, ${n} places left`,
+    payNote: "Pay with Vodafone Cash or InstaPay. A subscription includes 150 lessons and 200 questions a month, doubled in exam months.",
     faqH: "Common questions", faq: [
       ["Where do the explanations come from?", "From the lecture you uploaded. Every step shows its page number, so you can go back and check."],
       ["Can it be wrong?", "Yes, it's AI and it can make mistakes. Check against your lecture, and report anything wrong from under the lesson."],
@@ -85,6 +87,16 @@ export const atLeast = (v) => {
   const n = Number(v) || 0, step = n < 100 ? 5 : n < 1000 ? 10 : 100;
   return n < 5 ? String(n) : `${(Math.floor(n / step) * step).toLocaleString("en-US")}+`;
 };
+
+/** The launch price shows only while the server still has places at that price. */
+function Prices({ c }) {
+  const [o, setO] = useState(null);
+  useEffect(() => { let on = true; api.launchOffer().catch(() => null).then((x) => on && setO(x)); return () => { on = false; }; }, []);
+  return <dl className="land-prices">{c.prices.map(([k, v], i) => {
+    const deal = i === 0 && o?.left > 0 && o.price < v;
+    return <div key={k}><dt>{k}</dt><dd>{deal && <><s>{c.money(v)}</s> </>}{c.money(deal ? o.price : v)}{deal && <small>{c.launch(o.left)}</small>}</dd></div>;
+  })}</dl>;
+}
 
 /** Real totals from the database. The row keeps its place while loading, and goes away if they can't be read. */
 function Stats({ c }) {
@@ -188,7 +200,7 @@ export default function Landing() {
 
         <section className="land-sec" id="land-price" tabIndex={-1} aria-labelledby="price-h">
           <div className="land-head"><h2 id="price-h">{c.priceH}</h2><p>{c.priceP}</p></div>
-          <dl className="land-prices">{c.prices.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          <Prices c={c} />
           <p className="muted">{c.payNote}</p>
         </section>
 

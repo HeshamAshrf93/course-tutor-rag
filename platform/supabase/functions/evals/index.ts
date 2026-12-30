@@ -2,7 +2,7 @@
 // the scores. Admin only. A run goes in small steps (the page calls "step" until done) to stay inside time limits.
 // Datasets live in the repo (platform/evals/evaldata) and are read from GitHub, so adding cases needs no deploy.
 import { unexplained } from "../_shared/terms.ts";
-import { asMaterial, json, llmJson, serviceClient, str, studentClient } from "../_shared/common.ts";
+import { asMaterial, json, llmJson, serviceClient, str, studentClient, serve } from "../_shared/common.ts";
 import { GEN, gradeLab, leaks, splitLab } from "../_shared/lab.ts";
 import { RECEIPT_PROMPT, SHARE_PROMPT, level, readImage, receiptContentReasons, scoreOf, shareContentReasons } from "../_shared/fraud.ts";
 import { addDetail, LESSON_SYSTEM, validate } from "../_shared/lesson_core.ts";
@@ -278,7 +278,7 @@ function metricsOf(suite: Suite, rows: { pass: boolean; detail: any }[]) {
   return { metrics: m, passed };
 }
 
-Deno.serve(async (req) => {
+serve("evals", async (req) => {
   if (req.method === "OPTIONS") return json(req, "ok");
   if (req.method !== "POST") return json(req, { error: "method" }, 405);
   const me = await studentClient(req);
