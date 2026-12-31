@@ -160,6 +160,7 @@ h1, h2, h3 { line-height: 1.45; text-wrap: balance; }
 #land-price { padding-top: 0; }
 .land-prices { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 0 14px; background: #fff; border: 1px solid #c9d6d1; border-radius: 14px; }
 .land-prices > div { padding: 22px 26px; border-inline-start: 1px solid #c9d6d1; } .land-prices > div:first-child { border: 0; }
+.land-prices dd s { font-size: .6em; font-weight: 500; color: #56665f; } .land-prices dd small { display: block; margin-top: 8px; white-space: normal; font-size: .85rem; font-weight: 700; color: #1a5f4f; }
 .land-prices dt { color: #40554f; font-weight: 600; } .land-prices dd { margin: 4px 0 0; font: 800 1.6rem var(--display); white-space: nowrap; }
 
 .land-faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 40px; padding-top: 0; }

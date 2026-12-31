@@ -1,10 +1,10 @@
 // Admin assistant: the admin asks in Egyptian Arabic ("اعمل خصم 100 جنيه لـ x@gmail.com", "كام طالب دفع الأسبوع ده؟").
 // It reads data with tools, but never changes anything itself: every change comes back as a proposal that the admin
 // confirms with a button, and the page then calls the normal admin endpoint with the admin's own session.
-import { json, serviceClient, str, studentClient } from "../_shared/common.ts";
+import { json, serviceClient, str, studentClient, serve } from "../_shared/common.ts";
 import { runAssistant } from "../_shared/assistant_core.ts";
 
-Deno.serve(async (req) => {
+serve("assistant", async (req) => {
   if (req.method === "OPTIONS") return json(req, "ok");
   if (req.method !== "POST") return json(req, { error: "method" }, 405);
   const me = await studentClient(req);

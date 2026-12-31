@@ -1,10 +1,11 @@
-// Manual payments via Vodafone Cash / InstaPay.
+// Payments: manual (Vodafone Cash / InstaPay), or online through EasyKash when its keys are set.
 // Price, reference codes and activation are decided here on the server only. A receipt never activates anything:
 // a subject opens only after an admin compares the request with the money that actually arrived and approves it.
-import { json, serviceClient, str, studentClient } from "../_shared/common.ts";
-import { ADMIN_CHAT, notifyAdminForReview, reviewPayment, termSettings, tg } from "../_shared/payments.ts";
-import { accessUntil, cleanReview, cleanTerms, isPlan, PLANS, reviewWindow, type PlanId } from "../_shared/plans.ts";
+import { json, serviceClient, str, studentClient, serve } from "../_shared/common.ts";
+import { ADMIN_CHAT, notifyAdminForReview, reviewPayment, settleOnline, termOffer, termSettings, tg } from "../_shared/payments.ts";
+import { accessUntil, ALL_SUBJECTS, cleanReview, cleanTerms, isPlan, PLANS, reviewWindow, type PlanId } from "../_shared/plans.ts";
 import { discountRows, pickDiscounts } from "../_shared/discounts.ts";
+import { checkout, easykashOn, inquire } from "../_shared/easykash.ts";
 import { fraudText, runFraudCheck, withFraud, type FraudKind } from "../_shared/fraud.ts";
 
 /** Fraud check after the response is sent; the result goes next to the request and to Telegram. */
@@ -17,7 +18,6 @@ function checkLater(kind: FraudKind, id: string, label: string) {
   if (rt?.waitUntil) rt.waitUntil(job);
 }
 
-const PRICE = PLANS.term.price;   // the regular (term) price; the summer course has its own
 const SHARE_DISCOUNT = Number(Deno.env.get("SHARE_DISCOUNT_EGP") ?? "50");
 const EXPIRE_HOURS = 48;
 const MAX_OPEN = 3;
@@ -34,9 +34,19 @@ const PAY_LINKS = {
   instapay: httpsOnly(Deno.env.get("PAY_INSTAPAY_LINK")),
 };
 
+const SITE = (Deno.env.get("SITE_URL") ?? "https://mo3ed.abp-ai.org").replace(/\/+$/, "");
+const isMethod = (m: string) => (m === "easykash" ? easykashOn() : m in PAY_TO && !!PAY_TO[m as keyof typeof PAY_TO]);
+/** Prices at this moment. Upgrading a review costs the difference to what the term costs now. */
+async function pricesNow(svc: any) {
+  const offer = await termOffer(svc);
+  const of = (id: PlanId) => id === "term" ? offer.price : id === "upgrade" ? Math.max(0, offer.price - PLANS.review.price) : PLANS[id].price;
+  return { offer, of };
+}
+/** One subscription covers all subjects, so an open request for it counts wherever the student opened it from. */
+const OPEN_FOR = (subjectId: string) => `subject_id.eq.${subjectId},plan.in.(${ALL_SUBJECTS.join(",")})`;
 const newRef = () => `M3-${crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000}`;
 
-Deno.serve(async (req) => {
+serve("pay", async (req) => {
   if (req.method === "OPTIONS") return json(req, "ok");
   if (req.method !== "POST") return json(req, { error: "method" }, 405);
   const student = await studentClient(req);
@@ -74,9 +84,11 @@ Deno.serve(async (req) => {
     // If this subject already has an open request, show the price that request really asks for.
     const infoSubject = str(body?.subject_id, 40);
     const { data: openReq } = UUID.test(infoSubject)
-      ? await svc.from("payment_requests").select("amount, original_amount, plan").eq("user_id", uid).eq("subject_id", infoSubject).in("status", ["pending", "submitted"]).maybeSingle()
+      ? await svc.from("payment_requests").select("amount, original_amount, plan").eq("user_id", uid).or(OPEN_FOR(infoSubject)).in("status", ["pending", "submitted"]).order("created_at", { ascending: false }).limit(1).maybeSingle()
       : { data: null };
-    const offFor = (id: PlanId) => PLANS[id].price - pickDiscounts(PLANS[id].price, id, [], ds ?? []).amount;
+    const { offer, of } = await pricesNow(svc);
+    const priceOf = (id: PlanId) => (openReq?.plan === id ? openReq.original_amount ?? of(id) : of(id));
+    const offFor = (id: PlanId) => of(id) - pickDiscounts(of(id), id, [], ds ?? []).amount;
     const availableOff = offFor("term");
     // Both ways to open the subject, each with its price, its discount and the date it would stay open until.
     const terms = await termSettings(svc);
@@ -86,11 +98,11 @@ Deno.serve(async (req) => {
       ? await svc.from("subjects").select("paid_until, access_plan").eq("id", infoSubject).eq("user_id", uid).maybeSingle()
       : { data: null };
     const isReview = subj?.access_plan === "review" && subj.paid_until && new Date(subj.paid_until) > now;
-    // A review-only subject can only move up (the difference, or with a bundle); otherwise every way to open it.
-    const ids: PlanId[] = isReview ? ["upgrade", "bundle3"] : ["term", "review", "summer", "bundle3"];
+    // A review-only student can only move up and pay the difference; otherwise every way to open it.
+    const ids: PlanId[] = isReview ? ["upgrade"] : ["term", "review", "summer"];
     const plans = ids.map((id) => ({
-      id, price: PLANS[id].price, days: PLANS[id].days ?? null, credits: PLANS[id].credits ?? null,
-      discount: openReq?.plan === id ? (openReq.original_amount ?? PLANS[id].price) - openReq.amount : offFor(id),
+      id, price: priceOf(id), list: id === "term" ? offer.list : null, places_left: id === "term" && priceOf(id) < offer.list ? offer.left : null, days: PLANS[id].days ?? null, credits: PLANS[id].credits ?? null,
+      discount: openReq?.plan === id ? priceOf(id) - openReq.amount : offFor(id),
       until: (id === "review" && !review.open ? review.closes : accessUntil(id, now, null, terms)).toISOString(),
       available: id !== "review" || review.open,
       opens_at: id === "review" && !review.open ? review.opens.toISOString() : null,
@@ -99,8 +111,8 @@ Deno.serve(async (req) => {
     const credits = (cr ?? []).reduce((n: number, c: any) => n + (c.total - c.used), 0);
     const { data: claim } = await svc.from("share_claims").select("status, reject_reason, created_at").eq("user_id", uid)
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
-    return json(req, { price: PRICE, plans, open_plan: openReq?.plan ?? null, credits, review_only: !!isReview, pay_to: PAY_TO, pay_links: PAY_LINKS,
-      discounts: ds ?? [], discount_total: Math.min(PRICE, openReq ? (openReq.original_amount ?? PRICE) - openReq.amount : availableOff), discount_percent: pctAvail,
+    return json(req, { price: of("term"), plans, online: easykashOn(), open_plan: openReq?.plan ?? null, credits, review_only: !!isReview, pay_to: PAY_TO, pay_links: PAY_LINKS,
+      discounts: ds ?? [], discount_total: openReq ? Math.max(0, (openReq.original_amount ?? openReq.amount) - openReq.amount) : availableOff, discount_percent: pctAvail,
       share_discount: SHARE_DISCOUNT, share_post_url: httpsOnly(Deno.env.get("SHARE_POST_URL")), share_claim: claim ?? null });
   }
 
@@ -119,23 +131,43 @@ Deno.serve(async (req) => {
     const subjectId = str(body?.subject_id, 40);
     const method = str(body?.method, 20);
     const plan: PlanId = isPlan(body?.plan) ? body.plan : "term";
-    const price = PLANS[plan].price;
-    if (!UUID.test(subjectId) || !(method in PAY_TO) || !PAY_TO[method as keyof typeof PAY_TO]) return json(req, { error: "bad_request" }, 400);
+    if (!UUID.test(subjectId) || !isMethod(method) || plan === "bundle3") return json(req, { error: "bad_request" }, 400);
     const { data: subject } = await student.db.from("subjects").select("id, paid_until, access_plan").eq("id", subjectId).maybeSingle();
     if (!subject) return json(req, { error: "not_found" }, 404);
     const openNow = subject.paid_until && new Date(subject.paid_until) > new Date();
     const reviewOnly = openNow && subject.access_plan === "review";
-    if (openNow && !(reviewOnly && (plan === "upgrade" || plan === "bundle3"))) return json(req, { error: "already_paid" }, 409);
+    if (openNow && !(reviewOnly && plan === "upgrade")) return json(req, { error: "already_paid" }, 409);
     if (plan === "upgrade" && !reviewOnly) return json(req, { error: "bad_request" }, 400);
     if (plan === "review" && !reviewWindow(new Date(), await termSettings(svc), await reviewSettings()).open) return json(req, { error: "review_closed" }, 409);
+
+    /** The student may change how he pays until he has paid. Online needs a payment page for the current amount. */
+    const ready = async (r: any, how: string) => {
+      if (r.method !== how) {
+        const { data } = await svc.from("payment_requests").update({ method: how }).eq("id", r.id).eq("status", "pending").select("*").maybeSingle();
+        r = data ?? r;
+      }
+      if (r.method !== "easykash") return json(req, { request: r, pay_to: PAY_TO[r.method as keyof typeof PAY_TO] });
+      if (r.checkout_url) return json(req, { request: r, checkout_url: r.checkout_url });
+      const [{ data: p }, { data: email }] = await Promise.all([
+        svc.from("profiles").select("full_name, phone").eq("id", uid).maybeSingle(), svc.rpc("email_by_user_id", { p_user: uid })]);
+      const ref = `${r.ref}-${Date.now().toString(36)}`;
+      try {
+        const url = await checkout({ ref, amount: r.amount, name: p?.full_name || "Mo3ed student", email: email ?? "", mobile: p?.phone ?? "", back: `${SITE}/?pay_back=${subjectId}` });
+        const { data } = await svc.from("payment_requests").update({ checkout_url: url, checkout_ref: ref }).eq("id", r.id).select("*").single();
+        return json(req, { request: data ?? r, checkout_url: url });
+      } catch (e) {
+        console.error("checkout_failed", (e as Error).message);
+        return json(req, { error: "online_down" }, 502);
+      }
+    };
 
     const { count } = await svc.from("payment_requests").select("id", { count: "exact", head: true })
       .eq("user_id", uid).in("status", ["pending", "submitted"]);
     if ((count ?? 0) >= MAX_OPEN) return json(req, { error: "too_many_open" }, 429);
 
-    // Reuse an open request for the same subject instead of piling up new ones.
+    // Reuse an open request instead of piling up new ones (or paying twice for the same subscription from two subjects).
     const { data: open } = await svc.from("payment_requests").select("*")
-      .eq("user_id", uid).eq("subject_id", subjectId).in("status", ["pending", "submitted"]).maybeSingle();
+      .eq("user_id", uid).or(OPEN_FOR(subjectId)).in("status", ["pending", "submitted"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (open && open.status === "pending" && (open.plan ?? "term") !== plan) {
       // The student switched between term and summer before paying: drop the old request and start a new one.
       await svc.from("payment_requests").update({ status: "expired" }).eq("id", open.id).eq("status", "pending");
@@ -145,20 +177,36 @@ Deno.serve(async (req) => {
       if (open.status === "pending") {
         const r = await applyDiscounts(svc, uid, open);
         if (r.free) return json(req, { request: r.request, free: true });
-        return json(req, { request: r.request, pay_to: PAY_TO[r.request.method as keyof typeof PAY_TO] });
+        return await ready(r.request, method);
       }
       return json(req, { request: open, pay_to: PAY_TO[open.method as keyof typeof PAY_TO] });
     }
 
+    const price = (await pricesNow(svc)).of(plan);
     for (let i = 0; i < 5; i++) {
       const { data, error } = await svc.from("payment_requests")
         .insert({ user_id: uid, subject_id: subjectId, ref: newRef(), amount: price, original_amount: price, method, plan }).select("*").single();
       if (error) continue;
       const r = await applyDiscounts(svc, uid, data);
       if (r.free) return json(req, { request: r.request, free: true });
-      return json(req, { request: r.request, pay_to: PAY_TO[method as keyof typeof PAY_TO] });
+      return await ready(r.request, method);
     }
     return json(req, { error: "upstream" }, 500);
+  }
+
+  // Back from EasyKash's page: ask EasyKash itself, in case its callback is late. What the browser says is not trusted.
+  if (action === "online_check") {
+    const requestId = str(body?.request_id, 40);
+    if (!UUID.test(requestId)) return json(req, { error: "bad_request" }, 400);
+    const mine = () => svc.from("payment_requests").select("*").eq("id", requestId).eq("user_id", uid).maybeSingle();
+    const { data: r } = await mine();
+    if (!r) return json(req, { error: "not_found" }, 404);
+    if (r.status !== "approved" && r.checkout_ref && easykashOn()) {
+      const p = await inquire(r.checkout_ref);
+      if (p && (p.status === "PAID" || p.status === "DELIVERED")) await settleOnline(svc, r.checkout_ref, { amount: p.amount, txn: p.txn, sender: p.mobile });
+    }
+    const { data: now } = await mine();
+    return json(req, { request: now ?? r });
   }
 
   if (action === "submit") {
@@ -172,7 +220,7 @@ Deno.serve(async (req) => {
 
     const { data: r } = await svc.from("payment_requests").select("*").eq("id", requestId).eq("user_id", uid).maybeSingle();
     if (!r) return json(req, { error: "not_found" }, 404);
-    if (r.status !== "pending") return json(req, { error: "bad_state" }, 409);
+    if (r.status !== "pending" || r.method === "easykash") return json(req, { error: "bad_state" }, 409);
 
     const { data, error } = await svc.from("payment_requests")
       .update({ sender, txn_ref: txnRef, receipt_path: receiptPath || null, status: "submitted", submitted_at: new Date().toISOString() })
@@ -232,7 +280,7 @@ Deno.serve(async (req) => {
     const review = await reviewSettings();
     const w = reviewWindow(new Date(), terms, review);
     return json(req, { terms, review, review_now: { open: w.open, opens: w.opens.toISOString(), closes: w.closes.toISOString() },
-      prices: PLANS, term_until_now: accessUntil("term", new Date(), null, terms).toISOString() });
+      prices: PLANS, offer: await termOffer(svc), term_until_now: accessUntil("term", new Date(), null, terms).toISOString() });
   }
 
   // Shared past-exams bank: the admin approves or rejects what students shared (the sharer stays anonymous to students).
@@ -335,7 +383,7 @@ Deno.serve(async (req) => {
  * Fully covered: the request is approved on the spot (nothing to transfer).
  */
 async function applyDiscounts(svc: any, uid: string, request: any): Promise<{ request: any; free: boolean }> {
-  const price = request.original_amount ?? PRICE;
+  const price = request.original_amount ?? request.amount;
   await svc.rpc("claim_email_discounts", { p_user: uid });
   const cols = "id, kind, amount, plans, batch";
   let amount = -1;
@@ -359,7 +407,7 @@ async function applyDiscounts(svc: any, uid: string, request: any): Promise<{ re
   if (amount < 0) throw new Error("discounts_busy");
   if (amount === request.amount) return { request, free: false };
   if (amount > 0) {
-    const { data } = await svc.from("payment_requests").update({ amount }).eq("id", request.id).eq("status", "pending").select("*").single();
+    const { data } = await svc.from("payment_requests").update({ amount, checkout_url: null }).eq("id", request.id).eq("status", "pending").select("*").single();
     return { request: data ?? request, free: false };
   }
   await svc.from("payment_requests").update({ amount: 0, status: "submitted", sender: "discount", txn_ref: `free-${request.ref}`, submitted_at: new Date().toISOString() })

@@ -1,5 +1,8 @@
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 import { chat, isJsonReply, parseJson } from "./llm.ts";
+import { setUser } from "./usage.ts";
+
+export { serve } from "./usage.ts";
 
 // New Supabase projects expose keys as JSON maps (SUPABASE_PUBLISHABLE_KEYS / SUPABASE_SECRET_KEYS); older ones use the legacy names.
 function pickKey(legacy: string, mapName: string): string {
@@ -40,6 +43,7 @@ export async function studentClient(req: Request): Promise<{ db: SupabaseClient;
   });
   const { data, error } = await db.auth.getUser(auth.slice(7));
   if (error || !data.user) return null;
+  setUser(data.user.id);
   return { db, userId: data.user.id };
 }
 
@@ -49,6 +53,19 @@ export function serviceClient(): SupabaseClient {
     auth: { persistSession: false },
   });
 }
+
+/** Takes one use of `kind` from the student. null = allowed, otherwise the error to show (daily_limit | month_limit | trial_limit). */
+export async function overLimit(svc: SupabaseClient, user: string, kind: "lesson" | "question" | "extra" | "vision", daily: number): Promise<string | null> {
+  const { data, error } = await svc.rpc("use_quota", { p_user: user, p_kind: kind, p_daily: daily });
+  if (error?.code === "PGRST202") {   // the functions went live a moment before the migration: keep the old daily limit
+    const { data: ok } = await svc.rpc("bump_usage", { p_user: user, p_kind: kind === "extra" ? "lesson" : kind, p_limit: daily });
+    return ok ? null : "daily_limit";
+  }
+  if (error) { console.error("use_quota", error.message); return "upstream"; }
+  return data === "ok" ? null : data;
+}
+/** Our side failed after the use was taken: give it back. */
+export const giveBack = (svc: SupabaseClient, user: string, kind: string) => svc.rpc("refund_quota", { p_user: user, p_kind: kind }).then(() => {}, () => {});
 
 export class LlmError extends Error {
   constructor(public code: "rate_limited" | "upstream" | "bad_output", msg: string) { super(msg); }

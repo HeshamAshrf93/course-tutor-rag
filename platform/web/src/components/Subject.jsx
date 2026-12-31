@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { getLang, daysText, formatDate, t, useLang } from "../lib/i18n.js";
 import { isPaid } from "./Library.jsx";
+import Quota from "./Quota.jsx";
 import Payment from "./Payment.jsx";
 import Exams from "./Exams.jsx";
 import Assessments from "./Assessments.jsx";
@@ -121,6 +122,8 @@ export default function Subject({ subjectId, onOpenDoc, onBack, onPlan, focusPay
         : paid ? <p className="muted subject-state">{t("subj.paid", { date: formatDate(subject.paid_until) })}</p>
         : ended ? <p className="banner bad">⚠ {t("subj.ended")} <button className="primary small" onClick={toPay}>{t("pay.unlock")}</button></p>
         : daysLeft !== null && <p className="banner warn">◷ {t("subj.trial", { days: daysText(daysLeft) })}</p>}
+
+      {!ended && <Quota />}
 
       <div className={paid && !reviewOnly ? "subject-layout one" : ended ? "subject-layout ended" : "subject-layout"}>
         <div>

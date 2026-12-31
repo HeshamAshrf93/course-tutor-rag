@@ -301,22 +301,49 @@ export const api = {
   },
   /* -------- payments (Vodafone Cash / InstaPay, confirmed by admin) -------- */
   async payInfo(subjectId) {
-    if (DEMO) return { price: 600, credits: 0, review_only: false, plans: [{ id: "term", price: 600, days: null, discount: 50, until: "2027-02-28T21:59:59Z" }, { id: "review", price: 350, discount: 50, until: "2027-02-28T21:59:59Z", available: false, opens_at: "2026-12-12T22:00:00Z" }, { id: "summer", price: 350, days: 35, discount: 50, until: new Date(Date.now() + 35 * 864e5).toISOString() }, { id: "bundle3", price: 1500, credits: 3, discount: 50, until: "2027-02-28T21:59:59Z" }], open_plan: null, pay_to: { vodafone_cash: "01000000000", instapay: "01000000000" }, pay_links: { instapay: "https://ipn.eg/S/demo/instapay/0000" }, discounts: [{ id: "d1", kind: "share", amount: 50 }], discount_total: 50, share_discount: 50, share_claim: null };
+    if (DEMO) return { price: 400, online: true, credits: 0, review_only: false, plans: [{ id: "term", price: 400, list: 600, places_left: 48, days: null, discount: 50, until: "2027-02-28T21:59:59Z" }, { id: "review", price: 150, discount: 50, until: "2027-02-28T21:59:59Z", available: false, opens_at: "2026-12-12T22:00:00Z" }, { id: "summer", price: 350, days: 35, discount: 50, until: new Date(Date.now() + 35 * 864e5).toISOString() }], open_plan: null, pay_to: { vodafone_cash: "01000000000", instapay: "01000000000" }, pay_links: { instapay: "https://ipn.eg/S/demo/instapay/0000" }, discounts: [{ id: "d1", kind: "share", amount: 50 }], discount_total: 50, share_discount: 50, share_claim: null };
     return call("pay", { action: "info", subject_id: subjectId });
   },
   async payRequests(subjectId) {
     if (DEMO) return demo.payments.filter((p) => p.subject_id === subjectId).reverse();
-    const { data } = await sb.from("payment_requests").select("id,ref,amount,method,plan,status,reject_reason,created_at")
-      .eq("subject_id", subjectId).order("created_at", { ascending: false }).limit(5);
+    const { data } = await sb.from("payment_requests").select("id,ref,amount,method,plan,status,reject_reason,created_at,checkout_url")
+      // the term and review subscriptions cover every subject, so their request shows wherever it was opened from
+      .or(`subject_id.eq.${subjectId},plan.in.(term,review,upgrade)`).order("created_at", { ascending: false }).limit(5);
     return data ?? [];
   },
   async payCreate(subjectId, method, plan = "term") {
     if (DEMO) {
       let r = demo.payments.find((p) => p.subject_id === subjectId && ["pending", "submitted"].includes(p.status));
-      if (!r) { r = { id: uid(), subject_id: subjectId, ref: `M3-${Math.floor(100000 + Math.random() * 900000)}`, amount: plan === "summer" ? 300 : 550, method, plan, status: "pending", created_at: new Date().toISOString() }; demo.payments.push(r); }
-      return { request: r, pay_to: (await api.payInfo()).pay_to[r.method] };
+      if (!r) { r = { id: uid(), subject_id: subjectId, ref: `M3-${Math.floor(100000 + Math.random() * 900000)}`, amount: plan === "summer" ? 300 : 350, method, plan, status: "pending", created_at: new Date().toISOString() }; demo.payments.push(r); }
+      r.method = method;
+      if (method === "easykash") return { request: { ...r, checkout_url: "#demo" }, checkout_url: "" };
+      return { request: { ...r }, pay_to: (await api.payInfo()).pay_to[r.method] };
     }
     return call("pay", { action: "create", subject_id: subjectId, method, plan });
+  },
+  /** After EasyKash's page: the server asks EasyKash whether the money arrived. */
+  async payOnlineCheck(requestId) {
+    if (DEMO) return { request: demo.payments.find((p) => p.id === requestId) };
+    return call("pay", { action: "online_check", request_id: requestId });
+  },
+  /** What the student has used of his limits: { paid, renews, used: {lesson, question, …}, max: {…} }. */
+  async quota() {
+    if (GUEST) return null;
+    if (DEMO) return { paid: true, renews: "2027-02-01", used: { lesson: 124, question: 60, extra: 12, vision: 5 }, max: { lesson: 150, question: 200, extra: 150, vision: 150 } };
+    const { data, error } = await sb.rpc("my_quota");
+    return error ? null : data;
+  },
+  async launchOffer() {
+    if (DEMO) return { price: 400, slots: 50, left: 48 };
+    const { data, error } = await sb.rpc("launch_offer");
+    return error ? null : data;
+  },
+  async adminAiCosts(days = 30) {
+    if (DEMO) return { rate: 54, since: new Date(Date.now() - 9 * 864e5).toISOString(), total: 41.3, calls: 212, by_fn: [{ fn: "lesson", calls: 88, egp: 32.6 }, { fn: "ask", calls: 74, egp: 5.2 }, { fn: "practice", calls: 38, egp: 2.4 }, { fn: "vision", calls: 12, egp: 1.1 }],
+      students: [1, 2, 3].map((i) => ({ id: `s${i}`, name: `طالب تجريبي ${i}`, email: `student${i}@example.com`, calls: 90 - i * 20, egp: 19.4 - i * 5, quota: { paid: i < 3, used: { lesson: 60 - i * 15, question: 40 - i * 8 }, max: { lesson: i < 3 ? 150 : 15, question: i < 3 ? 200 : 40 } } })) };
+    const { data, error } = await sb.rpc("admin_ai_costs", { p_days: days });
+    if (error) throw new Error("upstream");
+    return data;
   },
   async paySubmit(requestId, sender, txnRef, receiptFile) {
     if (DEMO) {

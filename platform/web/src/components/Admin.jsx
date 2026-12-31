@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Assistant, Discounts, ExamBank, FraudBadge, ShareClaims, TermDates } from "./AdminGrowth.jsx";
 import MemoryStats from "./MemoryStats.jsx";
+import AiCosts from "./AiCosts.jsx";
 import Evals from "./Evals.jsx";
 import Crm from "./Crm.jsx";
 import SendList from "./SendList.jsx";
@@ -134,6 +135,7 @@ export default function Admin() {
                   { values: ov.series.map((x) => x.ai_cost), color: "#F59E0B", label: t("owner.ai_line"), dashed: true },
                 ]} />
             </section>}
+        <AiCosts key={`c${tick}`} days={days} />
         <Discounts key={`d${tick}`} />
         <ShareClaims key={`s${tick}`} />
         <TermDates />

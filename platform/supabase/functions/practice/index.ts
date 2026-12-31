@@ -1,9 +1,9 @@
 // Active practice: "explain it back" feedback, and exam mode (questions in the style of past exams, from the lectures).
 import { GEN, RULES, codeStr, gradeLab, list, page, splitLab } from "../_shared/lab.ts";
-import { asMaterial, json, LlmError, llmJson, serviceClient, str, studentClient } from "../_shared/common.ts";
+import { asMaterial, json, LlmError, llmJson, serviceClient, str, studentClient, serve, overLimit } from "../_shared/common.ts";
 import { cleanSummary, SUMMARY_CHARS, SUMMARY_SYSTEM } from "../_shared/summary_core.ts";
 
-const DAILY_LESSONS = Number(Deno.env.get("DAILY_LESSON_LIMIT") ?? "25");
+const DAILY_EXTRA = Number(Deno.env.get("DAILY_EXTRA_LIMIT") ?? "60");   // summaries and mock exams
 const DAILY_QUESTIONS = Number(Deno.env.get("DAILY_QUESTION_LIMIT") ?? "60");
 const UUID = /^[0-9a-f-]{36}$/;
 
@@ -35,7 +35,7 @@ function words(text: string): string[] {
   return [...new Set(text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [])].slice(0, 400);
 }
 
-Deno.serve(async (req) => {
+serve("practice", async (req) => {
   if (req.method === "OPTIONS") return json(req, "ok");
   if (req.method !== "POST") return json(req, { error: "method" }, 405);
   const student = await studentClient(req);
@@ -62,8 +62,8 @@ Deno.serve(async (req) => {
       const { data: s } = await student.db.from("sections").select("id, document_id, page_from, page_to, body").eq("id", sectionId).maybeSingle();
       if (!s) return json(req, { error: "not_found" }, 404);
       { const no = denied(await access(s.document_id)); if (no) return no; }
-      const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "question", p_limit: DAILY_QUESTIONS });
-      if (!ok) return json(req, { error: "daily_limit" }, 429);
+      const over = await overLimit(svc, student.userId, "question", DAILY_QUESTIONS);
+      if (over) return json(req, { error: over }, over === "upstream" ? 503 : 429);
 
       const prompt = `الجزء ده من صفحة ${s.page_from} لصفحة ${s.page_to}.\n${asMaterial(s.body)}\n<student>\n${text.replaceAll("<", "‹")}\n</student>`;
       const { data } = await llmJson(EXPLAIN_SYSTEM, prompt, 900);
@@ -102,8 +102,8 @@ Deno.serve(async (req) => {
       const { data: s } = await student.db.from("sections").select("id, document_id, page_from, page_to, body").eq("id", sectionId).maybeSingle();
       if (!s) return json(req, { error: "not_found" }, 404);
       { const no = denied(await access(s.document_id)); if (no) return no; }
-      const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "question", p_limit: DAILY_QUESTIONS });
-      if (!ok) return json(req, { error: "daily_limit" }, 429);
+      const over = await overLimit(svc, student.userId, "question", DAILY_QUESTIONS);
+      if (over) return json(req, { error: over }, over === "upstream" ? 503 : 429);
       const avoid = list(body.avoid, 5, 200).map((x) => `- ${x.replaceAll("<", "‹")}`).join("\n");
       const prompt = `الجزء ده من صفحة ${s.page_from} لصفحة ${s.page_to}.\n${asMaterial(s.body)}${avoid ? `\nماتكررش التمارين دي:\n${avoid}` : ""}`;
       const { data } = await llmJson(GEN[type], prompt, 2500);
@@ -126,8 +126,8 @@ Deno.serve(async (req) => {
       }
       const answer = it.type === "code" ? codeStr(body.answer, 6000) : str(body.answer, 3000);
       if (answer.trim().length < 1) return json(req, { error: "bad_request" }, 400);
-      const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "question", p_limit: DAILY_QUESTIONS });
-      if (!ok) return json(req, { error: "daily_limit" }, 429);
+      const over = await overLimit(svc, student.userId, "question", DAILY_QUESTIONS);
+      if (over) return json(req, { error: over }, over === "upstream" ? 503 : 429);
 
       const g = await gradeLab(it.type, it.public, it.hidden, answer);
       const correct = g.correct;
@@ -159,8 +159,8 @@ Deno.serve(async (req) => {
       const { data: saved } = await svc.from("doc_summaries").select("summary").eq("document_id", documentId).maybeSingle();
       const parts: any[] = Array.isArray(saved?.summary?.parts) && saved!.summary.total === chunks.length ? saved!.summary.parts : [];
       if (parts.length < chunks.length && body.next !== false) {
-        const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "lesson", p_limit: DAILY_LESSONS * 4 });
-        if (!ok) return json(req, { error: "daily_limit" }, 429);
+        const over = await overLimit(svc, student.userId, "extra", DAILY_EXTRA);
+        if (over) return json(req, { error: over }, over === "upstream" ? 503 : 429);
         const c = chunks[parts.length];
         const { data, model } = await llmJson(SUMMARY_SYSTEM, asMaterial(c.text), 1800);
         const part = cleanSummary(data, c.from, c.to);
@@ -188,8 +188,8 @@ Deno.serve(async (req) => {
       const ids = (docRows ?? []).map((d: any) => d.id);
       if (ids.length === 0) return json(req, { error: "no_lectures" }, 400);
       { const no = denied(await access(ids[0], "review")); if (no) return no; }
-      const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "lesson", p_limit: DAILY_LESSONS });
-      if (!ok) return json(req, { error: "daily_limit" }, 429);
+      const over = await overLimit(svc, student.userId, "extra", DAILY_EXTRA);
+      if (over) return json(req, { error: over }, over === "upstream" ? 503 : 429);
 
       // pick the lecture parts that share the most words with the old exam
       const { data: secs } = await student.db.from("sections").select("id, document_id, page_from, page_to, body").in("document_id", ids).limit(300);

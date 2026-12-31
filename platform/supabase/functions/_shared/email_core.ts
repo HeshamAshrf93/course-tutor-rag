@@ -1,6 +1,6 @@
 // Text of the automatic student emails. Pure functions, so they can be tested without sending anything.
 export type EmailKind = "start" | "trial_ending" | "term2" | "review" | "summer";
-export interface EmailData { kind: EmailKind; name: string; started: boolean; site: string; unsubscribe: string; free_until?: string | null; news?: string[]; paid_until?: string; prices?: { term: number; bundle3: number; review: number; summer: number } }
+export interface EmailData { kind: EmailKind; name: string; started: boolean; site: string; unsubscribe: string; free_until?: string | null; news?: string[]; paid_until?: string; prices?: { term: number; list: number; left: number; review: number; summer: number } }
 interface Content { subject: string; button: string; lines: string[]; lists?: { title: string; items: string[] }[]; offer?: string; after?: string }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -29,7 +29,7 @@ function term2(d: EmailData): Content {
         "ملخص لكل درس، وخطة مذاكرة على ميعاد امتحانك."] },
       ...(d.news?.length ? [{ title: "الجديد على مُعيد", items: d.news }] : [])],
     offer: d.free_until ? `هدية بداية الترم: أسبوع مجاني جديد، مفتوح ليك من دلوقتي لحد ${day(d.free_until)}.` : undefined,
-    after: d.prices ? `لو حبيت تكمّل: المادة ${d.prices.term} جنيه، أو 3 مواد بـ ${d.prices.bundle3} جنيه، ${d.paid_until ? `ومفتوحين ليك من يوم الاشتراك لحد ${date(d.paid_until)}` : "لآخر الترم"}.` : undefined,
+    after: d.prices ? `لو حبيت تكمّل: الترم كله بكل موادك بـ ${d.prices.term} جنيه${d.prices.left > 0 ? ` بدل ${d.prices.list}، لأول المشتركين (فاضل ${d.prices.left} مكان)` : ""}، ${d.paid_until ? `ومفتوح ليك من يوم الاشتراك لحد ${date(d.paid_until)}` : "لآخر الترم"}.` : undefined,
   };
 }
 
@@ -48,7 +48,7 @@ function review(d: EmailData): Content {
         "امتحانات تجريبية بأسلوب دكتورك: الصق امتحان سنة فاتت، ومُعيد يعملك أسئلة شبهه من محاضراتك.",
         "اسأل في أي نقطة وقفت معاك.",
         "خطة مذاكرة على ميعاد امتحانك."] }],
-    after: d.prices ? `المراجعة النهائية: ${d.prices.review} جنيه للمادة، ${d.paid_until ? `ومفتوحة ليك لحد ${date(d.paid_until)}` : "لآخر الترم"}.` : undefined,
+    after: d.prices ? `المراجعة النهائية: ${d.prices.review} جنيه لكل موادك، ${d.paid_until ? `ومفتوحة ليك لحد ${date(d.paid_until)}` : "لآخر الترم"}.` : undefined,
   };
 }
 

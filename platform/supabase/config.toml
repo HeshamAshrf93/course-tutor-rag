@@ -38,3 +38,7 @@ verify_jwt = false
 # The daily job (random key), the admin (checked inside) and one-click unsubscribe from mail apps.
 [functions.emails]
 verify_jwt = false
+
+# EasyKash's servers call this with no login; the HMAC signature on the body is the check.
+[functions.easykash]
+verify_jwt = false
