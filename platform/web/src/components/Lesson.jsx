@@ -6,6 +6,7 @@ import { speech } from "../lib/speech.js";
 import Avatar from "./Avatar.jsx";
 import Lab from "./Lab.jsx";
 import Viz from "./Viz.jsx";
+import Slide, { SlideHelp } from "./Slide.jsx";
 
 /** Consecutive parts of the same chapter (books with a table of contents) are grouped in the part picker. */
 function groupByChapter(sections) {
@@ -48,8 +49,12 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
   const [showTour, setShowTour] = useState(() => { try { return localStorage.getItem("mo3ed.tour.lesson") !== "1"; } catch { return true; } });
   const closeTour = () => { try { localStorage.setItem("mo3ed.tour.lesson", "1"); } catch { /* shows again next time */ } setShowTour(false); stage.current?.focus(); };
   const [kind, setKind] = useState(null);
+  const [slides, setSlides] = useState(false);      // the slide tools are available
+  const [slideOpen, setSlideOpen] = useState(false);
+  const [pageCount, setPageCount] = useState(0);
+  useEffect(() => { api.slideReady().then(setSlides).catch(() => {}); }, []);
   useEffect(() => {
-    api.document(documentId).then((d) => (d?.subject_id ? api.subject(d.subject_id) : null)).then((s) => setKind(s?.kind ?? null)).catch(() => {});
+    api.document(documentId).then((d) => { setPageCount(d?.page_count ?? 0); return d; }).then((d) => (d?.subject_id ? api.subject(d.subject_id) : null)).then((s) => setKind(s?.kind ?? null)).catch(() => {});
   }, [documentId]);
 
   useEffect(() => {
@@ -186,6 +191,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
             {t("lesson.english_help")}
           </button>
         )}
+        {slides && !lesson?._readOnly && <button className="ghost" aria-expanded={slideOpen} onClick={() => setSlideOpen(!slideOpen)}>🖼 {t(slideOpen ? "slide.close" : "slide.open")}</button>}
       </div>
 
       {lesson?._readOnly && (
@@ -207,6 +213,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
       {hint && lesson && !lesson._readOnly && (phase === "predict" || (phase === "steps" && step === 0)) && (
         <p className="mem-hint" role="note">🧠 {t("mem.hint")} <bdi>{hint.question}</bdi> {t("mem.hint_picked")} «<bdi>{hint.picked}</bdi>»، {t("mem.hint_right")} «<bdi>{hint.right_answer}</bdi>». <a href="#/memory">{t("mem.see")}</a></p>
       )}
+      {slideOpen && slides && <Slide key={documentId} documentId={documentId} pageCount={pageCount} page={(phase === "steps" && cur?.page) || section?.page_from} />}
       <section className="stage" ref={stage} tabIndex={-1} aria-label={t("lesson.nav")}>
         <div className="board-frame">
           <div className="board" aria-live="polite">
@@ -272,6 +279,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
                   : cur.board.code && <pre className="board-code" dir="ltr"><code>{cur.board.code}</code></pre>}
                 {cur.viz && <Viz viz={cur.viz} />}
                 <span className="source-tag">📖 {t("lesson.source", { page: cur.page })}</span>
+                {slides && !lesson._readOnly && <SlideHelp key={`${section.id}:${step}`} documentId={documentId} page={cur.page || section.page_from} text={`${cur.board.heading}\n${cur.say}`} start={cur.say} />}
               </>
             )}
             {lesson && phase === "check" && (

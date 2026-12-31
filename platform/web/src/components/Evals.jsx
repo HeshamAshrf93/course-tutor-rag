@@ -3,7 +3,7 @@ import { api, errorText } from "../lib/api.js";
 import { formatDate, t, useLang } from "../lib/i18n.js";
 import Icon from "./Icons.jsx";
 
-const SUITES = ["grader", "fraud", "lesson", "labgen", "assistant", "coach", "summary", "memory"];
+const SUITES = ["grader", "fraud", "lesson", "labgen", "assistant", "coach", "summary", "memory", "slide"];
 const pct = (v) => `${Math.round(v * 100)}%`;
 const fmt = (k, v) => (v === undefined || v === null ? "—" : /_rate$/.test(k) || k.endsWith("_accuracy") || k === "viz_when_needed" ? pct(v) : String(v));
 
@@ -106,6 +106,7 @@ export default function Evals() {
 }
 
 function caseLine(d = {}) {
+  if ("mode" in d && d.why && Array.isArray(d.problems)) return <span className="small-text">{d.why}{d.problems.length ? ` · ${d.problems.join(" · ")}` : ""}</span>;
   if (d.error) return <span className="err">{d.error}</span>;
   if ("expect" in d) return <span className="small-text">{t("ev.l.grader", { expect: d.expect ? t("ev.right") : t("ev.wrong"), got: d.got ? t("ev.right") : t("ev.wrong") })}{d.leak ? ` · ${t("ev.leak")}` : ""}</span>;
   if ("label" in d) return <span className="small-text">{d.label} · {d.score}/100 · {(d.codes ?? []).join(", ")}</span>;
