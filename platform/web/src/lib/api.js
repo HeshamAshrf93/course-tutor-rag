@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { deviceId, DEVICE_CODES } from "./device.js";
 import { t } from "./i18n.js";
 import { endGuest, GUEST } from "./guest.js";
+import { slideFile } from "./slidefile.js";
 import { GUEST_ANSWER, seedGuest } from "./guestData.js";
 
 const URL = import.meta.env.VITE_SUPABASE_URL;
@@ -140,6 +141,7 @@ export const api = {
   async signOut() {
     if (GUEST) { endGuest(); return; }
     if (DEMO) { demo.user = null; return; }
+    await slideFile.clear();   // lecture files kept on this device
     await sb.auth.signOut({ scope: "local" }); // local: never log out the device that took over
   },
   async profile() {
@@ -210,7 +212,7 @@ export const api = {
   },
   async document(id) {
     if (DEMO) return demo.docs.find((d) => d.id === id) ?? null;
-    const { data } = await sb.from("documents").select("id,title,subject_id").eq("id", id).maybeSingle();
+    const { data } = await sb.from("documents").select("id,title,subject_id,page_count").eq("id", id).maybeSingle();
     return data;
   },
   /** owner: { subjectId } for a student's subject, or { courseId } for a doctor's course. */
@@ -244,6 +246,7 @@ export const api = {
     }
   },
   async deleteDocument(id) {
+    slideFile.remove(id);
     if (DEMO) { demo.docs = demo.docs.filter((d) => d.id !== id); return; }
     await sb.from("documents").delete().eq("id", id);
   },
@@ -298,6 +301,17 @@ export const api = {
       return { found: false, answer: "", pages: [] };
     }
     return call("ask", { document_id: documentId, section_id: sectionId, question }).then((r) => r.answer);
+  },
+  /** The slide tools show only after their quality test passed (admins see them before that, to try them). */
+  async slideReady() {
+    if (DEMO) return !GUEST;
+    const { data, error } = await sb.rpc("slide_ready");
+    return !error && data === true;
+  },
+  /** { document_id, page, mode: translate|explain|simpler, text | image, previous } → { readable, answer, terms } */
+  async slideHelp(o) {
+    if (DEMO) { await new Promise((r) => setTimeout(r, 400)); return { readable: true, answer: `(${o.mode}) ${o.image ? "صورة" : o.text.slice(0, 80)}`, terms: [{ term: "stack", meaning: "رصة" }] }; }
+    return call("slide", o).then((r) => r.answer);
   },
   /* -------- payments (Vodafone Cash / InstaPay, confirmed by admin) -------- */
   async payInfo(subjectId) {

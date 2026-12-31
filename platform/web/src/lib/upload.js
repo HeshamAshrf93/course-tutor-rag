@@ -2,10 +2,17 @@
 // Slow books (photographed pages) open after the first pages; the rest keeps reading in the background.
 import { api } from "./api.js";
 import { t } from "./i18n.js";
+import { slideFile } from "./slidefile.js";
 
 export const isImages = (files) => files.length > 0 && files.every((f) => f.type.startsWith("image/"));
 
 export async function uploadLecture(subjectId, fileList, onProgress = () => {}, onEarly = null) {
+  const done = await read(subjectId, fileList, onProgress, onEarly);
+  slideFile.put(done.id, [...fileList]);   // stays on this device, for the slide beside the lesson
+  return done;
+}
+
+async function read(subjectId, fileList, onProgress, onEarly) {
   const files = [...(fileList ?? [])];
   const { readPdf, readImages } = await import("./pdf.js");
   const images = isImages(files);
