@@ -25,3 +25,13 @@ Deno.test("a rectangle takes whole words, in line order", () => {
   eq(textIn(items, { x: .3, y: .5, w: .2, h: .2 }), "");
   const p = lineAt(items, .2, .12); eq(textIn(items, p), "Stack is LIFO\npop removes the top"); eq(lineAt(items, .5, .6), null);
 });
+Deno.test("a wrong explanation is replaced by the corrected one; a translation is not reviewed; no reviewer keeps the first", async () => {
+  Deno.env.set("GROQ_API_KEY", "x"); const real = globalThis.fetch; const first = '{"readable":true,"answer":"غلط","terms":[]}', fixed = "الشرح الصح بعد المراجعة، وهو أطول من تلاتين حرف.";
+  try {
+    for (const [mode, second, want, calls] of [["explain", { ok: false, fixed }, fixed, 2], ["explain", { ok: true, fixed: "" }, "غلط", 2], ["explain", null, "غلط", 0], ["translate", { ok: false, fixed }, "غلط", 1]] as const) {
+      let n = 0;
+      globalThis.fetch = () => { n++; return Promise.resolve(n === 1 ? Response.json({ choices: [{ message: { content: first } }] }) : second ? Response.json({ choices: [{ message: { content: JSON.stringify(second) } }] }) : new Response("no", { status: 500 })); };
+      eq((await runSlide({ mode, text: "V = I R", context: "c" })).answer.answer, want, mode); if (calls) eq(n, calls, "calls");
+    }
+  } finally { globalThis.fetch = real; }
+});
