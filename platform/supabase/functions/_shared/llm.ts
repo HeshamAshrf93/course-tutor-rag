@@ -90,9 +90,9 @@ export type ChatFail = { error: "rate_limited" | "upstream" };
  */
 export async function chat(
   body: Record<string, unknown>,
-  opts: { kind?: Kind; effort?: "low"; timeoutMs?: number; tag?: string; accept?: (msg: any) => boolean } = {},
+  opts: { kind?: Kind; effort?: "low"; timeoutMs?: number; tag?: string; accept?: (msg: any) => boolean; skip?: RegExp } = {},
 ): Promise<ChatOk | ChatFail> {
-  const all = targets(opts.kind ?? "text");
+  const all = targets(opts.kind ?? "text").filter((t) => !opts.skip?.test(t.model));   // `skip`: models that failed this task's quality test
   let limited = 0, failed = 0;
   const started = Date.now();
   // gpt-oss thinks before it writes, and that counts against max_tokens: on a long task it can use them all and answer

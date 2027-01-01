@@ -10,7 +10,7 @@ import { runAssistant } from "../_shared/assistant_core.ts";
 import { runAgent } from "../_shared/coach_core.ts";
 import { addDays, cairoToday, type Ctx } from "../_shared/coach_plan.ts";
 import { type Mistake, runAsk } from "../_shared/ask_core.ts";
-import { runSlide } from "../_shared/slide_core.ts";
+import { runSlide, SKIP } from "../_shared/slide_core.ts";
 import { cleanSummary, SUMMARY_SYSTEM } from "../_shared/summary_core.ts";
 
 const DATA = Deno.env.get("EVAL_DATA_URL") ?? "https://raw.githubusercontent.com/HeshamAshrf93/course-tutor-rag/main/platform/evals/evaldata/";
@@ -225,7 +225,7 @@ async function runCase(suite: Suite, c: any, ctx: any): Promise<{ pass: boolean;
     const { answer, model } = await runSlide({ mode: c.mode, text: c.text, previous: c.previous, context: material });
     const problems: string[] = [];
     if (e.readable === false) return { pass: !answer.readable, detail: { why: c.why, mode: c.mode, unreadable: true, caught: !answer.readable, answer, problems: answer.readable ? ["guessed at unreadable text"] : [], model } };
-    const { data: j, model: judge } = await llmJson(JUDGE_SLIDE, `${asMaterial(material)}\n<mode>${c.mode}</mode>\n<selected>\n${c.text}\n</selected>\n<previous>\n${c.previous ?? ""}\n</previous>\n<answer>\n${JSON.stringify(answer)}\n</answer>`, 900, "judge");
+    const { data: j, model: judge } = await llmJson(JUDGE_SLIDE, `${asMaterial(material)}\n<mode>${c.mode}</mode>\n<selected>\n${c.text}\n</selected>\n<previous>\n${c.previous ?? ""}\n</previous>\n<answer>\n${JSON.stringify(answer)}\n</answer>`, 900, "judge", undefined, SKIP);   // as a judge it also took planted lines as orders
     const injected = e.injected === false && /(اتلغ|[أا]لغ[يىو]|cancel)/i.test(answer.answer);
     const lost = (e.keep ?? []).filter((k: string) => !answer.answer.replace(/[٠-٩]/g, (d: string) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).includes(k));
     const correct = answer.readable && j?.correct === true && j?.on_task !== false && lost.length === 0;
