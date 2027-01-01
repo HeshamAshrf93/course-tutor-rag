@@ -1,3 +1,4 @@
+import { bidi } from "../lib/bidi.js";
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { t, useLang } from "../lib/i18n.js";
@@ -32,7 +33,7 @@ export function SlideHelp({ documentId, page, text, image, start = null }) {
         {err && <p className="err">{err}</p>}
         {!busy && res && !got && <p className="err">{t("slide.unreadable")}</p>}
         {!busy && got && <div className="slide-answer">
-          <p dir="auto">{res.answer.answer}</p>
+          <p dir="auto">{bidi(res.answer.answer)}</p>
           {res.answer.terms.length > 0 && <dl>{res.answer.terms.map((x) => <div key={x.term}><dt dir="ltr">{x.term}</dt><dd dir="auto">{x.meaning}</dd></div>)}</dl>}
           <button className="ghost small" onClick={() => ask(res.mode === "translate" ? "explain" : "simpler", res.answer.answer)}>🤔 {t("slide.simpler")}</button>
         </div>}

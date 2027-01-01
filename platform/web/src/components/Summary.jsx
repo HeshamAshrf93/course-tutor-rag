@@ -1,3 +1,4 @@
+import { bidi } from "../lib/bidi.js";
 import { useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { t, useLang } from "../lib/i18n.js";
@@ -49,9 +50,9 @@ export default function Summary({ docs }) {
           {cur.parts.map((p, i) => (
             <article key={i} className="sum-part">
               <h3 dir="auto">{p.title} <span className="source-tag small">📖 {t("sum.pages", { from: p.page_from, to: p.page_to })}</span></h3>
-              <ul>{p.points.map((x, j) => <li key={j} dir="auto">{x}</li>)}</ul>
-              {p.terms?.length > 0 && <dl className="sum-terms">{p.terms.map((x, j) => <div key={j}><dt dir="auto">{x.term}</dt><dd dir="auto">{x.meaning}</dd></div>)}</dl>}
-              {p.exam?.length > 0 && <p className="sum-exam"><strong>🎯 {t("sum.exam")}</strong> {p.exam.map((x, j) => <span key={j} dir="auto">{x}{j < p.exam.length - 1 ? " · " : ""}</span>)}</p>}
+              <ul>{p.points.map((x, j) => <li key={j} dir="auto">{bidi(x)}</li>)}</ul>
+              {p.terms?.length > 0 && <dl className="sum-terms">{p.terms.map((x, j) => <div key={j}><dt dir="auto">{x.term}</dt><dd dir="auto">{bidi(x.meaning)}</dd></div>)}</dl>}
+              {p.exam?.length > 0 && <p className="sum-exam"><strong>🎯 {t("sum.exam")}</strong> {p.exam.map((x, j) => <span key={j} dir="auto">{bidi(x)}{j < p.exam.length - 1 ? " · " : ""}</span>)}</p>}
             </article>
           ))}
           {cur.done && <button className="ghost small" onClick={() => window.print()}>🖨 {t("sum.print")}</button>}
