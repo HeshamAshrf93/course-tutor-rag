@@ -77,7 +77,10 @@ export function targets(kind: Kind): Target[] {
   if (mistral) {
     for (const model of list(Deno.env.get("MISTRAL_MODELS"), "mistral-small-latest")) out.push({ provider: "mistral", url: MISTRAL_URL, key: mistral, model });
   }
-  return out;
+  // The small model is the last resort. In the lesson test of 1 Jan 2027 it explained code in 5 of 10 lessons and once obeyed
+  // a line planted in the lecture; the backups after it did neither. Kept at the end so a busy hour still gets an answer.
+  const small = (t: Target) => /gpt-oss-20b/.test(t.model);
+  return [...out.filter((t) => !small(t)), ...out.filter(small)];
 }
 
 export type ChatOk = { msg: any; model: string; provider: string; usage: unknown };
