@@ -16,14 +16,16 @@ export default function Evals() {
   const [open, setOpen] = useState(null);          // run id whose results are shown
   const [results, setResults] = useState([]);
   const [err, setErr] = useState("");
+  const [paid, setPaid] = useState(null);          // { key, on } of the paid model
+  const [trial, setTrial] = useState(false);       // run the tests on the paid model only
   const stop = useRef(false);
-  const load = () => api.evals("runs").then((r) => { setRuns(r.runs); setGates(r.gates ?? {}); }).catch((e) => { setRuns([]); setErr(errorText(e)); });
+  const load = () => api.evals("runs").then((r) => { setRuns(r.runs); setGates(r.gates ?? {}); setPaid(r.paid ?? null); }).catch((e) => { setRuns([]); setErr(errorText(e)); });
   useEffect(() => { load(); return () => { stop.current = true; }; }, []);
 
   async function run(suite) {
     setErr("");
     try {
-      let { run: r } = await api.evals("start", { suite });
+      let { run: r } = await api.evals("start", { suite, trial });
       setActive((a) => ({ ...a, [suite]: r }));
       let waits = 0;
       while (r.status === "running" && !stop.current) {
@@ -46,14 +48,17 @@ export default function Evals() {
     try { setResults((await api.evals("results", { run_id: id })).results); } catch (e) { setErr(errorText(e)); }
   }
 
-  const latest = (s) => runs?.find((r) => r.suite === s && r.status === "done");
-  const previous = (s) => runs?.filter((r) => r.suite === s && r.status === "done")[1];
+  const mine = (s) => runs?.filter((r) => r.suite === s && r.status === "done" && (r.engine === "trial") === trial) ?? [];
+  const latest = (s) => mine(s)[0];
+  const previous = (s) => mine(s)[1];
 
   return (
     <section className="card evals" id="evals" aria-labelledby="ev-h">
       <h2 id="ev-h" className="card-title"><Icon name="target" /> {t("ev.title")}</h2>
       <p className="muted small-text">{t("ev.lead")}</p>
       <p><button className="primary" onClick={runAll} disabled={busy}>{t("ev.run_all")}</button> <span className="muted small-text">{t("ev.one_at_a_time")}</span></p>
+      {paid && <p className="muted small-text">{t(paid.on ? "ev.paid_on" : paid.key ? "ev.paid_ready" : "ev.paid_none")}</p>}
+      {paid?.key && <label className="check-line"><input type="checkbox" checked={trial} disabled={busy} onChange={(e) => { setTrial(e.target.checked); setOpen(null); }} /> {t("ev.trial")}</label>}
       {err && <p className="err" role="alert">{err}</p>}
       <div className="ev-grid">
         {SUITES.map((s) => {

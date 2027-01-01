@@ -1,6 +1,8 @@
 // AI evals: runs Mo3ed's own agent code (same prompts, same parsing) on fixed datasets with known answers and stores
 // the scores. Admin only. A run goes in small steps (the page calls "step" until done) to stay inside time limits.
 // Datasets live in the repo (platform/evals/evaldata) and are read from GitHub, so adding cases needs no deploy.
+import { paidModel } from "../_shared/llm.ts";
+import { setTrial } from "../_shared/usage.ts";
 import { unexplained } from "../_shared/terms.ts";
 import { asMaterial, json, llmJson, serviceClient, str, studentClient, serve } from "../_shared/common.ts";
 import { GEN, gradeLab, leaks, splitLab } from "../_shared/lab.ts";
@@ -325,8 +327,8 @@ serve("evals", async (req) => {
 
   try {
     if (body?.action === "runs") {
-      const { data } = await svc.from("eval_runs").select("*").order("created_at", { ascending: false }).limit(40);
-      return json(req, { runs: data ?? [], gates: GATES });
+      const { data } = await svc.from("eval_runs").select("*").order("created_at", { ascending: false }).limit(80);
+      return json(req, { runs: data ?? [], gates: GATES, paid: paidModel() });
     }
     if (body?.action === "results") {
       const id = str(body.run_id, 40);
@@ -337,8 +339,10 @@ serve("evals", async (req) => {
     if (body?.action === "start") {
       const suite = body.suite as Suite;
       if (!SUITES.includes(suite)) return json(req, { error: "bad_request" }, 400);
+      const trial = body.trial === true;
+      if (trial && !paidModel().key) return json(req, { error: "no_paid_key" }, 400);
       const { cases } = await loadSuite(suite);
-      const { data } = await svc.from("eval_runs").insert({ suite, total: cases.length, created_by: me.userId }).select("*").single();
+      const { data } = await svc.from("eval_runs").insert({ suite, engine: trial ? "trial" : "live", total: cases.length, created_by: me.userId }).select("*").single();
       return json(req, { run: data });
     }
     if (body?.action === "step") {
@@ -347,6 +351,7 @@ serve("evals", async (req) => {
       const { data: run } = await svc.from("eval_runs").select("*").eq("id", id).maybeSingle();
       if (!run) return json(req, { error: "not_found" }, 404);
       if (run.status !== "running") return json(req, { run });
+      if (run.engine === "trial") setTrial();
       const suite = run.suite as Suite;
       const { cases, ctx } = await loadSuite(suite);
       const batch = cases.slice(run.done, run.done + CHUNK[suite]);

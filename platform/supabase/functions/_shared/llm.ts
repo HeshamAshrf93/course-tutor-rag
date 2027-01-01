@@ -1,4 +1,5 @@
-import { record } from "./usage.ts";
+import { askClaude, fromClaude } from "./claude.ts";
+import { isTrial, record } from "./usage.ts";
 
 // One place that talks to the AI providers. Groq is the main provider; when every Groq model fails
 // (rate limit, outage, timeout) the same request goes to the backup providers that have keys set:
@@ -9,6 +10,8 @@ import { record } from "./usage.ts";
 //   MISTRAL_API_KEY                     -> Mistral, MISTRAL_MODELS
 // Order: providers that do not train on the data come first. The free tiers of Google, Requesty, OpenRouter's hosts and Mistral may
 // use requests to improve their models (the privacy page says so).
+// The paid model goes before all of them: ANTHROPIC_API_KEY makes it available to the quality tests only, and students get it
+// when PAID_MODEL_ON is "1". Removing PAID_MODEL_ON puts everything back on the free models. Anthropic does not train on API data.
 // A backup with no key is skipped, so nothing changes until a key is added in Supabase secrets.
 
 /** "judge" = the evals' reviewer: NVIDIA first when it has a key, then the text models. */
@@ -27,11 +30,18 @@ const MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions";
 /** With this many providers a chain of timeouts could outlive the function: after this long, stop and answer with an error. */
 const BUDGET_MS = 100_000;
 
+export const paidModel = () => ({ key: !!Deno.env.get("ANTHROPIC_API_KEY"), on: !!Deno.env.get("ANTHROPIC_API_KEY") && Deno.env.get("PAID_MODEL_ON") === "1" });
+
 const list = (v: string | undefined, d: string) => (v ?? d).split(",").map((s) => s.trim()).filter(Boolean);
 
 export function targets(kind: Kind): Target[] {
   const env = (k: string) => Deno.env.get(k) ?? "";
   const out: Target[] = [];
+  // The judge stays on other models, so the paid model never marks its own answers.
+  if (kind !== "judge" && (paidModel().on || (isTrial() && paidModel().key))) {
+    for (const model of list(Deno.env.get("PAID_MODELS"), "claude-haiku-5-5")) out.push({ provider: "claude", url: "", key: env("ANTHROPIC_API_KEY"), model });
+    if (isTrial()) return out;   // no backups in a trial: their answers would be counted as the paid model's
+  }
   const nvidia = env("NVIDIA_API_KEY");
   if (kind === "judge" && nvidia) {
     // It reasons before it answers, so the reply needs more room than the caller's max_tokens.
@@ -110,12 +120,13 @@ export async function chat(
     try {
       const payload: Record<string, unknown> = { ...body, ...t.extra, model: t.model, ...(low ? { reasoning_effort: "low" } : {}) };
       if (t.provider !== "groq") delete payload.response_format; // not every backup supports JSON mode; prompts already ask for JSON
-      const res = await fetch(t.url, {
+      const claude = t.provider === "claude";
+      const res = claude ? await askClaude(t.key, t.model, body, opts.effort, ctrl.signal) : await fetch(t.url, {
         method: "POST", signal: ctrl.signal,
         headers: { "Authorization": `Bearer ${t.key}`, "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (res.status === 429) { limited++; console.warn("llm_429", opts.tag ?? "", t.provider, t.model); continue; }
+      if (res.status === 429 || res.status === 529) { limited++; console.warn("llm_429", opts.tag ?? "", t.provider, t.model); continue; }
       if (!res.ok) {
         const why = await res.text();
         console.error("llm_http", opts.tag ?? "", t.provider, t.model, res.status, why.slice(0, 300));
@@ -123,11 +134,11 @@ export async function chat(
         failed++;
         continue;
       }
-      const data = await res.json();
+      const data = claude ? fromClaude(await res.json(), t.model) : await res.json();
       record(t.provider, t.model, data?.usage);   // paid for even when the reply below is rejected
       const msg = data?.choices?.[0]?.message;
       if (!msg || (opts.accept && !opts.accept(msg))) { failed++; console.warn("llm_reject", opts.tag ?? "", t.provider, t.model); continue; }
-      if (t.provider !== "groq") console.log(JSON.stringify({ event: "llm_fallback", tag: opts.tag ?? "", provider: t.provider, model: t.model }));
+      if (t.provider !== "groq" && !claude) console.log(JSON.stringify({ event: "llm_fallback", tag: opts.tag ?? "", provider: t.provider, model: t.model }));
       return { msg, model: t.provider === "groq" ? t.model : `${t.provider}:${t.model}`, provider: t.provider, usage: data.usage };
     } catch (e) {
       failed++;

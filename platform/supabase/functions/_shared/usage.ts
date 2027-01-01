@@ -3,7 +3,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 type Row = { user_id: string | null; fn: string; provider: string; model: string; tokens_in: number; tokens_out: number; usd: number };
-type Store = { fn: string; user: string | null };
+type Store = { fn: string; user: string | null; trial?: boolean };
 const store = new AsyncLocalStorage<Store>();
 
 /** List price in USD per million tokens [in, out]. A provider we only use on a free plan is not listed and costs 0. */
@@ -16,6 +16,10 @@ export function costOf(provider: string, model: string, tokensIn: number, tokens
   const p = PRICES[`${provider}:${model}`];
   return p ? (tokensIn * p[0] + tokensOut * p[1]) / 1e6 : 0;
 }
+
+/** This request is a quality test of the paid model. Only the evals set it. */
+export const setTrial = () => { const s = store.getStore(); if (s) s.trial = true; };
+export const isTrial = () => store.getStore()?.trial === true;
 
 export const setUser = (id: string) => { const s = store.getStore(); if (s) s.user = id; };
 
@@ -31,7 +35,7 @@ export function record(provider: string, model: string, usage: any) {
   const url = Deno.env.get("SUPABASE_URL"), key = secretKey(), s = store.getStore();
   const tokens_in = Math.round(Number(usage?.prompt_tokens) || 0), tokens_out = Math.round(Number(usage?.completion_tokens) || 0);
   if (!url || !key || !s || !(tokens_in || tokens_out)) return;
-  const row: Row = { user_id: s.user, fn: s.fn, provider, model, tokens_in, tokens_out, usd: Number(costOf(provider, model, tokens_in, tokens_out).toFixed(8)) };
+  const row: Row = { user_id: s.user, fn: s.fn, provider, model, tokens_in, tokens_out, usd: Number((typeof usage?.usd === "number" ? usage.usd : costOf(provider, model, tokens_in, tokens_out)).toFixed(8)) };
   const job = fetch(`${url}/rest/v1/ai_usage`, {
     method: "POST", signal: AbortSignal.timeout(8000),
     headers: { apikey: key, ...(key.startsWith("sb_") ? {} : { Authorization: `Bearer ${key}` }), "Content-Type": "application/json", Prefer: "return=minimal" },
