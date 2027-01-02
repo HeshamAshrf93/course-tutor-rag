@@ -12,7 +12,7 @@ async function memoryFor(student: any, svc: any, sectionId: string): Promise<Mis
     const { data } = await student.db.rpc("my_open_mistakes", { p_section: sectionId, p_limit: 3 });
     if (!data?.length) return [];
     // A run where the model was busy proves nothing either way, so it is skipped.
-    const { data: run } = await svc.from("eval_runs").select("passed").eq("suite", "memory").eq("status", "done")
+    const { data: run } = await svc.from("eval_runs").select("passed").eq("suite", "memory").eq("engine", "live").eq("status", "done")
       .eq("metrics->>errors", "0").order("created_at", { ascending: false }).limit(1).maybeSingle();
     return run?.passed === true ? data : [];
   } catch (e) { console.error("memory_failed", (e as Error).message); return []; }
