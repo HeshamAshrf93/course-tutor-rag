@@ -20,10 +20,13 @@ begin
   assert (select count(*) from public.bank_exams('00000000-0000-0000-0000-0000000000f2')) = 0, 'another subject finds nothing';
   assert (select count(*) from public.bank_exams('00000000-0000-0000-0000-0000000000f3')) = 11, 'Sohag microprocessors by the Arabic name';
   assert (select count(*) from public.bank_exams('00000000-0000-0000-0000-0000000000f4')) = 4, 'Sohag OOP by its short name';
+  assert (select bool_and(about ~ 'https://[^[:space:]]+$') from public.bank_exams(f)), 'our descriptions show with their link';
   select id into b from public.bank_exams(f) limit 1;
   assert public.take_bank_exam(b, f) is not null, 'can use it';
   begin perform public.take_bank_exam(b, '00000000-0000-0000-0000-0000000000f2'); ok := true; exception when others then null; end;
   assert not ok, 'not in an unrelated subject';
+  reset role; update public.exam_bank set body = 'text typed by a student'; set local role authenticated;
+  assert (select count(about) from public.bank_exams(f)) = 0, 'a typed paper stays behind practise';
   reset role;
 end $$;
 rollback;

@@ -706,7 +706,7 @@ export const api = {
   },
   /** Approved past exams shared by other students for this subject (my university first). */
   async bankExams(subjectId) {
-    if (DEMO) return [{ id: "b1", university: "جامعة سوهاج", subject_name: "Data Structures", year: 2025, title: "فاينل", same_university: true }];
+    if (DEMO) return [{ id: "b1", university: "جامعة سوهاج", subject_name: "Data Structures", year: 2025, title: "فاينل", same_university: true, about: "وصف الامتحان (المواضيع وشكل الأسئلة، مش نص الورقة):\nساعتين، 48 درجة، 4 أسئلة.\n1. 12 درجة: تمثيل directed graph بـ adjacency matrix و adjacency list.\nالورقة الأصلية على موقع الجامعة: https://fsci.bu.edu.eg/images/namazeg/1-2015/sa3at/hyakel.pdf" }];
     const { data } = await sb.rpc("bank_exams", { p_subject: subjectId });
     return data ?? [];
   },
