@@ -803,7 +803,7 @@ Object.assign(DICT.ar, {
   "err.review_closed": "المراجعة النهائية بتتفتح قبل الامتحانات بـ 3 أسابيع.", "err.no_credits": "مفيش رصيد مواد متاح.",
   "sum.title": "ملخص المادة", "sum.lead": "ملخص مراجعة لكل محاضرة: أهم النقط والمصطلحات واللي شكله هييجي في الامتحان. بيتعمل مرة واحدة ويتحفظ.",
   "sum.open": "اعرض الملخص", "sum.making": "بيلخّص…", "sum.progress": "بيلخّص الجزء {n} من {total}…", "sum.pages": "صفحة {from}–{to}", "sum.exam": "متوقع في الامتحان:", "sum.print": "اطبع الملخص",
-  "bank.title": "امتحانات سنين فاتت", "bank.lead": "امتحانات قديمة شاركها طلبة تانيين ووافقنا عليها. جامعتك الأول.", "bank.same_uni": "جامعتك", "bank.use": "اتدرّب عليه",
+  "bank.title": "امتحانات سنين فاتت", "bank.lead": "امتحانات قديمة راجعناها، من مواقع الجامعات أو من الطلبة. جامعتك الأول.", "bank.same_uni": "جامعتك", "bank.use": "اتدرّب عليه", "bank.about": "شكل الامتحان ومواضيعه", "bank.paper": "افتح الورقة",
   "bank.year": "سنة الامتحان (لو تعرفها)", "bank.share": "شارك الامتحان ده مع الطلبة التانيين (بعد ما نراجعه، ومن غير اسمك)",
   "admin.bank_title": "امتحانات الطلبة المشاركة", "admin.bank_lead": "امتحانات قديمة الطلبة شاركوها. وافق على السليم بس، وصحّح اسم المادة عشان توصل لكل اللي بيذاكروها.", "admin.bank_approve": "وافق", "admin.bank_reject": "ارفض", "admin.bank_none": "مفيش امتحانات مستنية.",
   "terms.review": "المراجعة النهائية بتتفتح يوم", "terms.review_now": "المراجعة: {state} من {opens} لحد {closes}.", "terms.review_open": "مفتوحة", "terms.review_closed": "هتتفتح"
@@ -822,7 +822,7 @@ Object.assign(DICT.en, {
   "err.review_closed": "The final review opens 3 weeks before the exams.", "err.no_credits": "No subject credits left.",
   "sum.title": "Subject summary", "sum.lead": "A revision summary of each lecture: key points, terms and likely exam topics. Made once and saved.",
   "sum.open": "Show summary", "sum.making": "Summarising…", "sum.progress": "Summarising part {n} of {total}…", "sum.pages": "pp. {from}–{to}", "sum.exam": "Likely in the exam:", "sum.print": "Print summary",
-  "bank.title": "Past exams", "bank.lead": "Old exams shared by other students and approved by us. Your university first.", "bank.same_uni": "Your university", "bank.use": "Practise",
+  "bank.title": "Past exams", "bank.lead": "Old exams we reviewed, from university sites or students. Your university first.", "bank.same_uni": "Your university", "bank.use": "Practise", "bank.about": "What it covers", "bank.paper": "Open the paper",
   "bank.year": "Exam year (if you know it)", "bank.share": "Share this exam with other students (after review, without your name)",
   "admin.bank_title": "Shared student exams", "admin.bank_lead": "Old exams students shared. Approve only good ones, and fix the subject name so it reaches everyone studying it.", "admin.bank_approve": "Approve", "admin.bank_reject": "Reject", "admin.bank_none": "No exams waiting.",
   "terms.review": "Final review opens on", "terms.review_now": "Review: {state} from {opens} to {closes}.", "terms.review_open": "open", "terms.review_closed": "opens"
