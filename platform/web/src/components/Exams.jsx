@@ -1,6 +1,15 @@
+import { bidi } from "../lib/bidi.js";
 import { useEffect, useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { t, useLang } from "../lib/i18n.js";
+
+/** Our description of a past paper: the text without its last line, and the link from that line. */
+function about(text) {
+  const url = (text.match(/https:\/\/\S+$/) || [])[0];
+  const lines = text.trim().split("\n");
+  const source = url ? lines.pop().replace(url, "").replace(/[:：]\s*$/, "") : "";
+  return { lines: lines.slice(1), url, source };
+}
 
 /** Exam mode: save old exams, then practise new questions in the same style, answered from the lectures. */
 export default function Exams({ subjectId }) {
@@ -54,16 +63,23 @@ export default function Exams({ subjectId }) {
           <h3>🗂 {t("bank.title")}</h3>
           <p className="muted small-text">{t("bank.lead")}</p>
           <ul className="lecture-list">
-            {bank.map((b) => (
+            {bank.map((b) => { const a = b.about ? about(b.about) : null; return (
               <li key={b.id} className="lecture">
                 <span className="lecture-open"><strong dir="auto">{b.title}</strong>
                   <span className="muted small-text"> · {b.university}{b.year ? ` · ${b.year}` : ""}</span>
-                  {b.same_university && <span className="chip ok">{t("bank.same_uni")}</span>}</span>
+                  {b.same_university && <span className="chip ok">{t("bank.same_uni")}</span>}
+                  {a && (
+                    <details className="small-text">
+                      <summary>{t("bank.about")}</summary>
+                      {a.lines.map((l, i) => <p key={i} dir="auto">{bidi(l)}</p>)}
+                      {a.url && <p className="muted">{a.source}: <a href={a.url} target="_blank" rel="noopener noreferrer">{t("bank.paper")}</a></p>}
+                    </details>
+                  )}</span>
                 <button className="ghost small" disabled={quiz === "loading"} onClick={async () => {
                   try { const id = await api.takeBankExam(b.id, subjectId); load(); practice(id); } catch (e2) { setErr(errorText(e2)); }
                 }}>{t("bank.use")}</button>
               </li>
-            ))}
+            ); })}
           </ul>
         </div>
       )}
@@ -86,17 +102,17 @@ export default function Exams({ subjectId }) {
             const pick = quiz.picks[i];
             return (
               <fieldset key={i} className="check">
-                <legend className="board-h" dir="auto">{i + 1}. {q.question}</legend>
+                <legend className="board-h" dir="auto">{i + 1}. {bidi(q.question)}</legend>
                 {q.options.map((o, j) => {
                   const state = pick === undefined ? "" : j === q.answer_index ? "right" : j === pick ? "wrong" : "";
                   return (
                     <button key={j} className={`opt ${state}`} aria-pressed={pick === j} disabled={pick !== undefined}
                       onClick={() => setQuiz({ ...quiz, picks: { ...quiz.picks, [i]: j } })} dir="auto">
-                      <span className="radio" aria-hidden="true" />{o}
+                      <span className="radio" aria-hidden="true" />{bidi(o)}
                     </button>
                   );
                 })}
-                {pick !== undefined && <p className={`explain ${pick === q.answer_index ? "ok" : "err"}`}>💡 {q.explain} <span className="source-tag small">📖 {t("exam.page", { page: q.page })}</span></p>}
+                {pick !== undefined && <p className={`explain ${pick === q.answer_index ? "ok" : "err"}`}>💡 {bidi(q.explain)} <span className="source-tag small">📖 {t("exam.page", { page: q.page })}</span></p>}
               </fieldset>
             );
           })}

@@ -1,3 +1,4 @@
+import { bidi } from "../lib/bidi.js";
 import { useRef, useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { t, useLang } from "../lib/i18n.js";
@@ -73,13 +74,13 @@ export default function Lab({ sectionId, kind }) {
       {item && (
         <form className="lab-item" onSubmit={check}>
           {item.type === "trace" && <>
-            {item.prompt && <p dir="auto">{item.prompt}</p>}
+            {item.prompt && <p dir="auto">{bidi(item.prompt)}</p>}
             {item.code && <pre className="board-code" dir="ltr"><code>{item.code}</code></pre>}
-            <label htmlFor="lab-a" className="board-h lab-q" dir="auto">{item.question}</label>
+            <label htmlFor="lab-a" className="board-h lab-q" dir="auto">{bidi(item.question)}</label>
             <textarea id="lab-a" className="mono" rows={3} value={answer} onChange={(e) => setAnswer(e.target.value)} dir="ltr" spellCheck={false} placeholder={t("lab.trace_ph")} />
           </>}
           {item.type === "code" && <>
-            <p className="lab-q board-h" dir="auto">{item.task}</p>
+            <p className="lab-q board-h" dir="auto">{bidi(item.task)}</p>
             {item.examples?.length > 0 && (
               <table className="data-table lab-ex" dir="ltr"><thead><tr><th scope="col">input</th><th scope="col">output</th></tr></thead>
                 <tbody>{item.examples.map((x, i) => <tr key={i}><td><code>{x.input}</code></td><td><code>{x.output}</code></td></tr>)}</tbody></table>
@@ -88,9 +89,9 @@ export default function Lab({ sectionId, kind }) {
             <CodeBox id="lab-a" value={answer} onChange={setAnswer} notes={notes} lang={item.language} />
           </>}
           {item.type === "problem" && <>
-            <p className="lab-q board-h" dir="auto">{item.problem}</p>
+            <p className="lab-q board-h" dir="auto">{bidi(item.problem)}</p>
             {item.given?.length > 0 && <><strong>{t("lab.given")}</strong><ul>{item.given.map((g, i) => <li key={i} dir="auto">{g}</li>)}</ul></>}
-            {item.required && <p><strong>{t("lab.required")}</strong> <span dir="auto">{item.required}</span></p>}
+            {item.required && <p><strong>{t("lab.required")}</strong> <span dir="auto">{bidi(item.required)}</span></p>}
             <label htmlFor="lab-a" className="sr">{t("lab.your_steps")}</label>
             <textarea id="lab-a" rows={6} value={answer} onChange={(e) => setAnswer(e.target.value)} dir="auto" placeholder={t("lab.problem_ph")} />
           </>}
@@ -104,10 +105,10 @@ export default function Lab({ sectionId, kind }) {
 
           {result && (
             <div className={`lab-result ${result.correct ? "ok-box" : "bad-box"}`} role="status">
-              <p><strong>{result.correct ? t("lab.right") : t("lab.not_yet")}</strong> {result.feedback}</p>
+              <p><strong>{result.correct ? t("lab.right") : t("lab.not_yet")}</strong> {bidi(result.feedback)}</p>
               {result.line_notes?.length > 0 && <ul className="line-notes">{result.line_notes.map((n, i) => <li key={i}><span className="ln">{t("lab.line", { n: n.line })}</span> <span dir="auto">{n.note}</span></li>)}</ul>}
               {result.step_notes?.length > 0 && <ul className="line-notes">{result.step_notes.map((n, i) => <li key={i}><span className={n.ok ? "ok" : "err"}>{n.ok ? "✓" : "✕"}</span> <strong dir="auto">{n.step}</strong> <span dir="auto">{n.note}</span></li>)}</ul>}
-              {showHint && result.hint && <p dir="auto">💡 {result.hint}</p>}
+              {showHint && result.hint && <p dir="auto">💡 {bidi(result.hint)}</p>}
             </div>
           )}
           {solution && <Solution type={item.type} s={solution} />}
@@ -123,7 +124,7 @@ function Solution({ type, s }) {
       <h3>{t("lab.solution")}</h3>
       {type === "trace" && <>
         <p><strong>{t("lab.answer")}</strong> <code dir="ltr">{s.answer}</code></p>
-        {s.explain && <p dir="auto">{s.explain}</p>}
+        {s.explain && <p dir="auto">{bidi(s.explain)}</p>}
         {s.viz && <Viz viz={s.viz} />}
       </>}
       {type === "code" && <>
@@ -133,7 +134,7 @@ function Solution({ type, s }) {
       </>}
       {type === "problem" && <>
         <ol>{(s.steps ?? []).map((x, i) => <li key={i}><strong dir="auto">{x.title}</strong> <span dir="auto">{x.work}</span> {x.result && <b dir="auto">= {x.result}</b>}</li>)}</ol>
-        <p><strong>{t("lab.answer")}</strong> <span dir="auto">{s.answer}</span></p>
+        <p><strong>{t("lab.answer")}</strong> <span dir="auto">{bidi(s.answer)}</span></p>
       </>}
     </div>
   );
