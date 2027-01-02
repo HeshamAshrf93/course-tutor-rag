@@ -9,6 +9,7 @@ import AutoEmails from "./AutoEmails.jsx";
 import KpiDetail, { KpiCard } from "./KpiDetail.jsx";
 import AdminToday from "./AdminToday.jsx";
 import { api, errorText, GUEST } from "../lib/api.js";
+import { PROFESSORS } from "../lib/features.js";
 import { getLang, t, useLang } from "../lib/i18n.js";
 import { Funnel, LineChart, Meter } from "./Charts.jsx";
 import Icon from "./Icons.jsx";
@@ -93,7 +94,7 @@ export default function Admin() {
               delta={ov.conversion != null && ov.conversion_prev != null ? ov.conversion - ov.conversion_prev : null} />
             {!GUEST && <Kpi icon="chip" label={t("owner.ai_cost")} value={egp(ov.ai_cost)} onOpen={() => show("ai_cost", t("owner.ai_cost"), egp(ov.ai_cost))} delta={trend(ov.ai_cost, ov.ai_cost_prev)} note={t("owner.estimate")} />}
             {!GUEST && <Kpi icon="bars" label={t("owner.net")} value={egp(net)}
-              onOpen={() => show("net", t("owner.net"), egp(net), [[t("owner.revenue"), egp(ov.revenue)], [t("owner.ai_cost"), `− ${egp(ov.ai_cost)}`], [t("kd.uni_share"), `− ${egp(ov.university_share)}`]])} note={t("owner.net_note")} />}
+              onOpen={() => show("net", t("owner.net"), egp(net), [[t("owner.revenue"), egp(ov.revenue)], [t("owner.ai_cost"), `− ${egp(ov.ai_cost)}`], ...(PROFESSORS ? [[t("kd.uni_share"), `− ${egp(ov.university_share)}`]] : [])])} note={t("owner.net_note")} />}
           </div>
           <div className="chart-row">
             <section className="card" aria-labelledby="fun-h">
@@ -154,7 +155,7 @@ export default function Admin() {
                   </tbody></table></div>
               )}
             </section>
-            <section className="card" id="universities" aria-labelledby="uni-h">
+            {PROFESSORS && <section className="card" id="universities" aria-labelledby="uni-h">
               <h2 id="uni-h" className="card-title"><Icon name="bank" /> {t("owner.universities")}</h2>
               {ov.universities.length === 0 ? <p className="muted">{t("owner.none")}</p> : (
                 <div className="table-wrap" tabIndex={0} role="region" aria-label={`${t("admin.table")} 1`}><table className="data-table">
@@ -164,7 +165,7 @@ export default function Admin() {
                       <td><span className={`chip ${u.active ? "ok" : "warn"}`}>{u.active ? t("owner.active") : t("owner.paused")}</span></td></tr>))}
                   </tbody></table></div>
               )}
-            </section>
+            </section>}
         </div>}
         <ExamBank />
       </>}
@@ -296,7 +297,7 @@ function StudentTools({ crm, crmErr, reloadCrm }) {
           </ul>
           <div className="admin-actions">
             <button className="ghost small" disabled={busy || !st.session_at} onClick={() => act(() => api.adminResetSession(st.id))}>{t("admin.reset_session")}</button>
-            <button className="ghost small" disabled={busy} onClick={() => act(() => api.adminSetTeacher(st.id, !st.teacher))}>{st.teacher ? t("admin.teacher_off") : t("admin.teacher_on")}</button>
+            {PROFESSORS && <button className="ghost small" disabled={busy} onClick={() => act(() => api.adminSetTeacher(st.id, !st.teacher))}>{st.teacher ? t("admin.teacher_off") : t("admin.teacher_on")}</button>}
           </div>
         </div>
       )}

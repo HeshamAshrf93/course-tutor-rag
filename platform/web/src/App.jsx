@@ -98,7 +98,7 @@ export default function App() {
       setNotice(null);
       api.profile().then((p) => !stop && setProfile(p ?? null));
       api.amAdmin().then((a) => !stop && setAdmin(a));
-      api.isTeacher().then((x) => !stop && setTeacher(x)).catch(() => {});
+      if (PROFESSORS) api.isTeacher().then((x) => !stop && setTeacher(x)).catch(() => {});
     })();
     if (!DASHBOARD) api.touchPresence();
     const check = async () => {
@@ -142,7 +142,7 @@ export default function App() {
   else if (route.page === "admin") page = <Admin />;
   else if (route.page === "review") page = <Review onBack={() => go("")} />;
   else if (route.page === "memory") page = <Memory onBack={() => (history.length > 1 ? history.back() : go(""))} onOpenPart={(id, idx) => go(`#/doc/${id}${idx ? `/${idx}` : ""}`)} />;
-  else if (route.page === "teach" && (PROFESSORS || admin)) page = <Teach isAdmin={admin} courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} />;
+  else if (route.page === "teach" && PROFESSORS) page = <Teach isAdmin={admin} courseId={route.id} onOpen={(id) => go(`#/teach/${id}`)} />;
   else if (route.page === "doc") page = <Lesson key={route.id + ":" + route.section} documentId={route.id} startSection={route.section} onBack={() => backFromDoc(route.id)} onUnlock={() => backFromDoc(route.id, true)} />;
   else if (route.page === "plan") page = <Plan key={route.id} assessmentId={route.id} onOpenLesson={(id, idx) => go(`#/doc/${id}/${idx}`)} onBack={() => history.back()} />;
   else if (route.page === "subject") page = <Subject key={route.id + (route.pay ? ":pay" : "")} subjectId={route.id} focusPay={route.pay} onOpenDoc={(id, idx) => go(`#/doc/${id}${idx ? `/${idx}` : ""}`)} onBack={() => go("")} onPlan={(id) => go(`#/plan/${id}`)} />;
@@ -161,7 +161,7 @@ export default function App() {
         {DASHBOARD && <a href={STUDENT_SITE} className="ghost small btn-link" target="_blank" rel="noopener">{t("nav.open_site")}</a>}
         {!DASHBOARD && profile
           ? <AccountMenu profile={profile} signOutLabel={t(GUEST ? "guest.exit" : "nav.signout")} onSignOut={signOut}
-              links={[["#/profile", t("prof.title")], ["#/memory", t("mem.title")], teacher && (PROFESSORS || admin) && ["#/teach", t("nav.teach")], admin && ["#/admin", t("nav.admin")]].filter(Boolean)} />
+              links={[["#/profile", t("prof.title")], ["#/memory", t("mem.title")], PROFESSORS && teacher && ["#/teach", t("nav.teach")], admin && ["#/admin", t("nav.admin")]].filter(Boolean)} />
           : <button className="ghost small" onClick={signOut}>{t(GUEST ? "guest.exit" : "nav.signout")}</button>}
       </header>
       {GUEST && <p className="banner ok guest-banner" role="note">👀 {t(DASHBOARD ? "guest.banner_dash" : "guest.banner")} <button className="link" onClick={endGuest}>{t("guest.signup")}</button></p>}
