@@ -6,7 +6,7 @@
 import { json, serviceClient, studentClient } from "../_shared/common.ts";
 import { buildEmail, type EmailData } from "../_shared/email_core.ts";
 import { latestNews } from "../_shared/news.ts";
-import { termSettings } from "../_shared/payments.ts";
+import { termSettings, termOffer } from "../_shared/payments.ts";
 import { PLANS, reviewWindow, termEnd } from "../_shared/plans.ts";
 
 const KEY = Deno.env.get("RESEND_API_KEY") ?? "";
@@ -18,7 +18,6 @@ const TOKEN = /^[0-9a-f]{48}$/;
 const BATCH = 80;   // Resend's free plan allows 100 emails a day
 const DATE = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 type Campaign = { kind: string; send_on: string; status: "draft" | "scheduled" | "done" };
-const prices = { term: PLANS.term.price, bundle3: PLANS.bundle3.price, review: PLANS.review.price, summer: PLANS.summer.price };
 /** "review_t1_2027" → "review": which text a campaign uses. */
 const textOf = (kind: string) => (kind.startsWith("review") ? "review" : kind.startsWith("summer") ? "summer" : "term2") as EmailData["kind"];
 /** Calendar day in Cairo, `days` from now, as YYYY-MM-DD. */
@@ -75,6 +74,8 @@ Deno.serve(async (req) => {
   const content = async (kind: string, day: string) => {
     const at = new Date(`${day}T15:00:00Z`), terms = await termSettings(svc), text = textOf(kind);
     const closes = text === "review" ? reviewWindow(at, terms).closes : termEnd(at, terms);
+    const offer = await termOffer(svc);
+    const prices = { term: offer.price, list: offer.list, left: offer.left, review: PLANS.review.price, summer: PLANS.summer.price };
     return { kind: text, started: true, prices, news: latestNews(cairoDay()), paid_until: closes.toISOString() };
   };
   const deliver = async (rows: any[], data: (m: any) => Omit<EmailData, "site" | "unsubscribe">) => {

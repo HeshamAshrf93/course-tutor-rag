@@ -1,3 +1,4 @@
+import { bidi } from "../lib/bidi.js";
 import { useEffect, useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { t, useLang } from "../lib/i18n.js";
@@ -86,17 +87,17 @@ export default function Exams({ subjectId }) {
             const pick = quiz.picks[i];
             return (
               <fieldset key={i} className="check">
-                <legend className="board-h" dir="auto">{i + 1}. {q.question}</legend>
+                <legend className="board-h" dir="auto">{i + 1}. {bidi(q.question)}</legend>
                 {q.options.map((o, j) => {
                   const state = pick === undefined ? "" : j === q.answer_index ? "right" : j === pick ? "wrong" : "";
                   return (
                     <button key={j} className={`opt ${state}`} aria-pressed={pick === j} disabled={pick !== undefined}
                       onClick={() => setQuiz({ ...quiz, picks: { ...quiz.picks, [i]: j } })} dir="auto">
-                      <span className="radio" aria-hidden="true" />{o}
+                      <span className="radio" aria-hidden="true" />{bidi(o)}
                     </button>
                   );
                 })}
-                {pick !== undefined && <p className={`explain ${pick === q.answer_index ? "ok" : "err"}`}>💡 {q.explain} <span className="source-tag small">📖 {t("exam.page", { page: q.page })}</span></p>}
+                {pick !== undefined && <p className={`explain ${pick === q.answer_index ? "ok" : "err"}`}>💡 {bidi(q.explain)} <span className="source-tag small">📖 {t("exam.page", { page: q.page })}</span></p>}
               </fieldset>
             );
           })}

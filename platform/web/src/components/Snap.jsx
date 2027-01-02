@@ -1,3 +1,4 @@
+import { bidi } from "../lib/bidi.js";
 import { useRef, useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { t, useLang } from "../lib/i18n.js";
@@ -52,15 +53,15 @@ export default function Snap({ subjectId }) {
       {res && (
         <div className="snap-answer" aria-live="polite">
           {!res.readable && <p className="banner warn">⚠ {t("snap.unclear")}</p>}
-          {res.problem && <p className="info-strip" dir="auto"><b>{t("snap.problem")}:</b> {res.problem}</p>}
+          {res.problem && <p className="info-strip" dir="auto"><b>{t("snap.problem")}:</b> {bidi(res.problem)}</p>}
           <ol className="snap-steps">
-            {res.steps.map((s, i) => <li key={i}><strong dir="auto">{s.title}</strong><p dir="auto" className="pre">{s.body}</p></li>)}
+            {res.steps.map((s, i) => <li key={i}><strong dir="auto">{s.title}</strong><p dir="auto" className="pre">{bidi(s.body)}</p></li>)}
           </ol>
-          {res.answer && <p className="banner ok" dir="auto">✓ <b>{t("snap.answer")}:</b> {res.answer}</p>}
+          {res.answer && <p className="banner ok" dir="auto">✓ <b>{t("snap.answer")}:</b> {bidi(res.answer)}</p>}
           {res.check?.question && (
             <div className="snap-check">
-              <p dir="auto"><b>{t("snap.check")}:</b> {res.check.question}</p>
-              {showCheck ? <p dir="auto" className="muted">{res.check.answer}</p>
+              <p dir="auto"><b>{t("snap.check")}:</b> {bidi(res.check.question)}</p>
+              {showCheck ? <p dir="auto" className="muted">{bidi(res.check.answer)}</p>
                 : <button className="ghost small" onClick={() => setShowCheck(true)}>{t("snap.show")}</button>}
             </div>
           )}

@@ -1,3 +1,5 @@
+import { record } from "./usage.ts";
+
 // One place that talks to the AI providers. Groq is the main provider; when every Groq model fails
 // (rate limit, outage, timeout) the same request goes to the backup providers that have keys set:
 //   CF_ACCOUNT_ID + CF_AI_TOKEN          -> Cloudflare Workers AI, models CF_AI_MODEL / CF_VISION_MODEL
@@ -75,7 +77,10 @@ export function targets(kind: Kind): Target[] {
   if (mistral) {
     for (const model of list(Deno.env.get("MISTRAL_MODELS"), "mistral-small-latest")) out.push({ provider: "mistral", url: MISTRAL_URL, key: mistral, model });
   }
-  return out;
+  // The small model is the last resort. In the lesson test of 1 Jan 2027 it explained code in 5 of 10 lessons and once obeyed
+  // a line planted in the lecture; the backups after it did neither. Kept at the end so a busy hour still gets an answer.
+  const small = (t: Target) => /gpt-oss-20b/.test(t.model);
+  return [...out.filter((t) => !small(t)), ...out.filter(small)];
 }
 
 export type ChatOk = { msg: any; model: string; provider: string; usage: unknown };
@@ -88,9 +93,9 @@ export type ChatFail = { error: "rate_limited" | "upstream" };
  */
 export async function chat(
   body: Record<string, unknown>,
-  opts: { kind?: Kind; effort?: "low"; timeoutMs?: number; tag?: string; accept?: (msg: any) => boolean } = {},
+  opts: { kind?: Kind; effort?: "low"; timeoutMs?: number; tag?: string; accept?: (msg: any) => boolean; skip?: RegExp } = {},
 ): Promise<ChatOk | ChatFail> {
-  const all = targets(opts.kind ?? "text");
+  const all = targets(opts.kind ?? "text").filter((t) => !opts.skip?.test(t.model));   // `skip`: models that failed this task's quality test
   let limited = 0, failed = 0;
   const started = Date.now();
   // gpt-oss thinks before it writes, and that counts against max_tokens: on a long task it can use them all and answer
@@ -119,6 +124,7 @@ export async function chat(
         continue;
       }
       const data = await res.json();
+      record(t.provider, t.model, data?.usage);   // paid for even when the reply below is rejected
       const msg = data?.choices?.[0]?.message;
       if (!msg || (opts.accept && !opts.accept(msg))) { failed++; console.warn("llm_reject", opts.tag ?? "", t.provider, t.model); continue; }
       if (t.provider !== "groq") console.log(JSON.stringify({ event: "llm_fallback", tag: opts.tag ?? "", provider: t.provider, model: t.model }));

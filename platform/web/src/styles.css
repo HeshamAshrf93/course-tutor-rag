@@ -863,3 +863,17 @@ button.funnel-step:hover { filter: brightness(1.08); }
 .mem-row.fixed .mem-tag { background: var(--mint); color: var(--primary-dark); }
 .mem-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .mem-row .mem-foot { margin: 8px 0 0; }
+
+/* ---------- the student's slide ---------- */
+.slide { margin: 0 0 14px; }
+.slide-page { position: relative; direction: ltr; cursor: crosshair; touch-action: pan-y; user-select: none; -webkit-user-select: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
+.slide-page canvas { display: block; width: 100%; height: auto; }
+.slide-sel { position: absolute; pointer-events: none; border: 2px solid var(--primary); background: rgb(31 111 92 / .16); border-radius: 4px; }
+.slide-nav, .slide-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.slide blockquote { margin: 10px 0 0; padding-inline-start: 12px; border-inline-start: 3px solid var(--primary); white-space: pre-line; color: var(--muted); }
+.slide-answer { background: var(--mint); border-radius: 12px; padding: 12px 14px; }
+.slide-answer > p { margin: 0 0 10px; white-space: pre-line; unicode-bidi: plaintext; }
+.slide-answer dl { display: grid; gap: 4px; margin: 0 0 10px; }
+.slide-answer dl > div { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.slide-answer dt { font-weight: 700; } .slide-answer dd { margin: 0; }
+.file-link { cursor: pointer; } .file-link:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }

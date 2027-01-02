@@ -1,14 +1,14 @@
 // Study Coach agent: plans a student's days until a quiz/midterm/final.
 // The model works in a tool-calling loop (get_assessment -> get_weak_spots -> save_plan). Every plan is validated
 // server-side before it is saved; if the model fails or keeps producing invalid plans, a deterministic planner takes over.
-import { json, serviceClient, str, studentClient } from "../_shared/common.ts";
+import { json, serviceClient, str, studentClient, serve, overLimit } from "../_shared/common.ts";
 import { cairoToday, type Ctx, fallbackPlan } from "../_shared/coach_plan.ts";
 import { runAgent } from "../_shared/coach_core.ts";
 
-const DAILY_LESSONS = Number(Deno.env.get("DAILY_LESSON_LIMIT") ?? "25");
+const DAILY_EXTRA = Number(Deno.env.get("DAILY_EXTRA_LIMIT") ?? "60");
 const UUID = /^[0-9a-f-]{36}$/;
 
-Deno.serve(async (req) => {
+serve("coach", async (req) => {
   if (req.method === "OPTIONS") return json(req, "ok");
   if (req.method !== "POST") return json(req, { error: "method" }, 405);
   const student = await studentClient(req);
@@ -40,8 +40,8 @@ Deno.serve(async (req) => {
   const svc = serviceClient();
   const { data: access } = await svc.rpc("document_access", { p_user: student.userId, p_document: docs[0].id, p_kind: "review", p_free_lessons: 0, p_free_questions: 0 });   // the exam plan is part of the review package
   if (access !== "paid" && access !== "trial") return json(req, { error: "payment_required" }, 402);
-  const { data: ok } = await svc.rpc("bump_usage", { p_user: student.userId, p_kind: "lesson", p_limit: DAILY_LESSONS });
-  if (!ok) return json(req, { error: "daily_limit" }, 429);
+  const over = await overLimit(svc, student.userId, "extra", DAILY_EXTRA);
+  if (over) return json(req, { error: over }, over === "upstream" ? 503 : 429);
 
   const { data: parts } = await svc.rpc("weak_spots", { p_user: student.userId, p_documents: docs.map((d: any) => d.id) });
   const ctx: Ctx = { today, due: a.due_date, minutes, assessment: a, docs: docs.map((d: any) => ({ id: d.id, title: d.title })), parts: (parts ?? []).slice(0, 120) };

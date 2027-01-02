@@ -1,3 +1,4 @@
+import { bidi } from "../lib/bidi.js";
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { getLang, t, useLang } from "../lib/i18n.js";
@@ -6,6 +7,7 @@ import { speech } from "../lib/speech.js";
 import Avatar from "./Avatar.jsx";
 import Lab from "./Lab.jsx";
 import Viz from "./Viz.jsx";
+import Slide, { SlideHelp } from "./Slide.jsx";
 
 /** Consecutive parts of the same chapter (books with a table of contents) are grouped in the part picker. */
 function groupByChapter(sections) {
@@ -48,8 +50,12 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
   const [showTour, setShowTour] = useState(() => { try { return localStorage.getItem("mo3ed.tour.lesson") !== "1"; } catch { return true; } });
   const closeTour = () => { try { localStorage.setItem("mo3ed.tour.lesson", "1"); } catch { /* shows again next time */ } setShowTour(false); stage.current?.focus(); };
   const [kind, setKind] = useState(null);
+  const [slides, setSlides] = useState(false);      // the slide tools are available
+  const [slideOpen, setSlideOpen] = useState(false);
+  const [pageCount, setPageCount] = useState(0);
+  useEffect(() => { api.slideReady().then(setSlides).catch(() => {}); }, []);
   useEffect(() => {
-    api.document(documentId).then((d) => (d?.subject_id ? api.subject(d.subject_id) : null)).then((s) => setKind(s?.kind ?? null)).catch(() => {});
+    api.document(documentId).then((d) => { setPageCount(d?.page_count ?? 0); return d; }).then((d) => (d?.subject_id ? api.subject(d.subject_id) : null)).then((s) => setKind(s?.kind ?? null)).catch(() => {});
   }, [documentId]);
 
   useEffect(() => {
@@ -186,6 +192,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
             {t("lesson.english_help")}
           </button>
         )}
+        {slides && !lesson?._readOnly && <button className="ghost" aria-expanded={slideOpen} onClick={() => setSlideOpen(!slideOpen)}>🖼 {t(slideOpen ? "slide.close" : "slide.open")}</button>}
       </div>
 
       {lesson?._readOnly && (
@@ -205,8 +212,9 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
         </aside>
       )}
       {hint && lesson && !lesson._readOnly && (phase === "predict" || (phase === "steps" && step === 0)) && (
-        <p className="mem-hint" role="note">🧠 {t("mem.hint")} <bdi>{hint.question}</bdi> {t("mem.hint_picked")} «<bdi>{hint.picked}</bdi>»، {t("mem.hint_right")} «<bdi>{hint.right_answer}</bdi>». <a href="#/memory">{t("mem.see")}</a></p>
+        <p className="mem-hint" role="note">🧠 {t("mem.hint")} <bdi>{bidi(hint.question)}</bdi> {t("mem.hint_picked")} «<bdi>{bidi(hint.picked)}</bdi>»، {t("mem.hint_right")} «<bdi>{bidi(hint.right_answer)}</bdi>». <a href="#/memory">{t("mem.see")}</a></p>
       )}
+      {slideOpen && slides && <Slide key={documentId} documentId={documentId} pageCount={pageCount} page={(phase === "steps" && cur?.page) || section?.page_from} />}
       <section className="stage" ref={stage} tabIndex={-1} aria-label={t("lesson.nav")}>
         <div className="board-frame">
           <div className="board" aria-live="polite">
@@ -228,10 +236,10 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
               <fieldset className="check predict">
                 <legend className="board-h">🤔 {t("lesson.predict_title")}</legend>
                 <p className="muted">{t("lesson.predict_lead")}</p>
-                <p className="board-h" dir="auto">{lesson.check.question}</p>
+                <p className="board-h" dir="auto">{bidi(lesson.check.question)}</p>
                 {lesson.check.options.map((o, i) => (
                   <button key={i} className={`opt ${predicted === i ? "chosen" : ""}`} aria-pressed={predicted === i} disabled={predicted !== null} onClick={() => predict(i)} dir="auto">
-                    <span className="radio" aria-hidden="true" />{o}
+                    <span className="radio" aria-hidden="true" />{bidi(o)}
                   </button>
                 ))}
                 {predicted !== null && <p className="ok" role="status">{t("lesson.predict_after")}</p>}
@@ -242,9 +250,9 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
             )}
             {lesson && phase === "steps" && cur && (
               <>
-                <h2 className="board-h" dir="auto">{cur.board.heading}</h2>
+                <h2 className="board-h" dir="auto">{bidi(cur.board.heading)}</h2>
                 {/* The tutor's words on the board itself, so the explanation is readable without sound or the side bubble. */}
-                <p className={`board-say ${reading === "say" ? "reading" : ""}`} dir={dirOf(cur.say)}>{cur.say}</p>
+                <p className={`board-say ${reading === "say" ? "reading" : ""}`} dir={dirOf(cur.say)}>{bidi(cur.say)}</p>
                 {hasVoice
                   ? <button className="ghost small read-btn" onClick={() => { if (reading) { stopReading(); return; } if (muted) { voice.setMuted(false); setMuted(false); } else readStep(); }}>{reading ? `⏹ ${t("lesson.read_stop")}` : `🔊 ${t("lesson.read")}`}</button>
                   : <p className="muted small-text">🔇 {t("lesson.no_voice")}</p>}
@@ -252,7 +260,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
                   <figure className={`lecture-line ${reading === "en" ? "reading" : ""}`}>
                     <figcaption>📄 {t("lesson.lecture_line")}</figcaption>
                     <blockquote dir="ltr" lang="en">{cur.en.text}</blockquote>
-                    <p dir={dirOf(cur.en.ar)}><strong>{t("lesson.means")}</strong> {cur.en.ar}</p>
+                    <p dir={dirOf(cur.en.ar)}><strong>{t("lesson.means")}</strong> {bidi(cur.en.ar)}</p>
                   </figure>
                 )}
                 {english && cur.terms?.length > 0 && (
@@ -260,30 +268,31 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
                     {cur.terms.map((x) => <div key={x.en}><dt dir="ltr" lang="en">{x.en}</dt><dd dir={dirOf(x.ar)}>{x.ar}</dd></div>)}
                   </dl>
                 )}
-                <ul className="board-points">{cur.board.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
-                {cur.example && <div className={`board-example ${reading === "example" ? "reading" : ""}`}><strong>💡 {t("lesson.example")}</strong><p dir={dirOf(cur.example)}>{cur.example}</p></div>}
+                <ul className="board-points">{cur.board.points.map((p, i) => <li key={i}>{bidi(p)}</li>)}</ul>
+                {cur.example && <div className={`board-example ${reading === "example" ? "reading" : ""}`}><strong>💡 {t("lesson.example")}</strong><p dir={dirOf(cur.example)}>{bidi(cur.example)}</p></div>}
                 {cur.code_lines
                   ? <><h3 className="mini-h">⌨️ {t("lesson.code_lines")}</h3>
                       <ol className="code-lines">{cur.code_lines.map((l, i) => (
                         <li key={i} className={reading === `line:${i}` ? "reading" : ""}>
                           <pre dir="ltr"><code>{l.code}</code></pre>
-                          {l.explain && <p dir={dirOf(l.explain)}>{l.explain}</p>}
+                          {l.explain && <p dir={dirOf(l.explain)}>{bidi(l.explain)}</p>}
                         </li>))}</ol></>
                   : cur.board.code && <pre className="board-code" dir="ltr"><code>{cur.board.code}</code></pre>}
                 {cur.viz && <Viz viz={cur.viz} />}
                 <span className="source-tag">📖 {t("lesson.source", { page: cur.page })}</span>
+                {slides && !lesson._readOnly && <SlideHelp key={`${section.id}:${step}`} documentId={documentId} page={cur.page || section.page_from} text={`${bidi(cur.board.heading)}\n${cur.say}`} start={cur.say} />}
               </>
             )}
             {lesson && phase === "check" && (
               <fieldset className="check">
-                <legend className="board-h" dir="auto">{lesson.check.question}</legend>
+                <legend className="board-h" dir="auto">{bidi(lesson.check.question)}</legend>
                 {lesson.check.options.map((o, i) => {
                   // After answering: the right option turns green, every other option red; the student's pick is labelled.
                   const state = picked === null ? "" : i === lesson.check.answer_index ? "right" : "wrong";
                   return (
                     <button key={i} className={`opt ${state} ${picked === i ? "picked" : ""}`} onClick={() => choose(i)} aria-pressed={picked === i}
                       disabled={picked !== null}>
-                      <span className="radio" aria-hidden="true" />{o}
+                      <span className="radio" aria-hidden="true" />{bidi(o)}
                       {picked === i && <span className="opt-mine">{t("lesson.your_pick")}</span>}
                       {state === "right" && <span className="opt-tag ok" aria-label={t("lesson.correct")}>✓</span>}
                       {state === "wrong" && <span className="opt-tag bad" aria-label={t("lesson.incorrect")}>✕</span>}
@@ -300,7 +309,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
                 )}
                 {picked !== null && (
                   <p className={`explain ${picked === lesson.check.answer_index ? "ok" : "err"}`} role="status">
-                    💡 {picked === lesson.check.answer_index ? t("lesson.right") : t("lesson.wrong")}{lesson.check.explain}
+                    💡 {picked === lesson.check.answer_index ? t("lesson.right") : t("lesson.wrong")}{bidi(lesson.check.explain)}
                   </p>
                 )}
               </fieldset>
@@ -316,9 +325,9 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
                 {explainRes && explainRes !== "busy" && !explainRes.error && (
                   <div className="feedback" role="status">
                     <p className="board-h">{t("lesson.explain_score", { score: explainRes.score })}</p>
-                    {explainRes.good.length > 0 && <><strong>✓ {t("lesson.explain_good")}</strong><ul>{explainRes.good.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
-                    {explainRes.missing.length > 0 && <><strong>↻ {t("lesson.explain_missing")}</strong><ul>{explainRes.missing.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
-                    {explainRes.tip && <p dir="auto">💬 {explainRes.tip} <span className="source-tag small">📖 {t("lesson.source", { page: explainRes.page })}</span></p>}
+                    {explainRes.good.length > 0 && <><strong>✓ {t("lesson.explain_good")}</strong><ul>{explainRes.good.map((x, i) => <li key={i}>{bidi(x)}</li>)}</ul></>}
+                    {explainRes.missing.length > 0 && <><strong>↻ {t("lesson.explain_missing")}</strong><ul>{explainRes.missing.map((x, i) => <li key={i}>{bidi(x)}</li>)}</ul></>}
+                    {explainRes.tip && <p dir="auto">💬 {bidi(explainRes.tip)} <span className="source-tag small">📖 {t("lesson.source", { page: explainRes.page })}</span></p>}
                   </div>
                 )}
                 <div className="admin-actions">
@@ -332,7 +341,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
             {lesson && phase === "done" && (
               <>
                 <h2 className="board-h">{t("lesson.summary")}</h2>
-                <ul className="board-points">{lesson.summary.map((p, i) => <li key={i}>{p}</li>)}</ul>
+                <ul className="board-points">{lesson.summary.map((p, i) => <li key={i}>{bidi(p)}</li>)}</ul>
                 {sIdx < sections.length - 1
                   ? <button className="primary" onClick={() => setSIdx(sIdx + 1)}>{t("lesson.next_part")}</button>
                   : <p className="ok">{t("lesson.all_done")}</p>}
@@ -407,7 +416,7 @@ function Ask({ documentId, sectionId }) {
             <div className="a" dir="auto">
               <img src="/img/tutor.webp" alt="" className="who-img" width="32" height="32" />
               <div>
-                {it.a.found || it.error ? it.a.answer : t("ask.not_found")}
+                {it.a.found || it.error ? bidi(it.a.answer) : t("ask.not_found")}
                 {it.a.found && it.a.pages.length > 0 && <span className="source-tag small">📖 {t("ask.pages", { pages: it.a.pages.join("، ") })}</span>}
               </div>
             </div>

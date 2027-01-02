@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
 
   const approve = action === "ap";
   const r = await reviewPayment(serviceClient(), id, approve, approve ? "" : REJECT_REASONS[action], null);
-  const verdict = !r ? "⚠️ الطلب ده اتراجع قبل كده أو انتهى." : approve ? "✅ اتأكد، والمادة اتفتحت للطالب." : `❌ اترفض: ${REJECT_REASONS[action]}`;
+  const verdict = !r ? "⚠️ الطلب ده اتراجع قبل كده أو انتهى." : approve ? "✅ اتأكد، والاشتراك اتفتح للطالب." : `❌ اترفض: ${REJECT_REASONS[action]}`;
 
   await tg("answerCallbackQuery", { callback_query_id: cb.id, text: verdict.slice(0, 190) });
   // Replace the buttons with the result so the message can't be tapped again.
