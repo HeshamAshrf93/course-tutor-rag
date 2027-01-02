@@ -1,3 +1,4 @@
+import { bidi } from "../lib/bidi.js";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api.js";
 import { t, useLang } from "../lib/i18n.js";
@@ -31,17 +32,17 @@ export default function Review({ onBack }) {
         <section className="card">
           <p className="muted">{t("review.of", { i: i + 1, n: items.length })}{it.title ? ` · ${it.title}` : ""}</p>
           <fieldset className="check">
-            <legend className="board-h" dir="auto">{it.check.question}</legend>
+            <legend className="board-h" dir="auto">{bidi(it.check.question)}</legend>
             {order.map((j) => {
               const o = it.check.options[j];
               const state = picked === null ? "" : j === it.check.answer_index ? "right" : j === picked ? "wrong" : "";
               return (
                 <button key={j} className={`opt ${state}`} aria-pressed={picked === j} disabled={picked !== null} onClick={() => choose(j)} dir="auto">
-                  <span className="radio" aria-hidden="true" />{o}
+                  <span className="radio" aria-hidden="true" />{bidi(o)}
                 </button>
               );
             })}
-            {picked !== null && <p className={`explain ${picked === it.check.answer_index ? "ok" : "err"}`} role="status">💡 {it.check.explain}</p>}
+            {picked !== null && <p className={`explain ${picked === it.check.answer_index ? "ok" : "err"}`} role="status">💡 {bidi(it.check.explain)}</p>}
           </fieldset>
           <button className="primary" disabled={picked === null} onClick={() => { setPicked(null); setI(i + 1); }}>{t("review.next")}</button>
         </section>

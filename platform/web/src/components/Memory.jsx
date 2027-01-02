@@ -1,3 +1,4 @@
+import { bidi } from "../lib/bidi.js";
 import { useEffect, useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { formatDate, t, useLang } from "../lib/i18n.js";
@@ -42,9 +43,9 @@ export default function Memory({ onBack, onOpenPart }) {
                   <li key={r.section_id} className={r.fixed_at ? "mem-row fixed" : "mem-row"}>
                     <p className="mem-head"><strong dir="auto">{r.heading || t("mem.part")}</strong>
                       <span className="mem-tag">{r.fixed_at ? `✓ ${t("mem.fixed")}` : t("mem.open")}</span></p>
-                    <p dir="auto">{r.question}</p>
-                    <p><span className="muted">{t("mem.picked")}</span> <bdi>{r.picked}</bdi></p>
-                    <p><span className="muted">{t("mem.right")}</span> <bdi>{r.right_answer}</bdi></p>
+                    <p dir="auto">{bidi(r.question)}</p>
+                    <p><span className="muted">{t("mem.picked")}</span> <bdi>{bidi(r.picked)}</bdi></p>
+                    <p><span className="muted">{t("mem.right")}</span> <bdi>{bidi(r.right_answer)}</bdi></p>
                     <p className="mem-foot"><span className="muted small-text">{formatDate(r.fixed_at ?? r.last_wrong_at)}</span>
                       {!r.fixed_at && r.document_id && <button className="ghost small" onClick={() => onOpenPart(r.document_id, r.idx)}>{t("mem.study")}</button>}
                       <button className="link" aria-label={`${t("mem.erase")}: ${r.heading || r.question}`} onClick={() => erase(r.section_id)}>{t("mem.erase")}</button></p>
