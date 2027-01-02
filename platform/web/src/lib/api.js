@@ -313,6 +313,16 @@ export const api = {
     if (DEMO) { await new Promise((r) => setTimeout(r, 400)); return { readable: true, answer: `(${o.mode}) ${o.image ? "صورة" : o.text.slice(0, 80)}`, terms: [{ term: "stack", meaning: "رصة" }] }; }
     return call("slide", o).then((r) => r.answer);
   },
+  /** "Say it in English" on a lesson step: shows after its quality test passed. → { say, example } */
+  async englishReady() {
+    if (DEMO) return true;
+    const { data, error } = await sb.rpc("english_ready");
+    return !error && data === true;
+  },
+  async stepEnglish(sectionId, step) {
+    if (DEMO) { await new Promise((r) => setTimeout(r, 400)); return { say: "A stack is like a pile of plates: you add and remove from the top only. The last item in is the first one out. This is called LIFO.", example: null }; }
+    return call("lesson", { action: "english", section_id: sectionId, step }).then((r) => r.english);
+  },
   /* -------- payments (Vodafone Cash / InstaPay, confirmed by admin) -------- */
   async payInfo(subjectId) {
     if (DEMO) return { price: 400, online: true, credits: 0, review_only: false, plans: [{ id: "term", price: 400, list: 600, places_left: 48, days: null, discount: 50, until: "2027-02-28T21:59:59Z" }, { id: "review", price: 150, discount: 50, until: "2027-02-28T21:59:59Z", available: false, opens_at: "2026-12-12T22:00:00Z" }, { id: "summer", price: 350, days: 35, discount: 50, until: new Date(Date.now() + 35 * 864e5).toISOString() }], open_plan: null, pay_to: { vodafone_cash: "01000000000", instapay: "01000000000" }, pay_links: { instapay: "https://ipn.eg/S/demo/instapay/0000" }, discounts: [{ id: "d1", kind: "share", amount: 50 }], discount_total: 50, share_discount: 50, share_claim: null };

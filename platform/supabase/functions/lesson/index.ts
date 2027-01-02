@@ -1,6 +1,8 @@
 import { addDetail, BASE_VERSION, LESSON_SYSTEM as SYSTEM, LESSON_VERSION, validate } from "../_shared/lesson_core.ts";
+import { runEnglish } from "../_shared/english_core.ts";
 import { asMaterial, json, LlmError, llmJson, serviceClient, str, studentClient, serve, overLimit, giveBack } from "../_shared/common.ts";
 
+const DAILY_QUESTIONS = Number(Deno.env.get("DAILY_QUESTION_LIMIT") ?? "60");
 const DAILY_LESSONS = Number(Deno.env.get("DAILY_LESSON_LIMIT") ?? "25");
 const FREE_LESSONS = Number(Deno.env.get("FREE_TRIAL_LESSONS") ?? "3");
 const FREE_QUESTIONS = Number(Deno.env.get("FREE_TRIAL_QUESTIONS") ?? "5");
@@ -52,6 +54,27 @@ serve("lesson", async (req) => {
       if (studied) return json(req, { lesson: cached.content, cached: true, read_only: true });
     }
     return json(req, { error: access === "review_only" ? "upgrade_required" : "payment_required" }, 402);
+  }
+  if (body?.action === "english") {
+    // One step again in English. Saved with the lesson, so it counts as a question only the first time.
+    const n = Number(body.step), step = Number.isInteger(n) && n >= 0 ? cached?.content?.steps?.[n] : null;
+    if (!step?.say) return json(req, { error: "not_found" }, 404);
+    if (step.say_en?.say) return json(req, { english: step.say_en });
+    const { data: ready } = await student.db.rpc("english_ready");
+    if (ready !== true) return json(req, { error: "not_found" }, 404);
+    const over = await overLimit(svc, student.userId, "question", DAILY_QUESTIONS);
+    if (over) return json(req, { error: over }, over === "upstream" ? 503 : 429);
+    try {
+      const { english } = await before(started, runEnglish(step));
+      const { error } = await svc.rpc("save_step_english", { p_section: sectionId, p_step: n, p_say: step.say, p_english: english });
+      if (error) console.error("english_not_saved", error.message);
+      return json(req, { english });
+    } catch (e) {
+      const code = e instanceof LlmError ? e.code : "upstream";
+      await giveBack(svc, student.userId, "question");
+      console.error("english_failed", code, (e as Error).message);
+      return json(req, { error: code }, code === "rate_limited" ? 503 : 502);
+    }
   }
   if (cached) {
     if (Number(cached.content?.v ?? 1) >= LESSON_VERSION) return json(req, { lesson: cached.content, cached: true });

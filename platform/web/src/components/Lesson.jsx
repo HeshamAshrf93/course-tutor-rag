@@ -22,6 +22,39 @@ function groupByChapter(sections) {
 
 import { bg } from "../lib/bgupload.js";
 
+/** The same step in English, on request. Saved on the server, so opening it again is free and instant. */
+function StepEnglish({ sectionId, step, saved }) {
+  useLang();
+  const [en, setEn] = useState(saved ?? null);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  async function press() {
+    if (open) { setOpen(false); return; }
+    setErr("");
+    if (en) { setOpen(true); return; }
+    setBusy(true);
+    try { setEn(await api.stepEnglish(sectionId, step)); setOpen(true); }
+    catch (e) { setErr(errorText(e)); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="step-en">
+      <button className="ghost small" disabled={busy} aria-expanded={open} onClick={press}>🔤 {t(open ? "lesson.en_hide" : "lesson.en_say")}</button>
+      <div aria-live="polite">
+        {busy && <p className="muted small-text">{t("lesson.en_busy")}</p>}
+        {err && <p className="err">{err}</p>}
+        {open && en && (
+          <div className="step-en-text" dir="ltr" lang="en" role="group" aria-label={t("lesson.en_title")}>
+            <p>{en.say}</p>
+            {en.example && <p><strong>Example:</strong> {en.example}</p>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // dir="auto" goes by the first letter, which flips Arabic sentences that open with an English term.
 const dirOf = (text) => (/[\u0600-\u06FF]/.test(text) ? "rtl" : "ltr");
 
@@ -53,6 +86,8 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
   const [slides, setSlides] = useState(false);      // the slide tools are available
   const [slideOpen, setSlideOpen] = useState(false);
   const [pageCount, setPageCount] = useState(0);
+  const [englishStep, setEnglishStep] = useState(false);   // "say it in English" is available
+  useEffect(() => { api.englishReady().then(setEnglishStep).catch(() => {}); }, []);
   useEffect(() => { api.slideReady().then(setSlides).catch(() => {}); }, []);
   useEffect(() => {
     api.document(documentId).then((d) => { setPageCount(d?.page_count ?? 0); return d; }).then((d) => (d?.subject_id ? api.subject(d.subject_id) : null)).then((s) => setKind(s?.kind ?? null)).catch(() => {});
@@ -256,6 +291,7 @@ export default function Lesson({ documentId, startSection = 0, onBack, onUnlock 
                 {hasVoice
                   ? <button className="ghost small read-btn" onClick={() => { if (reading) { stopReading(); return; } if (muted) { voice.setMuted(false); setMuted(false); } else readStep(); }}>{reading ? `⏹ ${t("lesson.read_stop")}` : `🔊 ${t("lesson.read")}`}</button>
                   : <p className="muted small-text">🔇 {t("lesson.no_voice")}</p>}
+                {(cur.say_en || (englishStep && !lesson._readOnly)) && <StepEnglish key={`en:${section.id}:${step}`} sectionId={section.id} step={step} saved={cur.say_en} />}
                 {english && cur.en && (
                   <figure className={`lecture-line ${reading === "en" ? "reading" : ""}`}>
                     <figcaption>📄 {t("lesson.lecture_line")}</figcaption>
